@@ -8,7 +8,8 @@ Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## Development
 
-Needs PHP 8.4, Composer, PostgreSQL 17, and the ZionEX Platform repo next to this one (`../zionex-platform`).
+Needs PHP 8.4, Composer and PostgreSQL 17. Composer installs ZionEX Platform from its private GitHub repo, so it
+needs a GitHub token that can read it (`composer config --global github-oauth.github.com <token>`).
 
 ```
 cd server
