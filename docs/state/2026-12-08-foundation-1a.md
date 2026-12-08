@@ -7,8 +7,7 @@
   `licence:activate`.
 - Tests: `tests/Feature/ChurchStructureTest.php`, `LicenceTest.php` (10). Helpers in `tests/Pest.php` sign keys with
   a per-run development key.
-- Depends on ZionEX Platform 0.2.0 (audit, outbox, recorder, machine fingerprint). Locally through a path
-  repository to `../zionex-platform`; switched to the Git repo with `^0.2` once 0.2.0 is tagged.
-- Waiting on the owner: secret `PLATFORM_READ_TOKEN` in
-  this repo for CI; platform tags.
+- Depends on ZionEX Platform 0.2.0 (audit, outbox, recorder, machine fingerprint). Installed from the platform's
+  Git repo with `^0.2` (Composer needs a GitHub token that can read it).
+- CI needs the repository secret `PLATFORM_READ_TOKEN` (read access to zionex-platform).
 - Next: 1b staff, sign-in and roles (move the Suite's sign-in and passkeys into the platform first).

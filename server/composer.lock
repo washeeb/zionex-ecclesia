@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9452ee258a608378bc48870555b282c0",
+    "content-hash": "e39611e16bc7a629e1bd08229fb3d262",
     "packages": [
         {
             "name": "brick/math",
@@ -6057,11 +6057,17 @@
         },
         {
             "name": "synclytics/zionex-platform",
-            "version": "dev-audit-outbox",
+            "version": "v0.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/washeeb/zionex-platform.git",
+                "reference": "8b51cbb3143da71c01e3abf809a8ac4455d03862"
+            },
             "dist": {
-                "type": "path",
-                "url": "../../zionex-platform",
-                "reference": "9409dae644b64fae4649cc5ff4088d85528bad79"
+                "type": "zip",
+                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/8b51cbb3143da71c01e3abf809a8ac4455d03862",
+                "reference": "8b51cbb3143da71c01e3abf809a8ac4455d03862",
+                "shasum": ""
             },
             "require": {
                 "ext-json": "*",
@@ -6101,10 +6107,11 @@
                 "proprietary"
             ],
             "description": "ZionEX Platform: the parts every ZionEX app shares (licensing, audit trail and outbox).",
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
+            "support": {
+                "source": "https://github.com/washeeb/zionex-platform/tree/v0.2.0",
+                "issues": "https://github.com/washeeb/zionex-platform/issues"
+            },
+            "time": "2026-12-08T08:38:10+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
@@ -9920,9 +9927,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "synclytics/zionex-platform": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
