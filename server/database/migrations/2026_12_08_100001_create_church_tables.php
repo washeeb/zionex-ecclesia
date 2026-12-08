@@ -24,7 +24,7 @@ return new class extends Migration
         Schema::create('church_units', function (Blueprint $t) {
             $t->uuid('id')->primary();
             $t->foreignUuid('church_id')->index()->constrained()->restrictOnDelete();
-            $t->foreignUuid('parent_id')->nullable()->index()->constrained('church_units')->restrictOnDelete();
+            $t->uuid('parent_id')->nullable()->index();
             $t->string('level', 20); // head_office | area | district | assembly
             $t->string('name');
             $t->string('code', 20);
@@ -32,6 +32,11 @@ return new class extends Migration
             $t->unsignedInteger('version')->default(1);
             $t->timestamps();
             $t->unique(['church_id', 'code']);
+        });
+
+        // A place points to the place above it. Added after the table exists: PostgreSQL needs the primary key first.
+        Schema::table('church_units', function (Blueprint $t) {
+            $t->foreign('parent_id')->references('id')->on('church_units')->restrictOnDelete();
         });
 
         Schema::create('system_meta', function (Blueprint $t) {

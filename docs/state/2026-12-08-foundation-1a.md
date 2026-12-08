@@ -9,6 +9,6 @@
   a per-run development key.
 - Depends on ZionEX Platform 0.2.0 (audit, outbox, recorder, machine fingerprint). Locally through a path
   repository to `../zionex-platform`; switched to the Git repo with `^0.2` once 0.2.0 is tagged.
-- Waiting on the owner: PostgreSQL role and databases `ecclesia` / `ecclesia_test`; secret `PLATFORM_READ_TOKEN` in
+- Waiting on the owner: secret `PLATFORM_READ_TOKEN` in
   this repo for CI; platform tags.
 - Next: 1b staff, sign-in and roles (move the Suite's sign-in and passkeys into the platform first).
