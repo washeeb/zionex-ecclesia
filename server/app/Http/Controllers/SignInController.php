@@ -116,7 +116,8 @@ final class SignInController
             'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
             'must_set_up_two_step' => (bool) $request->session()->get(self::NEEDS_SETUP),
             'two_step' => array_keys(TwoStep::enabled($user)), 'passkeys' => $user->passkeys()->count(),
-            'roles' => $user->roleAssignments()->with('role', 'unit')->get()->map(fn ($a) => ['role' => $a->role->key, 'name' => $a->role->name, 'at' => $a->unit->name])->all(),
+            'roles' => $user->roleAssignments()->with('role', 'unit', 'department', 'group')->get()->map(fn ($a) => ['role' => $a->role->key,
+                'name' => $a->role->name, 'at' => $a->unit->name, 'department' => $a->department?->name, 'group' => $a->group?->name])->all(),
         ]);
     }
 

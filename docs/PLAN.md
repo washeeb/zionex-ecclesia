@@ -41,14 +41,18 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
 1. **Foundation**
    - 1a. App skeleton: Laravel + Postgres, the platform licensing package (product `ecclesia`), the church hierarchy
      (denomination, areas, districts, assemblies), audit and outbox, CI.
-   - 1b. Staff, sign-in (passkeys and two-step) and roles with scopes (head office, area, district, assembly).
+   - 1b. Staff, sign-in (passkeys and two-step) and roles with scopes (head office, area, district, assembly, and
+     one department or group there): SyncLytics support, super admin and owner at the top, leadership, office,
+     department and group roles, and the church's own roles. Departments and groups as places a role can be held.
+     (Owner, 2026-12-08.)
    - 1c. Staff back office shell (Fluent v9), Ecclesia name and colours, first-run wizard.
 2. **Members and attendance:** members, families and households, visitors and first-timers with follow-up, member
    journey (visitor → member → baptised → worker), consent records, services and attendance with check-in (QR and
    by name), children's check-in with pick-up codes.
 3. **Pastoral care and prayer requests:** requests from members and staff, assigned carers, follow-ups and visits,
    confidential notes (need-to-know, read audit), prayer chains, answered prayers.
-4. **Groups and ministries:** departments, cells and home groups, ministries; leaders and members; group attendance.
+4. **Groups and ministries:** members of departments, cells and home groups (the departments and groups themselves
+   come in 1b); leaders' lists; group attendance.
 5. **Events and registration:** calendar, sign-ups and RSVPs, tickets (free or paid), capacity and waiting lists,
    check-in; service planning (order of service, roles and rotas, songs) and ministry rotas.
 6. **Communication:** segments (by group, assembly, age, journey stage, giving, attendance), announcements, email,

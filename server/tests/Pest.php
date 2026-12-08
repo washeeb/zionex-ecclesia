@@ -46,11 +46,11 @@ function installed(array $licence = []): array
     return [Church::query()->firstOrFail(), $actor];
 }
 
-/** A church with a licence and its first owner; returns [church, owner]. */
+/** A church with a licence and its first super admin; returns [church, super admin]. */
 function withOwner(array $licence = []): array
 {
     [$church] = installed($licence);
-    $owner = app(StaffService::class)->firstOwner($church, 'Rev. Owner', 'owner@example.test', 'Owner-password-1');
+    $owner = app(StaffService::class)->firstSuperAdmin($church, 'Rev. Owner', 'owner@example.test', 'Owner-password-1');
 
     return [$church, $owner];
 }

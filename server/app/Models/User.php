@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Domain\Licensing\Licence;
 use App\Security\Authorizer;
+use App\Security\Scope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -61,7 +62,7 @@ class User extends Authenticatable implements HasPasskeys, TwoStepUser
         return new Actor(id: $this->id, name: $this->name, source: $source, tenantId: $this->church_id, ip: $request?->ip(), user: $this);
     }
 
-    public function hasPermission(string $permission, ?ChurchUnit $at = null): bool
+    public function hasPermission(string $permission, ChurchUnit|Scope|null $at = null): bool
     {
         return app(Authorizer::class)->allows($this, $permission, $at);
     }
@@ -69,7 +70,7 @@ class User extends Authenticatable implements HasPasskeys, TwoStepUser
     /** Whether any of this person's roles asks for a second step at sign-in. */
     public function mustUseTwoStep(): bool
     {
-        return $this->roleAssignments()->whereHas('role', fn ($q) => $q->where('two_step_required', true))->exists();
+        return $this->roleAssignments()->whereHas('role', fn ($q) => $q->where('two_step_required', true)->where('is_active', true))->exists();
     }
 
     public function getAppAuthenticationSecret(): ?string

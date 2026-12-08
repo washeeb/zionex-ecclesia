@@ -35,22 +35,28 @@ return new class extends Migration
             $t->string('key', 40);
             $t->string('name');
             $t->jsonb('permissions');
-            $t->boolean('two_step_required')->default(false);
+            $t->string('scope', 12)->default('place'); // place | department | group: what the role is held for
+            $t->unsignedSmallInteger('rank')->default(0); // top roles: support 100, super admin 90, owner 80
+            $t->boolean('two_step_required')->default(false); // worked out from the permissions (RoleCatalog::needsTwoStep)
             $t->boolean('is_system')->default(false);
+            $t->boolean('is_active')->default(true);
             $t->unsignedInteger('version')->default(1);
             $t->timestamps();
             $t->unique(['church_id', 'key']);
         });
 
-        // A role applies at one place and everything under it: head office means the whole church.
+        // A role applies at one place and everything under it (head office means the whole church), optionally for
+        // one department there, or for one group.
         Schema::create('role_assignments', function (Blueprint $t) {
             $t->uuid('id')->primary();
             $t->foreignUuid('user_id')->index()->constrained()->restrictOnDelete();
             $t->foreignUuid('role_id')->index()->constrained()->restrictOnDelete();
             $t->foreignUuid('unit_id')->index()->constrained('church_units')->restrictOnDelete();
+            $t->foreignUuid('department_id')->nullable()->index()->constrained()->restrictOnDelete();
+            $t->foreignUuid('group_id')->nullable()->index()->constrained('church_groups')->restrictOnDelete();
             $t->unsignedInteger('version')->default(1);
             $t->timestamps();
-            $t->unique(['user_id', 'role_id', 'unit_id']);
+            $t->unique(['user_id', 'role_id', 'unit_id', 'department_id', 'group_id'])->nullsNotDistinct();
         });
 
         Schema::create('passkeys', function (Blueprint $t) {

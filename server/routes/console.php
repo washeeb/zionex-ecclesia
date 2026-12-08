@@ -16,7 +16,7 @@ Artisan::command('ecclesia:install {name : the church or denomination\'s name} {
     $this->line(Licence::installationCode());
 })->purpose('First run: set up the church and its head office');
 
-Artisan::command('ecclesia:owner {email} {name}', function (StaffService $staff) {
+Artisan::command('ecclesia:super-admin {email} {name}', function (StaffService $staff) {
     $church = Church::query()->first();
     if (! $church) {
         $this->error('Run ecclesia:install first.');
@@ -31,14 +31,37 @@ Artisan::command('ecclesia:owner {email} {name}', function (StaffService $staff)
         return 1;
     }
     try {
-        $owner = $staff->firstOwner($church, $this->argument('name'), $this->argument('email'), $password);
+        $owner = $staff->firstSuperAdmin($church, $this->argument('name'), $this->argument('email'), $password);
     } catch (StaffException $e) {
         $this->error($e->getMessage());
 
         return 1;
     }
-    $this->info("{$owner->name} is the owner. They set up a second step (authenticator app or passkey) at their first sign-in.");
-})->purpose('First run: the church\'s first owner, who then adds the other staff');
+    $this->info("{$owner->name} is the super admin. They set up a second step (authenticator app or passkey) at their first sign-in.");
+})->purpose('First run: the church\'s first super admin, who then adds the other staff');
+
+Artisan::command('ecclesia:support {email} {name}', function (StaffService $staff) {
+    $church = Church::query()->first();
+    if (! $church) {
+        $this->error('Run ecclesia:install first.');
+
+        return 1;
+    }
+    $password = (string) $this->secret('Password for the support account (at least 12 characters)');
+    if ($password !== (string) $this->secret('Type it again')) {
+        $this->error('The two passwords are not the same. Nothing was changed.');
+
+        return 1;
+    }
+    try {
+        $staff->supportAccount($church, $this->argument('name'), $this->argument('email'), $password);
+    } catch (StaffException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+    $this->info('The SyncLytics support account is ready. Every action it takes is recorded; the church can switch it off.');
+})->purpose('Add or update the SyncLytics support account');
 
 Artisan::command('licence:status', function (Licence $licence) {
     $s = $licence->status();
