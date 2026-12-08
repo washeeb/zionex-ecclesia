@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Security\SupportAlert;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -115,6 +116,7 @@ final class SignInController
         return response()->json([
             'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
             'must_set_up_two_step' => (bool) $request->session()->get(self::NEEDS_SETUP),
+            'must_change_password' => $user->must_change_password,
             'two_step' => array_keys(TwoStep::enabled($user)), 'passkeys' => $user->passkeys()->count(),
             'roles' => $user->roleAssignments()->with('role', 'unit', 'department', 'group')->get()->map(fn ($a) => ['role' => $a->role->key,
                 'name' => $a->role->name, 'at' => $a->unit->name, 'department' => $a->department?->name, 'group' => $a->group?->name])->all(),
@@ -128,8 +130,9 @@ final class SignInController
         $setUp ? $request->session()->put(self::NEEDS_SETUP, true) : $request->session()->forget(self::NEEDS_SETUP);
         DB::table('users')->where('id', $user->id)->update(['last_signed_in_at' => now()]);
         $this->audit($user, $action);
+        SupportAlert::signedIn($user, $action === 'auth.signed_in_recovery_code' ? 'with a recovery code' : 'with a password');
 
-        return response()->json(['step' => $setUp ? 'set_up_two_step' : 'signed_in']);
+        return response()->json(['step' => $setUp ? 'set_up_two_step' : ($user->must_change_password ? 'change_password' : 'signed_in')]);
     }
 
     private function audit(User $user, string $action): void

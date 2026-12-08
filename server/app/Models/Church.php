@@ -13,7 +13,12 @@ class Church extends Model
 
     protected $guarded = ['id', 'version'];
 
-    protected $attributes = ['version' => 1];
+    protected $attributes = ['version' => 1, 'uses_areas' => true, 'uses_districts' => true];
+
+    protected function casts(): array
+    {
+        return ['uses_areas' => 'boolean', 'uses_districts' => 'boolean', 'setup_completed_at' => 'datetime'];
+    }
 
     public function units(): HasMany
     {

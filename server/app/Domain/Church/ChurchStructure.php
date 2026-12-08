@@ -46,6 +46,10 @@ final class ChurchStructure
         if (ChurchUnit::RANK[$parent->level] >= ChurchUnit::RANK[$level]) {
             throw new StructureException(ucfirst($this->levelName($level, true)).' cannot sit under '.$this->levelName($parent->level, true).'.');
         }
+        $church = $parent->church;
+        if (($level === 'area' && ! $church->uses_areas) || ($level === 'district' && ! $church->uses_districts)) {
+            throw new StructureException(ucfirst($this->levelName($level)).'s are switched off for this church. Switch them on in the church\'s details first.');
+        }
         if (! $parent->is_active) {
             throw new StructureException("{$parent->name} is closed. Reopen it first, or choose another place.");
         }

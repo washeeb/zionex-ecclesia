@@ -22,6 +22,7 @@ final class RoleCatalog
 {
     /** key => [label, part of the plan that builds it] */
     public const PERMISSIONS = [
+        'church.manage' => ['Change the church\'s details and logo', 1],
         'structure.view' => ['See the church structure', 1],
         'structure.manage' => ['Add, rename and close areas, districts and assemblies', 1],
         'departments.view' => ['See departments', 1],
@@ -70,14 +71,15 @@ final class RoleCatalog
         'super_admin' => ['Super admin', ['*'], 'place', 90],
         'owner' => ['Owner', ['*'], 'place', 80],
         'administrator' => ['Church administrator', [...self::SEE_MOST, 'structure.manage', 'departments.manage', 'groups.manage', 'staff.manage',
-            'roles.manage', 'audit.view', 'members.manage', 'attendance.record', 'events.manage', 'announcements.manage'], 'place', 0],
+            'roles.manage', 'audit.view', 'church.manage', 'members.manage', 'attendance.record', 'events.manage', 'events.checkin',
+            'messages.send', 'announcements.manage'], 'place', 0],
         'it_admin' => ['IT administrator', ['staff.view', 'staff.manage', 'licence.manage'], 'place', 0],
         'area_head' => ['Area head', [...self::SEE_MOST, 'care.view', 'giving.view', 'messages.send', 'announcements.manage'], 'place', 0],
-        'district_pastor' => ['District pastor', [...self::SEE_MOST, 'groups.manage', 'staff.manage', 'members.manage', 'care.view', 'care.manage',
-            'giving.view', 'events.manage', 'messages.send', 'announcements.manage'], 'place', 0],
+        'district_pastor' => ['District pastor', [...self::SEE_MOST, 'groups.manage', 'staff.manage', 'members.manage', 'attendance.record', 'care.view', 'care.manage',
+            'giving.view', 'events.manage', 'events.checkin', 'messages.send', 'announcements.manage'], 'place', 0],
         'pastor' => ['Pastor', [...self::SEE_MOST, 'groups.manage', 'members.manage', 'attendance.record', 'care.view', 'care.manage',
-            'events.manage', 'messages.send', 'announcements.manage'], 'place', 0],
-        'presiding_elder' => ['Presiding elder', [...self::SEE_MOST, 'groups.manage', 'members.manage', 'attendance.record', 'events.manage',
+            'events.manage', 'events.checkin', 'messages.send', 'announcements.manage'], 'place', 0],
+        'presiding_elder' => ['Presiding elder', [...self::SEE_MOST, 'groups.manage', 'members.manage', 'attendance.record', 'events.manage', 'events.checkin',
             'messages.send', 'announcements.manage'], 'place', 0],
         'elder' => ['Elder', ['structure.view', 'groups.view', 'members.view', 'attendance.view', 'attendance.record', 'events.view'], 'place', 0],
         'deacon' => ['Deacon or deaconess', ['members.view', 'attendance.record', 'events.view', 'events.checkin'], 'place', 0],
@@ -96,6 +98,12 @@ final class RoleCatalog
     ];
 
     public const SCOPES = ['place' => 'A place', 'department' => 'One department at a place', 'group' => 'One group'];
+
+    /** Permissions whose screens exist (config ecclesia.built_part), for the role editor. @return array<string, array{0: string, 1: int}> */
+    public static function built(): array
+    {
+        return array_filter(self::PERMISSIONS, fn (array $p) => $p[1] <= (int) config('ecclesia.built_part', 1));
+    }
 
     public static function needsTwoStep(array $permissions): bool
     {

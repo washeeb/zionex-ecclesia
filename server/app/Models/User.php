@@ -22,7 +22,7 @@ class User extends Authenticatable implements HasPasskeys, TwoStepUser
 {
     use HasUuids, InteractsWithPasskeys, Notifiable;
 
-    protected $fillable = ['church_id', 'name', 'email', 'phone', 'password', 'is_active', 'signin_method'];
+    protected $fillable = ['church_id', 'name', 'email', 'phone', 'password', 'is_active', 'signin_method', 'must_change_password'];
 
     protected $hidden = ['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'];
 
@@ -33,6 +33,7 @@ class User extends Authenticatable implements HasPasskeys, TwoStepUser
         return [
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
             'last_signed_in_at' => 'datetime',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',

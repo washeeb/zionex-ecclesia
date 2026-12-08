@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PasskeySignInController;
 use App\Http\Controllers\SignInController;
@@ -32,6 +33,67 @@ Route::prefix('auth')->group(function () {
             Route::post('two-step/app/disable', [TwoStepSetupController::class, 'disable']);
             Route::get('passkeys', [PasskeyController::class, 'index']);
             Route::delete('passkeys/{id}', [PasskeyController::class, 'destroy'])->whereNumber('id');
+        });
+    });
+});
+
+// Back-office API (JSON, same session). Everything but the public bits needs a signed-in person with their second
+// step set up and their own password chosen.
+Route::prefix('api')->group(function () {
+    Route::get('public', [Api\ChurchController::class, 'publicInfo']);
+    Route::get('church/logo', [Api\ChurchController::class, 'logoFile']);
+
+    Route::middleware('auth')->group(function () {
+        Route::put('account/password', [Api\AccountController::class, 'password'])->middleware('throttle:10,1');
+
+        Route::middleware(EnsureTwoStep::class)->group(function () {
+            Route::get('account/access', [Api\AccountController::class, 'access']);
+            Route::get('notifications', [Api\AccountController::class, 'notifications']);
+            Route::post('notifications/read', [Api\AccountController::class, 'readNotifications']);
+
+            Route::get('church', [Api\ChurchController::class, 'show']);
+            Route::patch('church', [Api\ChurchController::class, 'update']);
+            Route::post('church/logo', [Api\ChurchController::class, 'logo']);
+            Route::delete('church/logo', [Api\ChurchController::class, 'removeLogo']);
+            Route::get('setup', [Api\ChurchController::class, 'setup']);
+            Route::post('setup/finish', [Api\ChurchController::class, 'finishSetup']);
+            Route::post('setup/test-email', [Api\ChurchController::class, 'testEmail'])->middleware('throttle:5,1');
+
+            Route::get('licence', [Api\LicenceController::class, 'show']);
+            Route::post('licence', [Api\LicenceController::class, 'activate'])->middleware('throttle:10,1');
+
+            Route::get('units', [Api\StructureController::class, 'index']);
+            Route::post('units', [Api\StructureController::class, 'store']);
+            Route::patch('units/{id}', [Api\StructureController::class, 'update'])->whereUuid('id');
+            Route::post('units/{id}/close', [Api\StructureController::class, 'close'])->whereUuid('id');
+            Route::post('units/{id}/reopen', [Api\StructureController::class, 'reopen'])->whereUuid('id');
+
+            Route::get('departments', [Api\DepartmentController::class, 'index']);
+            Route::post('departments', [Api\DepartmentController::class, 'store']);
+            Route::patch('departments/{id}', [Api\DepartmentController::class, 'update'])->whereUuid('id');
+            Route::post('departments/{id}/close', [Api\DepartmentController::class, 'close'])->whereUuid('id');
+            Route::get('groups', [Api\DepartmentController::class, 'groups']);
+            Route::post('groups', [Api\DepartmentController::class, 'storeGroup']);
+            Route::patch('groups/{id}', [Api\DepartmentController::class, 'updateGroup'])->whereUuid('id');
+            Route::post('groups/{id}/close', [Api\DepartmentController::class, 'closeGroup'])->whereUuid('id');
+
+            Route::get('staff', [Api\StaffController::class, 'index']);
+            Route::post('staff', [Api\StaffController::class, 'store']);
+            Route::post('staff/{id}/roles', [Api\StaffController::class, 'give'])->whereUuid('id');
+            Route::delete('role-assignments/{assignment}', [Api\StaffController::class, 'takeAway'])->whereUuid('assignment');
+            Route::post('staff/{id}/close', [Api\StaffController::class, 'close'])->whereUuid('id');
+            Route::post('staff/{id}/reopen', [Api\StaffController::class, 'reopen'])->whereUuid('id');
+            Route::put('staff/{id}/sign-in-method', [Api\StaffController::class, 'signInMethod'])->whereUuid('id');
+            Route::put('staff/{id}/password', [Api\StaffController::class, 'temporaryPassword'])->whereUuid('id');
+            Route::post('staff/{id}/reset-two-step', [Api\StaffController::class, 'resetTwoStep'])->whereUuid('id');
+
+            Route::get('roles', [Api\RoleController::class, 'index']);
+            Route::post('roles', [Api\RoleController::class, 'store']);
+            Route::patch('roles/{id}', [Api\RoleController::class, 'update'])->whereUuid('id');
+            Route::post('roles/{id}/close', [Api\RoleController::class, 'close'])->whereUuid('id');
+
+            Route::get('audit', [Api\AuditController::class, 'index']);
+            Route::get('audit/verify', [Api\AuditController::class, 'verify']);
         });
     });
 });

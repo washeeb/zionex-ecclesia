@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Security\SupportAlert;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,7 @@ final class PasskeySignInController
         DB::table('users')->where('id', $user->id)->update(['last_signed_in_at' => now()]);
         DB::transaction(fn () => app(AuditLog::class)->record($user->actor(), 'auth.signed_in_passkey', $user));
         event(new PasskeyUsedToAuthenticateEvent($passkey, $request));
+        SupportAlert::signedIn($user, 'with a passkey');
 
         return response()->json(['step' => 'signed_in']);
     }
