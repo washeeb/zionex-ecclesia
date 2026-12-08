@@ -185,3 +185,20 @@ it('tells the menu what the person may open', function () {
         ->and($access['church_wide'])->toBe([])->and($access['rank'])->toBe(0);
     expect($this->actingAs($super)->getJson('/api/account/access')->json('rank'))->toBe(90);
 });
+
+it('serves the back office at /app for every page path', function () {
+    $this->get('/')->assertRedirect('/app/');
+    $index = public_path('app-build/index.html');
+    $had = is_file($index);
+    if (! $had) {
+        @mkdir(dirname($index), 0777, true);
+        file_put_contents($index, '<!doctype html><div id="root"></div>');
+    }
+    try {
+        $this->get('/app/staff')->assertOk()->assertHeader('Content-Type', 'text/html; charset=UTF-8');
+    } finally {
+        if (! $had) {
+            unlink($index);
+        }
+    }
+});

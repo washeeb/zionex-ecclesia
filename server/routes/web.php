@@ -9,7 +9,15 @@ use App\Http\Middleware\EnsureTwoStep;
 use Illuminate\Support\Facades\Route;
 use Spatie\LaravelPasskeys\Http\Controllers\GeneratePasskeyAuthenticationOptionsController;
 
-Route::get('/', fn () => view('welcome'));
+// The back office (web/, built into public/app-build, a folder apart from the /app/ paths so no web server mistakes a
+// page path for it): every /app/ path answers with its index.html; the app routes itself.
+Route::redirect('/', '/app/');
+Route::get('/app/{path?}', function () {
+    $index = public_path('app-build/index.html');
+    abort_unless(is_file($index), 503, 'The back-office screens are not built yet: run "npm run build" in the web folder.');
+
+    return response()->file($index, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=UTF-8']);
+})->where('path', '.*');
 
 // Staff sign-in (JSON, session cookie). The back office (part 1c) calls these.
 Route::prefix('auth')->group(function () {
