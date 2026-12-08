@@ -2,11 +2,14 @@
 
 use App\Domain\Church\ChurchStructure;
 use App\Domain\Licensing\Licence;
+use App\Domain\Staff\StaffService;
 use App\Models\Church;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 use ZionEX\Platform\Audit\Actor;
+use ZionEX\Platform\Identity\CodeSender;
+use ZionEX\Platform\Identity\TwoStepUser;
 use ZionEX\Platform\Licensing\LicenseKey;
 use ZionEX\Platform\Licensing\MachineFingerprint;
 
@@ -41,4 +44,26 @@ function installed(array $licence = []): array
     app(Licence::class)->activate($actor, licenceKey($licence));
 
     return [Church::query()->firstOrFail(), $actor];
+}
+
+/** A church with a licence and its first owner; returns [church, owner]. */
+function withOwner(array $licence = []): array
+{
+    [$church] = installed($licence);
+    $owner = app(StaffService::class)->firstOwner($church, 'Rev. Owner', 'owner@example.test', 'Owner-password-1');
+
+    return [$church, $owner];
+}
+
+/** Codes "sent" by message in a test, newest last. */
+final class FakeCodeSender implements CodeSender
+{
+    public array $sent = [];
+
+    public function send(TwoStepUser $user, #[SensitiveParameter] string $code, int $minutes): ?string
+    {
+        $this->sent[] = $code;
+
+        return 'e-mail o…@example.test';
+    }
 }
