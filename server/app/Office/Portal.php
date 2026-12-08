@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Office;
+
+use App\Domain\Licensing\Licence;
+use App\Models\ChurchGroup;
+use App\Models\ChurchUnit;
+use App\Models\Department;
+use App\Models\User;
+use App\Security\Authorizer;
+
+/**
+ * What the Church Portal and the to-do list show one person: what waits for them (reminders) and the church at a
+ * glance (figures), each only where they may look.
+ */
+final class Portal
+{
+    public function __construct(private readonly Authorizer $authz, private readonly Licence $licence) {}
+
+    /** @return list<array{label: string, count: int, url: string, urgent: bool}> */
+    public function reminders(User $me): array
+    {
+        $church = $me->church;
+        $out = [];
+        if ($this->authz->rank($me) >= 80 && ! $church->setup_completed_at) {
+            $out[] = ['label' => 'Finish setting up the church', 'count' => 1, 'url' => '/setup', 'urgent' => true];
+        }
+        $licence = $this->licence->status();
+        if ($this->authz->allows($me, 'licence.manage') && ($licence['read_only'] || ($licence['days_left'] !== null && $licence['days_left'] <= 30))) {
+            $out[] = ['label' => $licence['read_only'] ? 'Enter the licence key' : 'Renew the licence: days left', 'url' => '/licence', 'urgent' => true,
+                'count' => $licence['read_only'] ? 1 : max(0, (int) $licence['days_left'])];
+        }
+        if ($this->authz->holdsAnywhere($me, 'staff.manage')) {
+            $waiting = $this->staffWhere($me, fn ($q) => $q->where('must_change_password', true)->where('is_active', true));
+            $out[] = ['label' => 'Staff still to choose their own password', 'count' => $waiting, 'url' => '/staff', 'urgent' => false];
+            $noTwoStep = User::query()->where('church_id', $me->church_id)->where('is_active', true)
+                ->whereNull('app_authentication_secret')->whereDoesntHave('passkeys')
+                ->whereHas('roleAssignments', fn ($q) => $q->whereIn('unit_id', $this->authz->reach($me, 'staff.view'))
+                    ->whereHas('role', fn ($r) => $r->where('two_step_required', true)))->count();
+            $out[] = ['label' => 'Staff whose roles need a second step, not set up yet', 'count' => $noTwoStep, 'url' => '/staff', 'urgent' => $noTwoStep > 0];
+        }
+        $unread = $me->unreadNotifications()->count();
+        $out[] = ['label' => 'Unread notifications', 'count' => $unread, 'url' => '/', 'urgent' => false];
+
+        return $out;
+    }
+
+    /** @return list<array{label: string, value: int, url: string|null}> */
+    public function figures(User $me): array
+    {
+        $church = $me->church_id;
+        $out = [];
+        if ($this->authz->holdsAnywhere($me, 'structure.view')) {
+            $units = ChurchUnit::query()->where('church_id', $church)->where('is_active', true)->selectRaw('level, count(*) as n')->groupBy('level')->pluck('n', 'level');
+            foreach (['area' => 'Areas', 'district' => 'Districts', 'assembly' => 'Assemblies'] as $level => $label) {
+                if ($level === 'area' && ! $me->church->uses_areas || $level === 'district' && ! $me->church->uses_districts) {
+                    continue;
+                }
+                $out[] = ['label' => $label, 'value' => (int) ($units[$level] ?? 0), 'url' => '/structure'];
+            }
+        }
+        if ($this->authz->holdsAnywhere($me, 'departments.view')) {
+            $out[] = ['label' => 'Departments', 'value' => Department::query()->where('church_id', $church)->where('is_active', true)->count(), 'url' => '/departments'];
+        }
+        if ($this->authz->holdsAnywhere($me, 'groups.view')) {
+            $out[] = ['label' => 'Groups', 'value' => ChurchGroup::query()->where('church_id', $church)->where('is_active', true)->count(), 'url' => '/departments'];
+        }
+        if ($this->authz->holdsAnywhere($me, 'staff.view')) {
+            $out[] = ['label' => 'Staff', 'value' => $this->staffWhere($me, fn ($q) => $q->where('is_active', true)), 'url' => '/staff'];
+        }
+
+        return $out;
+    }
+
+    /** Staff the person may see (where they hold staff.view), matching the filter; the support account is not counted. */
+    private function staffWhere(User $me, callable $filter): int
+    {
+        $units = $this->authz->reach($me, 'staff.view');
+        $q = User::query()->where('church_id', $me->church_id)
+            ->whereDoesntHave('roleAssignments', fn ($a) => $a->whereHas('role', fn ($r) => $r->where('key', 'support')))
+            ->whereHas('roleAssignments', fn ($a) => $a->whereIn('unit_id', $units));
+        $filter($q);
+
+        return $q->count();
+    }
+}

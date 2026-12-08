@@ -37,6 +37,7 @@ class User extends Authenticatable implements HasPasskeys, TwoStepUser
             'last_signed_in_at' => 'datetime',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',
+            'office_prefs' => 'array',
         ];
     }
 
