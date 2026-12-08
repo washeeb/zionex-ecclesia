@@ -1,0 +1,72 @@
+# ZionEX Ecclesia — plan (2026-12-08)
+
+Church management for a single church or a whole denomination, with its own live stream and podcast. Step 4 of the
+ZionEX product-line plan (Suite repo `docs/decisions/2026-12-06-zionex-product-line.md`).
+
+## Owner decisions (2026-12-08)
+
+- **Denomination-ready.** One installation per church or denomination, cloud or on-premises, as with the Suite.
+  Head office → areas → districts → assemblies; a single church is one assembly. Head office sees everything, an
+  assembly sees its own.
+- **Live stream:** through a stream provider by default (YouTube Live, Cloudflare Stream or Mux), shown in the
+  church's own branded player. **Self-hosted streaming is an option** (RTMP in, HLS out) for churches with the server
+  and upload bandwidth for it.
+- **Podcast:** hosted by Ecclesia itself by default (audio files kept on the church's server or its own storage,
+  served with the RSS feed), or through a podcast host. Added by the owner 2026-12-08.
+- **Members** get an installable web app (PWA). Phone-store apps come later.
+- **Scope** of the first release (owner's list, "include but don't limit to"): members and attendance; giving and
+  finance; groups, events and messages; live stream and podcast; targeted communication (email, bulk SMS,
+  announcements, push, to chosen segments rather than everyone); projects and tasks; inventory; events and
+  registration (sign-ups, RSVPs, tickets, service and ministry planning); pastoral care and prayer requests (tracked
+  discreetly).
+
+## Ground rules (same as the Suite)
+
+- Laravel 13, PostgreSQL, React 19 + TypeScript + Vite, Fluent UI v9. Pest and Vitest.
+- UUIDv7 ids; money in integer minor units plus currency; posted records immutable (reverse, never edit); every change
+  is a domain service, one transaction, an audit row and an outbox event. Index every foreign key.
+- Deny by default; missing scope is not global scope. IT Admin gets no church data by default.
+- **Data protection (Act 843):** religious belief is special-category data. Consent records per member, need-to-know
+  access (pastoral notes and prayer requests are visible only to the people assigned), export and erase on request,
+  names masked before any cloud AI, an audit trail on every read of pastoral records.
+- **Shared code:** what the Suite already has (sign-in and passkeys, roles, audit and outbox, notifications, finance,
+  inventory, projects, installer and updates) moves into ZionEX Platform when Ecclesia needs it, one piece per PR, so
+  the two apps never hold two copies for long. Licensing is already there (platform 0.1.0, product `ecclesia`).
+
+## Parts (one PR each, in order)
+
+**Paid or free (owner, 2026-12-08):** parts 1–6 are the base licence. **Parts 7–11 are paid extras**, each its own
+licence option: giving and finance, projects and tasks, inventory, live stream and podcast, member app.
+
+1. **Foundation**
+   - 1a. App skeleton: Laravel + Postgres, the platform licensing package (product `ecclesia`), the church hierarchy
+     (denomination, areas, districts, assemblies), audit and outbox, CI.
+   - 1b. Staff, sign-in (passkeys and two-step) and roles with scopes (head office, area, district, assembly).
+   - 1c. Staff back office shell (Fluent v9), Ecclesia name and colours, first-run wizard.
+2. **Members and attendance:** members, families and households, visitors and first-timers with follow-up, member
+   journey (visitor → member → baptised → worker), consent records, services and attendance with check-in (QR and
+   by name), children's check-in with pick-up codes.
+3. **Pastoral care and prayer requests:** requests from members and staff, assigned carers, follow-ups and visits,
+   confidential notes (need-to-know, read audit), prayer chains, answered prayers.
+4. **Groups and ministries:** departments, cells and home groups, ministries; leaders and members; group attendance.
+5. **Events and registration:** calendar, sign-ups and RSVPs, tickets (free or paid), capacity and waiting lists,
+   check-in; service planning (order of service, roles and rotas, songs) and ministry rotas.
+6. **Communication:** segments (by group, assembly, age, journey stage, giving, attendance), announcements, email,
+   bulk SMS, WhatsApp, push to the member app; templates, scheduling, delivery reports, opt-outs.
+7. **Giving and finance** (paid extra): tithes, offerings, special seeds, pledges and projects; cash counting and MoMo; receipts and
+   annual giving statements; church accounts (income, expenses, budgets, bank), head-office remittances from
+   assemblies.
+8. **Projects and tasks** (paid extra): building projects and church programmes, tasks, owners, due dates, progress.
+9. **Inventory** (paid extra): church property and equipment (assets register, custodians, loans), supplies and their stock.
+10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted
+    option), sermon archive with series, speakers and notes; the podcast self-hosted (audio and RSS feed from the
+    church's own server or storage, for Apple and Spotify) or through a podcast host.
+11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
+    and sermons, notifications.
+12. **Release:** installer, signed updates, licences from SES Licensing (product `ecclesia`), installation guide.
+
+## Still to settle
+
+- **SMS and WhatsApp costs:** whether message credit is sold in bundles or the church uses its own provider account.
+- **Name checks** before launch: domains, social handles and a trademark search for "ZionEX Ecclesia".
+- **Ecclesia's colours** (it is not a Suite edition, so it needs its own).
