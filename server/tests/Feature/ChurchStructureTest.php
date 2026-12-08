@@ -65,7 +65,7 @@ it('closes a place only after the places under it, never head office, and keeps 
         ->and(fn () => $s->reopen($actor, $assembly->fresh()))->toThrow(StructureException::class, 'Reopen Tema District first.');
 
     $s->rename($actor, $district->fresh(), 'Tema East District');
-    expect(DB::table('audit_events')->where('action', 'church_unit.closed')->value('reason'))->toBe('Merged with Community 2')
+    expect(DB::table('audit_events')->where('action', 'church_unit.closed')->orderBy('seq')->value('reason'))->toBe('Merged with Community 2')
         ->and(ChurchUnit::query()->count())->toBe(3) // closed, never deleted
         ->and(app(AuditVerifier::class)->verify($church->id)['ok'])->toBeTrue();
 });

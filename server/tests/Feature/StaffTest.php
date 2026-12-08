@@ -3,9 +3,13 @@
 use App\Domain\Church\ChurchStructure;
 use App\Domain\Staff\StaffException;
 use App\Domain\Staff\StaffService;
+use App\Models\Department;
+use App\Models\Role;
 use App\Models\RoleAssignment;
 use App\Models\User;
+use App\Security\Authorizer;
 use App\Security\RoleCatalog;
+use App\Security\Scope;
 use Illuminate\Support\Facades\DB;
 use ZionEX\Platform\Licensing\LicenseException;
 
@@ -170,4 +174,32 @@ it('makes the first super admin from the command line, asking for the password t
         ->expectsQuestion('Type it again', 'Owner-password-1')
         ->expectsOutputToContain('is the super admin')->assertSuccessful();
     expect(User::query()->where('email', 'owner@example.test')->first()->hasPermission('staff.manage'))->toBeTrue();
+});
+
+it('lets each leader appoint the roles that work under them', function () {
+    [$church, $super] = withOwner();
+    $authz = app(Authorizer::class);
+    $staff = app(StaffService::class);
+    $hq = $church->headOffice();
+    $role = fn (string $key) => Role::query()->where('key', $key)->firstOrFail();
+    $chain = [
+        'administrator' => ['secretary', 'data_clerk', 'events_coordinator', 'communications_officer', 'presiding_elder', 'elder', 'deacon', 'department_head', 'group_leader'],
+        'district_pastor' => ['pastor', 'presiding_elder', 'elder', 'deacon', 'secretary', 'data_clerk', 'department_head', 'group_leader'],
+        'it_admin' => ['it_admin'],
+    ];
+    foreach ($chain as $leader => $appoints) {
+        $u = $staff->add($super, $leader, "{$leader}@example.test", 'Leader-password-1', $leader, $hq);
+        foreach ($appoints as $key) {
+            $scope = match ($role($key)->scope) {
+                'department' => Scope::department($hq, Department::query()->firstOrCreate(['church_id' => $church->id, 'code' => 'YOUTH'], ['name' => 'Youth'])),
+                default => $hq,
+            };
+            if ($role($key)->scope !== 'group') {
+                expect($authz->mayGrant($u, $role($key), $scope))->toBeTrue("{$leader} should appoint {$key}");
+            }
+        }
+    }
+    foreach (array_keys(RoleCatalog::ROLES) as $key) {
+        expect($authz->mayGrant($super, $role($key), $hq))->toBe($key !== 'support', "super admin and {$key}");
+    }
 });

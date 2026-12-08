@@ -61,6 +61,40 @@ final class Authorizer
         return collect($role->permissions)->every(fn (string $p) => $this->allows($user, $p, $at));
     }
 
+    /**
+     * Every place where the person holds $permission through a role held at a place, with all the places under them:
+     * for lists. With $scoped, roles held for one department or group count too (their places, not the whole place's
+     * data). @return list<string> unit ids
+     */
+    public function reach(User $user, string $permission, bool $scoped = false): array
+    {
+        if (! $user->is_active) {
+            return [];
+        }
+        $roots = $user->roleAssignments()->when(! $scoped, fn ($q) => $q->whereNull('department_id')->whereNull('group_id'))->with('role')->get()
+            ->filter(fn (RoleAssignment $a) => $a->role && self::grants($a->role, $permission))->pluck('unit_id')->all();
+        if ($roots === []) {
+            return [];
+        }
+        $children = ChurchUnit::query()->where('church_id', $user->church_id)->whereNotNull('parent_id')->get(['id', 'parent_id'])->groupBy('parent_id');
+        $seen = [];
+        for ($queue = $roots; $queue !== [];) {
+            $id = array_pop($queue);
+            if (! isset($seen[$id])) {
+                $seen[$id] = true;
+                array_push($queue, ...($children[$id] ?? collect())->pluck('id')->all());
+            }
+        }
+
+        return array_keys($seen);
+    }
+
+    /** Whether the person holds $permission anywhere at all (for showing a menu entry). */
+    public function holdsAnywhere(User $user, string $permission): bool
+    {
+        return $user->is_active && $user->roleAssignments()->with('role')->get()->contains(fn (RoleAssignment $a) => $a->role && self::grants($a->role, $permission));
+    }
+
     /** The place and every place above it, up to head office. @return list<string> */
     public function lineage(ChurchUnit $unit): array
     {

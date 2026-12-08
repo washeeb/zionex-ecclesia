@@ -14,6 +14,7 @@ use App\Security\Authorizer;
 use App\Security\RoleCatalog;
 use App\Security\Scope;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Audit\Recorder;
 
@@ -71,7 +72,8 @@ final class StaffService
         }));
     }
 
-    public function add(User $by, string $name, string $email, string $password, string $roleKey, ChurchUnit|Scope $at, ?string $phone = null): User
+    public function add(User $by, string $name, string $email, string $password, string $roleKey, ChurchUnit|Scope $at, ?string $phone = null,
+        bool $mustChangePassword = false): User
     {
         $role = $this->role($by->church_id, $roleKey);
         $scope = $this->mustGrant($by, $role, $at);
@@ -79,7 +81,7 @@ final class StaffService
         $this->assertNewEmail($email);
         $this->assertWithinStaffLimit($by->church_id);
 
-        return $this->recorder->transaction(fn () => $this->create($by->actor(), $by->church_id, $name, $email, $password, $phone, $role, $scope));
+        return $this->recorder->transaction(fn () => $this->create($by->actor(), $by->church_id, $name, $email, $password, $phone, $role, $scope, $mustChangePassword));
     }
 
     public function give(User $by, User $to, string $roleKey, ChurchUnit|Scope $at): RoleAssignment
@@ -152,6 +154,54 @@ final class StaffService
         return $this->recorder->save($by->actor(), $user, 'staff.signin_method_changed');
     }
 
+    /** Someone who forgot their password: a manager sets a temporary one, to be changed at the next sign-in. */
+    public function setTemporaryPassword(User $by, User $user, string $password): User
+    {
+        $this->mustManage($by, $user);
+        self::checkPassword($password);
+        $user->password = $password;
+        $user->must_change_password = true;
+
+        return $this->recorder->save($by->actor(), $user, 'staff.password_reset');
+    }
+
+    /** Someone who lost their phone: a manager clears their second step; they set a new one at the next sign-in. */
+    public function resetTwoStep(User $by, User $user, string $reason): User
+    {
+        $this->mustManage($by, $user);
+
+        return Licence::bypass(fn () => $this->recorder->transaction(function () use ($by, $user, $reason) {
+            $user->app_authentication_secret = null;
+            $user->app_authentication_recovery_codes = null;
+            $user->passkeys()->delete();
+
+            return $this->recorder->save($by->actor(), $user, 'staff.two_step_reset', $reason);
+        }));
+    }
+
+    /** One's own password. Allowed while the licence is read-only: it secures the account. */
+    public function changeOwnPassword(User $user, string $current, string $new): User
+    {
+        if (! Hash::check($current, $user->password)) {
+            throw new StaffException('Your current password is not right.');
+        }
+        if (Hash::check($new, $user->password)) {
+            throw new StaffException('Choose a password different from the one you have now.');
+        }
+        self::checkPassword($new);
+        $user->password = $new;
+        $user->must_change_password = false;
+
+        return Licence::bypass(fn () => $this->recorder->save($user->actor(), $user, 'auth.password_changed'));
+    }
+
+    /** The people told when the support account signs in: open super admins and owners. @return \Illuminate\Support\Collection<int, User> */
+    public function leadersToTell(string $churchId)
+    {
+        return $this->staff($churchId)->where('is_active', true)
+            ->whereHas('roleAssignments', fn ($q) => $q->whereHas('role', fn ($r) => $r->whereIn('key', self::LEADERS)->where('is_active', true)))->get();
+    }
+
     public function isSupport(User $user): bool
     {
         return $this->holdsAny($user, ['support']);
@@ -210,11 +260,12 @@ final class StaffService
         }
     }
 
-    private function create(Actor $actor, string $churchId, string $name, string $email, string $password, ?string $phone, Role $role, Scope $scope): User
+    private function create(Actor $actor, string $churchId, string $name, string $email, string $password, ?string $phone, Role $role, Scope $scope,
+        bool $mustChangePassword = false): User
     {
         $email = $this->assertNewEmail($email);
         $user = $this->recorder->save($actor, new User(['church_id' => $churchId, 'name' => trim($name), 'email' => $email, 'phone' => $phone,
-            'password' => $password]), 'staff.created');
+            'password' => $password, 'must_change_password' => $mustChangePassword]), 'staff.created');
         $this->recorder->save($actor, new RoleAssignment(['user_id' => $user->id, 'role_id' => $role->id, 'unit_id' => $scope->unit->id,
             'department_id' => $scope->departmentId, 'group_id' => $scope->groupId]), 'staff.role_given');
 

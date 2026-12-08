@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use ZionEX\Platform\Licensing\LicenseException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,4 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*', 'auth/*') || $request->expectsJson(),
         );
+        // A rule the person broke (structure, staff, roles) or a licence limit: a plain message, not a server error.
+        $exceptions->render(fn (DomainException $e, Request $request) => $request->is('api/*', 'auth/*')
+            ? response()->json(['message' => $e->getMessage()], 422) : null);
+        $exceptions->render(fn (LicenseException $e, Request $request) => $request->is('api/*', 'auth/*')
+            ? response()->json(['message' => $e->getMessage(), 'licence' => $e->reason], 423) : null);
     })->create();
