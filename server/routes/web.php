@@ -189,6 +189,36 @@ Route::prefix('api')->group(function () {
             Route::post('event-registrations/{id}/refunded', [Api\EventController::class, 'refunded'])->whereUuid('id');
             Route::post('event-registrations/{id}/check-in', [Api\EventController::class, 'checkIn'])->whereUuid('id');
 
+            // Service planning and ministry rotas (part 5b).
+            Route::get('service-plans', [Api\PlanningController::class, 'plans']);
+            Route::get('service-plans/options', [Api\PlanningController::class, 'planOptions']);
+            Route::post('service-plans', [Api\PlanningController::class, 'storePlan']);
+            Route::get('service-plans/{id}', [Api\PlanningController::class, 'showPlan'])->whereUuid('id');
+            Route::patch('service-plans/{id}', [Api\PlanningController::class, 'updatePlan'])->whereUuid('id');
+            Route::post('service-plans/{id}/remove', [Api\PlanningController::class, 'removePlan'])->whereUuid('id');
+            Route::post('service-plans/{id}/copy', [Api\PlanningController::class, 'copyPlan'])->whereUuid('id');
+            Route::get('service-plans/{id}/people', [Api\PlanningController::class, 'planPeople'])->whereUuid('id');
+            Route::post('service-plans/{id}/items', [Api\PlanningController::class, 'addItem'])->whereUuid('id');
+            Route::patch('plan-items/{id}', [Api\PlanningController::class, 'updateItem'])->whereUuid('id');
+            Route::post('plan-items/{id}/remove', [Api\PlanningController::class, 'removeItem'])->whereUuid('id');
+            Route::post('plan-items/{id}/move', [Api\PlanningController::class, 'moveItem'])->whereUuid('id');
+            Route::get('songs', [Api\PlanningController::class, 'songs']);
+            Route::post('songs', [Api\PlanningController::class, 'saveSong']);
+            Route::get('songs/{id}', [Api\PlanningController::class, 'song'])->whereUuid('id');
+            Route::patch('songs/{id}', [Api\PlanningController::class, 'saveSong'])->whereUuid('id');
+            Route::get('rotas', [Api\PlanningController::class, 'rotas']);
+            Route::get('rotas/options', [Api\PlanningController::class, 'rotaOptions']);
+            Route::post('rotas', [Api\PlanningController::class, 'storeRota']);
+            Route::get('rotas/{id}', [Api\PlanningController::class, 'showRota'])->whereUuid('id');
+            Route::patch('rotas/{id}', [Api\PlanningController::class, 'updateRota'])->whereUuid('id');
+            Route::get('rotas/{id}/people', [Api\PlanningController::class, 'rotaPeople'])->whereUuid('id');
+            Route::post('rotas/{id}/team', [Api\PlanningController::class, 'addTeam'])->whereUuid('id');
+            Route::post('rotas/{id}/team/{member}/remove', [Api\PlanningController::class, 'removeTeam'])->whereUuid(['id', 'member']);
+            Route::post('rotas/{id}/slots', [Api\PlanningController::class, 'assign'])->whereUuid('id');
+            Route::post('rotas/{id}/fill', [Api\PlanningController::class, 'fill'])->whereUuid('id');
+            Route::put('rota-slots/{id}/status', [Api\PlanningController::class, 'slotStatus'])->whereUuid('id');
+            Route::post('rota-slots/{id}/remove', [Api\PlanningController::class, 'removeSlot'])->whereUuid('id');
+
             // Groups and ministries (part 4).
             Route::get('groups/{id}', [Api\GroupController::class, 'show'])->whereUuid('id');
             Route::get('groups/{id}/candidates', [Api\GroupController::class, 'candidates'])->whereUuid('id');

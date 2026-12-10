@@ -175,3 +175,32 @@ export type EventRegistrationRow = {
   paid_at: string | null; paid_by: string | null; payment_ref: string | null; receipt_no: string | null; refunded_at: string | null
   checked_in_at: string | null; registered_at: string
 }
+
+// Part 5b: service planning and rotas.
+export type PersonFound = { id: string; name: string; reference: string; unit: string }
+export type PlanRow = {
+  id: string; held_on: string; starts_at: string | null; title: string; unit: { id: string; name: string }; status: 'draft' | 'ready'
+  theme: string | null; service_time_id: string | null; items?: number; can_manage?: boolean
+}
+export type PlanItem = {
+  id: string; position: number; kind: string; kind_label: string; title: string; song: { id: string; title: string; key: string | null } | null
+  member: { id: string; name: string } | null; led_by: string | null; minutes: number | null; notes: string | null
+}
+export type PlanFull = PlanRow & {
+  readings: string | null; notes: string | null; items: PlanItem[]; kinds: Record<string, string>; can: { manage: boolean }
+  serving: { id: string; rota: string; rota_id: string; member: string; duty: string | null; status: string }[]
+  previous: { id: string; title: string; held_on: string } | null
+}
+export type SongRow = {
+  id: string; title: string; author: string | null; song_key: string | null; language: string | null; notes: string | null; is_active: boolean
+  has_lyrics: boolean; uses: number; last_used: string | null
+}
+export type RotaRow = {
+  id: string; name: string; unit: { id: string; name: string }; department: { id: string; name: string } | null; weekday: number | null
+  per_day: number; is_active: boolean; team?: number; next_on?: string | null; next?: string[]; can_manage?: boolean
+}
+export type RotaFull = RotaRow & {
+  team: { id: string; name: string; reference: string; phone: string | null; active: boolean; served: number; last: string | null }[]
+  days: { on: string; slots: { id: string; member: { id: string; name: string; phone: string | null }; duty: string | null; status: string }[] }[]
+  from: string; statuses: Record<string, string>; weekdays: string[]; can: { manage: boolean }
+}

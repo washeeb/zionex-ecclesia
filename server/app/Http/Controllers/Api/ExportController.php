@@ -37,6 +37,8 @@ final class ExportController
             'leaders' => $this->leaders($request),
             'events' => $this->events($request),
             'registrations' => $this->eventRegistrations($request),
+            'songs' => $this->songs($request),
+            'rota' => $this->rota($request),
             'roles' => $this->roles($request),
             'audit' => $this->audit($request),
             default => abort(404),
@@ -87,6 +89,31 @@ final class ExportController
                 $r['checked_in_at'] ? substr($r['checked_in_at'], 11, 5) : ''])->all();
 
         return ['Registrations', ['No.', 'Name', 'Phone', 'Ticket', 'Seats', 'Status', 'Amount', 'Receipt', 'Paid by', 'Came in'], $rows];
+    }
+
+    /** The song library. */
+    private function songs(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $rows = collect($this->read(PlanningController::class, 'songs', $request)['rows'])
+            ->map(fn ($s) => [$s['title'], $s['author'] ?? '', $s['song_key'] ?? '', $s['language'] ?? '', $s['uses'], $s['last_used'] ?? '', $s['is_active'] ? '' : 'No longer sung'])->all();
+
+        return ['Songs', ['Title', 'Author', 'Key', 'Language', 'Times used', 'Last used', ''], $rows];
+    }
+
+    /** One rota (?rota=<id>): who serves on which day, from the day asked (?from=) for 13 weeks. */
+    private function rota(Request $request): array
+    {
+        $id = (string) $request->validate(['rota' => 'required|uuid'])['rota'];
+        $data = App::call([app(PlanningController::class), 'showRota'], ['request' => $request, 'id' => $id])->getData(true);
+        $rows = [];
+        foreach ($data['days'] as $day) {
+            foreach ($day['slots'] as $s) {
+                $rows[] = [$day['on'], $s['member']['name'], $s['member']['phone'] ?? '', $s['duty'] ?? '', $data['statuses'][$s['status']] ?? $s['status']];
+            }
+        }
+
+        return ['Rota', ['Day', 'Name', 'Phone', 'Duty', 'Status'], $rows];
     }
 
     /** Leaders of groups and departments. */

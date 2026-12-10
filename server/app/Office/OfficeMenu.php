@@ -62,6 +62,11 @@ final class OfficeMenu
                 $group('Events', [
                     $page($any('events.view', 'events.manage', 'events.checkin'), 'Events', '/events', ['calendar', 'conference', 'programme', 'tickets', 'RSVP', 'sign-up', 'registration']),
                 ]),
+                $group('Planning', [
+                    $page($any('events.view', 'events.manage', 'events.checkin'), 'Service plans', '/service-plans', ['order of service', 'programme', 'liturgy', 'preacher', 'sermon', 'worship']),
+                    $page($any('events.view', 'events.manage', 'events.checkin'), 'Rotas', '/rotas', ['roster', 'ushers', 'duty', 'serving', 'choir', 'sound', 'schedule']),
+                    $page($any('events.view', 'events.manage', 'events.checkin'), 'Songs', '/songs', ['hymns', 'worship', 'praise', 'lyrics', 'choruses']),
+                ]),
                 $group('Attendance', [
                     $page($any('attendance.view', 'attendance.record'), 'Services', '/services', ['attendance', 'headcount', 'register', 'Sunday']),
                     $page($any('reports.view'), 'Attendance report', '/attendance-report', ['absent', 'not seen', 'trend', 'figures']),
@@ -99,6 +104,7 @@ final class OfficeMenu
             $group('Services', [
                 $page($any('attendance.record'), 'Service', '/services?new=1'),
                 $page($any('events.manage'), 'Event', '/events?new=1'),
+                $page($any('events.manage'), 'Service plan', '/service-plans?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),
