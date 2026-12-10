@@ -27,7 +27,7 @@ return [
 
     // Church structure, from the top. A unit's parent is always higher; assemblies hold the members.
     // The last part of the plan that is built: the back office shows only permissions from parts up to this one.
-    'built_part' => '6b',
+    'built_part' => '7a',
 
     'levels' => ['head_office' => 'Head office', 'area' => 'Area', 'district' => 'District', 'assembly' => 'Assembly'],
 

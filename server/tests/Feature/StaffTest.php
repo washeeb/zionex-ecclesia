@@ -79,7 +79,7 @@ it('gives IT administrators staff and licence only, no church data', function ()
 });
 
 it('never lets anyone give more than they have', function () {
-    [$church, $owner] = withOwner();
+    [$church, $owner] = withOwner(['features' => ['giving']]); // so the finance officer's money permissions count
     [$area, $district] = tree($church, $owner->actor());
     $staff = app(StaffService::class);
     $admin = $staff->add($owner, 'Area Admin', 'admin@example.test', 'Admin-password-1', 'administrator', $area);

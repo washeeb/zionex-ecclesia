@@ -13,9 +13,9 @@ use App\Security\Scope;
 // meet at an assembly; department heads see only their department, group leaders only their group; custom roles free).
 
 /** Head office > Tamale district > Lamashegu and Kalpohin assemblies; Youth and Music departments. */
-function churchWithDepartments(): array
+function churchWithDepartments(array $licence = ['features' => ['giving']]): array
 {
-    [$church, $super] = withOwner();
+    [$church, $super] = withOwner($licence);
     $s = app(ChurchStructure::class);
     $district = $s->add($super->actor(), $church->headOffice(), 'district', 'Tamale District');
     $lamashegu = $s->add($super->actor(), $district, 'assembly', 'Lamashegu Assembly');

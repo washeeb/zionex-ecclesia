@@ -359,6 +359,8 @@ final class MemberController
             'can' => ['card' => $m->status !== 'erased' && ($mayChange || app(Authorizer::class)->allows($me, 'attendance.record', $m->unit)),
                 'care' => $m->status !== 'erased' && collect(['care.view', 'care.manage'])->contains(fn ($p) => app(Authorizer::class)->allows($me, $p, $m->unit)),
                 'collectors' => app(Children::class)->mayKeepCollectors($me, $m),
+                'giving' => app(Authorizer::class)->allows($me, 'giving.view', $m->unit),
+                'record_giving' => $m->status !== 'erased' && app(Authorizer::class)->allows($me, 'giving.record', $m->unit),
                 'change' => $mayChange, 'erase' => $m->status !== 'erased' && app(Authorizer::class)->allows($me, 'members.erase', $m->unit)],
         ];
     }

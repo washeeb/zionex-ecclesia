@@ -57,7 +57,7 @@ export type MemberFull = MemberRow & {
   allergies: string | null; care_notes: string | null; photo: string | null; has_card: boolean; is_child: boolean; collectors: Collector[]
   attendance: { service_id: string; name: string; held_on: string; how: string }[]; care: CareRow[] | null
   groups: { id: string; name: string; role: string; since: string }[]; ministries: { id: string; name: string; role: string; since: string }[]
-  can: { change: boolean; erase: boolean; card: boolean; collectors: boolean; care: boolean }
+  can: { change: boolean; erase: boolean; card: boolean; collectors: boolean; care: boolean; giving?: boolean; record_giving?: boolean }
 }
 export type Collector = { id: string; name: string; relationship: string; phone: string | null; member_id: string | null; photo: string | null }
 
