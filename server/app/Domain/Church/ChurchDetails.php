@@ -25,7 +25,7 @@ final class ChurchDetails
         foreach (['uses_areas' => 'area', 'uses_districts' => 'district'] as $flag => $level) {
             if (array_key_exists($flag, $data) && ! $data[$flag]
                 && ChurchUnit::query()->where('church_id', $church->id)->where('level', $level)->where('is_active', true)->exists()) {
-                throw new StructureException('The church still has open '.strtolower(config("ecclesia.levels.{$level}")).'s. Close them first.');
+                throw new StructureException('The church still has open '.strtolower(config("zoe.levels.{$level}")).'s. Close them first.');
             }
         }
         if (isset($data['currency'])) {

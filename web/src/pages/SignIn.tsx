@@ -6,21 +6,21 @@ import { useState, type ReactNode } from 'react'
 import { get, post } from '../api'
 import { ErrorBar } from '../components/ui'
 import { useSession } from '../session'
-import { ECCLESIA } from '../brand'
+import { ZOE } from '../brand'
 
 const useStyles = makeStyles({
   or: { textAlign: 'center', color: tokens.colorNeutralForeground3 },
 })
 
 /**
- * The page every signed-out or half-signed-in screen sits on: the ZionEX sign-in in Ecclesia's variation (the wine
- * band with the Ecclesia mark), the church's own name and logo on the card, "Powered by ZionEX Ecclesia" beneath.
+ * The page every signed-out or half-signed-in screen sits on: the ZionEX sign-in in Zoe's variation (the wine
+ * band with the Zoe mark), the church's own name and logo on the card, "Powered by ZionEX Zoe" beneath.
  */
 export function AuthCard({ children }: { children: ReactNode }) {
   const { info, signedOutBecause } = useSession()
   const dark = useDark()
   return (
-    <AuthFrame variation={ECCLESIA} dark={dark} tagline="Church management"
+    <AuthFrame variation={ZOE} dark={dark} tagline="Church management"
       org={{ name: info?.name ?? 'Staff sign-in', logo: info?.has_logo ? '/api/church/logo' : null }}>
       {signedOutBecause && <MessageBar intent="info"><MessageBarBody>{signedOutBecause}</MessageBarBody></MessageBar>}
       {children}

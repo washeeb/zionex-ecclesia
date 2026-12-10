@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "synclytics/zionex-ecclesia",
+    "name": "synclytics/zionex-zoe",
     "type": "project",
-    "description": "ZionEX Ecclesia: church management (server)",
+    "description": "ZionEX Zoe: church management (server)",
     "keywords": ["laravel", "framework"],
     "license": ["proprietary"],
     "require": {

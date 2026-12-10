@@ -65,7 +65,7 @@ final class ExportController
     {
         $units = collect($this->read(StructureController::class, 'index', $request))->filter(fn ($u) => $u['can_view']);
         $byId = $units->keyBy('id');
-        $levels = config('ecclesia.levels');
+        $levels = config('zoe.levels');
         $rows = $units->map(fn ($u) => [$u['name'], $u['code'], $levels[$u['level']] ?? $u['level'], $u['parent_id'] ? ($byId[$u['parent_id']]['name'] ?? '') : '',
             $u['is_active'] ? 'Open' : 'Closed'])->values()->all();
 

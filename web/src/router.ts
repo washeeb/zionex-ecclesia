@@ -2,7 +2,7 @@ import { currentPath, navigate, setBase, setRecentKey, usePath as useAt } from '
 
 // Pages live under /app/ and move with the ZionEX navigation (Back and Forward work; unsaved changes ask first).
 setBase('/app')
-setRecentKey('ecclesia-recent')
+setRecentKey('zoe-recent')
 
 export function go(path: string): void {
   navigate(path)

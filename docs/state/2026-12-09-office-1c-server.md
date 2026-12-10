@@ -8,8 +8,8 @@
 - Public: `/api/public` (church name, logo flag) and `/api/church/logo` for the sign-in page.
 - `App\Domain\Church\ChurchDetails` (details, logo, levels used, finish set-up). Churches gain contact details, logo,
   `uses_areas`, `uses_districts`, `setup_completed_at`; users gain `must_change_password`; `notifications` table.
-- New permission `church.manage`. `config('ecclesia.built_part')` (1) limits the permissions the role editor offers.
+- New permission `church.manage`. `config('zoe.built_part')` (1) limits the permissions the role editor offers.
 - Broken rules answer 422 with the message; a missing or read-only licence answers 423 with the reason.
 - Tests: `BackOfficeApiTest.php` (13) and an appointment-chain test; 45 in all.
-- Next: the screens (React + TS + Vite + Fluent v9 in `web/`), Ecclesia's colours (wine #9F1239, gold #C9A227, on
+- Next: the screens (React + TS + Vite + Fluent v9 in `web/`), Zoe's colours (wine #9F1239, gold #C9A227, on
   the ZionEX navy).

@@ -1,7 +1,7 @@
 import '@washeeb/zionex-office-ui/styles.css'
 import { Loader, PageBody, ZionexProvider, trackInput, useDark } from '@washeeb/zionex-office-ui'
 import { type ReactNode } from 'react'
-import { ECCLESIA } from './brand'
+import { ZOE } from './brand'
 import { Shell } from './components/Shell'
 import { Account } from './pages/Account'
 import { Audit } from './pages/Audit'
@@ -40,16 +40,16 @@ const centred = { display: 'grid', placeItems: 'center', height: '100%' }
 function Screens({ dark }: { dark: boolean }) {
   const { loading, me, shell } = useSession()
   const path = usePath()
-  if (loading) return <div style={centred}><Loader variation={ECCLESIA} /></div>
+  if (loading) return <div style={centred}><Loader variation={ZOE} /></div>
   if (!me) return <SignIn />
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
-  if (!shell) return <div style={centred}><Loader variation={ECCLESIA} /></div>
+  if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
   const page = PAGES[path] ?? PAGES['/']
 
   return (
     <Shell dark={dark}>
-      <PageBody key={path} narrow={page.narrow} label={path === '/' ? ECCLESIA.portal : undefined}>{page.render()}</PageBody>
+      <PageBody key={path} narrow={page.narrow} label={path === '/' ? ZOE.portal : undefined}>{page.render()}</PageBody>
     </Shell>
   )
 }
@@ -59,7 +59,7 @@ function Themed() {
   const { shell } = useSession()
   const dark = useDark(shell?.prefs.appearance ?? 'system')
   return (
-    <ZionexProvider variation={ECCLESIA} dark={dark}>
+    <ZionexProvider variation={ZOE} dark={dark}>
       <Screens dark={dark} />
     </ZionexProvider>
   )

@@ -3,10 +3,10 @@ import { createRequire } from 'node:module'
 import { defineConfig, type Plugin } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
-/** The Ecclesia loader (from the ZionEX artwork) drawn into index.html, so something shows before the app starts. */
+/** The Zoe loader (from the ZionEX artwork) drawn into index.html, so something shows before the app starts. */
 function bootLoader(): Plugin {
-  const file = createRequire(import.meta.url).resolve('@washeeb/zionex-tokens/artwork-files/ecclesia/loader.svg')
-  return { name: 'zx-boot-loader', transformIndexHtml: (html) => html.replace('<!--zx-loader-->', readFileSync(file, 'utf8')) }
+  const file = createRequire(import.meta.url).resolve('@washeeb/zionex-tokens/artwork-files/zoe/loader.svg')
+  return { name: 'zx-boot-loader', transformIndexHtml: (html) => html.replace('<!--zx-loader-->', readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '')) }
 }
 
 // The back office is served by Laravel: the build goes to server/public/app-build and Laravel answers every /app/ path with

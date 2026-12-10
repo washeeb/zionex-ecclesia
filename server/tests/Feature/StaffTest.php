@@ -165,11 +165,11 @@ it('keeps to the licence\'s staff limit and refuses a second account for one e-m
 it('makes the first super admin from the command line, asking for the password twice', function () {
     installed();
 
-    $this->artisan('ecclesia:super-admin', ['email' => 'owner@example.test', 'name' => 'Rev. Owner'])
+    $this->artisan('zoe:super-admin', ['email' => 'owner@example.test', 'name' => 'Rev. Owner'])
         ->expectsQuestion('Choose a password (at least 12 characters, letters with numbers or symbols)', 'Owner-password-1')
         ->expectsQuestion('Type it again', 'Owner-password-2')
         ->expectsOutputToContain('not the same')->assertFailed();
-    $this->artisan('ecclesia:super-admin', ['email' => 'owner@example.test', 'name' => 'Rev. Owner'])
+    $this->artisan('zoe:super-admin', ['email' => 'owner@example.test', 'name' => 'Rev. Owner'])
         ->expectsQuestion('Choose a password (at least 12 characters, letters with numbers or symbols)', 'Owner-password-1')
         ->expectsQuestion('Type it again', 'Owner-password-1')
         ->expectsOutputToContain('is the super admin')->assertSuccessful();

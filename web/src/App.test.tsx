@@ -17,7 +17,7 @@ function server(routes: Record<string, Reply | (() => Reply)>) {
   return sent
 }
 
-const info = { installed: true, name: 'Grace Chapel International', short_name: 'GCI', has_logo: false, product: 'ZionEX Ecclesia' }
+const info = { installed: true, name: 'Grace Chapel International', short_name: 'GCI', has_logo: false, product: 'ZionEX Zoe' }
 const me = { id: '1', name: 'Ama Mensah', email: 'ama@example.test', must_set_up_two_step: false, must_change_password: false, two_step: ['app'],
   passkeys: 0, roles: [{ role: 'secretary', name: 'Secretary', at: 'Tamale District', department: null, group: null }] }
 
@@ -65,7 +65,7 @@ describe('the back office', () => {
     expect(sent.find((r) => r.path === '/auth/two-step')?.body).toEqual({ method: 'app', code: '123456' })
   })
 
-  it('shows the church first, powered by Ecclesia, the menu the server gives, and the licence warning; each person keeps their own look', async () => {
+  it('shows the church first, powered by Zoe, the menu the server gives, and the licence warning; each person keeps their own look', async () => {
     const sent = server({
       'GET /api/public': [200, info],
       'GET /auth/me': [200, me],
@@ -79,7 +79,7 @@ describe('the back office', () => {
     render(<App />)
     const rail = await screen.findByRole('navigation', { name: 'Menu' })
     expect(rail.closest('[data-look]')?.getAttribute('data-look')).toBe('side')
-    expect(rail.closest('[data-product]')?.getAttribute('data-product')).toBe('ecclesia')
+    expect(rail.closest('[data-product]')?.getAttribute('data-product')).toBe('zoe')
     expect(rail.textContent).toContain('Structure')
     expect(rail.textContent).toContain('People')
     expect(rail.textContent).not.toContain('Church')

@@ -6,7 +6,7 @@ import {
 } from '@washeeb/zionex-office-ui'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiError, SIGNED_OUT, api, post, quietly } from '../api'
-import { ECCLESIA } from '../brand'
+import { ZOE } from '../brand'
 import { go, usePath } from '../router'
 import { useSession } from '../session'
 
@@ -16,8 +16,8 @@ type Note = { id: string; read: boolean; at: string; title: string; body?: strin
 const OTHER: Record<string, string> = { '/': 'Church Portal', '/todo': 'To-do', '/account': 'My account' }
 
 /**
- * Ecclesia's frame: the ZionEX back office in Ecclesia's variation. The church's own name and logo lead, with
- * "Powered by ZionEX Ecclesia" under them; the menu across the top or at the side; search (Ctrl+K), Create, To-do,
+ * Zoe's frame: the ZionEX back office in Zoe's variation. The church's own name and logo lead, with
+ * "Powered by ZionEX Zoe" under them; the menu across the top or at the side; search (Ctrl+K), Create, To-do,
  * Recent and Favourites; the calculator, the bell and the person's menu with Report a problem.
  */
 export function Shell({ dark, children }: { dark: boolean; children: ReactNode }) {
@@ -28,7 +28,7 @@ export function Shell({ dark, children }: { dark: boolean; children: ReactNode }
   const label = shell ? (labelOf(shell.menu, path) ?? OTHER[path] ?? null) : null
   const page: Page | null = label && !OTHER[path] ? { url: path, label } : null
   useEffect(() => { if (label) rememberPage(path, label) }, [path, label])
-  useEffect(() => { document.title = `${label ? `${label} · ` : ''}${shell?.church.short_name || shell?.church.name || 'ZionEX Ecclesia'}` }, [label, shell])
+  useEffect(() => { document.title = `${label ? `${label} · ` : ''}${shell?.church.short_name || shell?.church.name || 'ZionEX Zoe'}` }, [label, shell])
 
   const signOut = () => void post('/auth/sign-out').then(() => { window.history.replaceState({}, '', '/app/'); return refresh() })
 
@@ -78,7 +78,7 @@ export function Shell({ dark, children }: { dark: boolean; children: ReactNode }
   ) : null
 
   return (
-    <Frame variation={ECCLESIA} look={shell.prefs.look} dark={dark} menu={shell.menu} path={path} page={page}
+    <Frame variation={ZOE} look={shell.prefs.look} dark={dark} menu={shell.menu} path={path} page={page}
       org={{ name: shell.church.short_name || shell.church.name, logo: shell.church.has_logo ? '/api/church/logo' : null }}
       todo={shell.todo} favourites={shell.prefs.favourites} onFavourite={toggleFavourite}
       searchRecords={searchRecords} searchActions={searchActions} banners={banners}

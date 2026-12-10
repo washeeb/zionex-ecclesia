@@ -18,16 +18,16 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_USER: ecclesia
-          POSTGRES_PASSWORD: ecclesia
-          POSTGRES_DB: ecclesia_test
+          POSTGRES_USER: zoe
+          POSTGRES_PASSWORD: zoe
+          POSTGRES_DB: zoe_test
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DB_HOST: 127.0.0.1
-      DB_USERNAME: ecclesia
-      DB_PASSWORD: ecclesia
+      DB_USERNAME: zoe
+      DB_PASSWORD: zoe
       # Read access to the private ZionEX Platform repo (a fine-grained token, repository secret).
       COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.PLATFORM_READ_TOKEN }}"}}'
     steps:

@@ -1,4 +1,4 @@
-# ZionEX Ecclesia
+# ZionEX Zoe
 
 Church management for one church or a whole denomination: members and attendance, pastoral care and prayer
 requests, groups and ministries, events and registration, communication; with paid extras for giving and finance,
@@ -16,7 +16,7 @@ cd server
 composer install
 cp .env.example .env && php artisan key:generate     # then fill DB_PASSWORD and ZIONEX_AUDIT_KEY
 php artisan migrate
-php artisan ecclesia:install "Church name"           # prints the installation code for a licence
+php artisan zoe:install "Church name"           # prints the installation code for a licence
 php artisan licence:activate <key>
 php artisan test
 ```

@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 /** Told when the server signs the person out for being idle (the app then shows the sign-in page with the reason). */
-export const SIGNED_OUT = 'ecclesia-signed-out'
+export const SIGNED_OUT = 'zoe-signed-out'
 
 function xsrf(): string | undefined {
   const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)

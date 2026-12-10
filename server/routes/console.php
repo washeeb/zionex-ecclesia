@@ -9,17 +9,17 @@ use Illuminate\Support\Facades\Artisan;
 use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Licensing\LicenseException;
 
-Artisan::command('ecclesia:install {name : the church or denomination\'s name} {--currency=GHS} {--timezone=Africa/Accra}', function (ChurchStructure $structure) {
+Artisan::command('zoe:install {name : the church or denomination\'s name} {--currency=GHS} {--timezone=Africa/Accra}', function (ChurchStructure $structure) {
     $church = $structure->install($this->argument('name'), $this->option('currency'), $this->option('timezone'));
     $this->info("{$church->name} is set up, with its head office.");
-    $this->line('Next: send this installation code to '.config('ecclesia.vendor').' for a licence key, then run licence:activate.');
+    $this->line('Next: send this installation code to '.config('zoe.vendor').' for a licence key, then run licence:activate.');
     $this->line(Licence::installationCode());
 })->purpose('First run: set up the church and its head office');
 
-Artisan::command('ecclesia:super-admin {email} {name}', function (StaffService $staff) {
+Artisan::command('zoe:super-admin {email} {name}', function (StaffService $staff) {
     $church = Church::query()->first();
     if (! $church) {
-        $this->error('Run ecclesia:install first.');
+        $this->error('Run zoe:install first.');
 
         return 1;
     }
@@ -40,10 +40,10 @@ Artisan::command('ecclesia:super-admin {email} {name}', function (StaffService $
     $this->info("{$owner->name} is the super admin. They set up a second step (authenticator app or passkey) at their first sign-in.");
 })->purpose('First run: the church\'s first super admin, who then adds the other staff');
 
-Artisan::command('ecclesia:support {email} {name}', function (StaffService $staff) {
+Artisan::command('zoe:support {email} {name}', function (StaffService $staff) {
     $church = Church::query()->first();
     if (! $church) {
-        $this->error('Run ecclesia:install first.');
+        $this->error('Run zoe:install first.');
 
         return 1;
     }

@@ -55,7 +55,7 @@ final class ProblemReports
         Notification::send($support->where('is_active', true), new ProblemReported($by->name, $message, $page));
 
         return ['report' => $report, 'message' => 'Sent to SyncLytics support with the page you were on. '.$note
-            .'For anything urgent, contact '.config('ecclesia.vendor_contact').'.'];
+            .'For anything urgent, contact '.config('zoe.vendor_contact').'.'];
     }
 
     /** Whether this person may let support in: the super admin or an owner, when the support account is there and switched off. */

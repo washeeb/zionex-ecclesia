@@ -66,7 +66,7 @@ final class ChurchController
         $church = Church::query()->first();
 
         return response()->json(['installed' => $church !== null, 'name' => $church?->name, 'short_name' => $church?->short_name,
-            'has_logo' => (bool) $church?->logo_path, 'product' => config('ecclesia.name')]);
+            'has_logo' => (bool) $church?->logo_path, 'product' => config('zoe.name')]);
     }
 
     /** The wizard's steps and whether each is done. Only the super admin and owners run it. */
@@ -100,8 +100,8 @@ final class ChurchController
         $this->must($request, 'church.manage');
         $to = $this->me($request)->email;
         try {
-            Mail::raw('This is a test from '.config('ecclesia.name').'. E-mail works: sign-in codes and messages will arrive.',
-                fn ($m) => $m->to($to)->subject(config('ecclesia.name').' test e-mail'));
+            Mail::raw('This is a test from '.config('zoe.name').'. E-mail works: sign-in codes and messages will arrive.',
+                fn ($m) => $m->to($to)->subject(config('zoe.name').' test e-mail'));
         } catch (Throwable $e) {
             return response()->json(['message' => 'The e-mail could not be sent. Check the mail settings on the server (MAIL_ in .env). '.$e->getMessage()], 422);
         }
@@ -112,6 +112,6 @@ final class ChurchController
     private function present(Church $church): array
     {
         return $church->only(['id', 'name', 'short_name', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts',
-            'setup_completed_at']) + ['has_logo' => (bool) $church->logo_path, 'levels' => config('ecclesia.levels')];
+            'setup_completed_at']) + ['has_logo' => (bool) $church->logo_path, 'levels' => config('zoe.levels')];
     }
 }

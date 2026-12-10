@@ -20,18 +20,18 @@ function devKeys(): string
 {
     static $pair = null;
     $pair ??= sodium_crypto_sign_keypair();
-    config(['ecclesia.license.dev_public_key' => base64_encode(sodium_crypto_sign_publickey($pair))]);
+    config(['zoe.license.dev_public_key' => base64_encode(sodium_crypto_sign_publickey($pair))]);
 
     return sodium_crypto_sign_secretkey($pair);
 }
 
-/** Sign a licence key for this installation (an Ecclesia key unless $more says otherwise). */
+/** Sign a licence key for this installation (a Zoe key unless $more says otherwise). */
 function licenceKey(array $more = []): string
 {
     $payload = $more + ['v' => 1, 'kid' => 'dev', 'license_id' => (string) Str::uuid7(), 'customer' => 'Test Church', 'installation_id' => Licence::installationId(),
         'fingerprint' => MachineFingerprint::get(), 'issued_at' => now()->toIso8601String(), 'expires_at' => now()->addYear()->toDateString(), 'grace_days' => 14,
         'checkin_days' => 0, 'server_url' => null, 'limits' => ['branches' => null, 'devices' => null, 'users' => null], 'features' => null, 'modules' => null,
-        'product' => 'ecclesia', 'dev' => true];
+        'product' => 'zoe', 'dev' => true];
 
     return LicenseKey::issue($payload, devKeys());
 }

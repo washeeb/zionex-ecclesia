@@ -1,6 +1,6 @@
 # Part 1c, screens (2026-12-09)
 
-- `web/`: the staff back office in React 19 + TypeScript + Vite + Fluent UI v9, in Ecclesia's colours (wine
+- `web/`: the staff back office in React 19 + TypeScript + Vite + Fluent UI v9, in Zoe's colours (wine
   #9F1239, gold #C9A227, on the ZionEX navy #031E4C), light and dark following the computer's setting.
 - Screens: sign-in (password, then the second step or a passkey), forced second-step set-up and forced password
   change, the shell (navy top bar, bell, account menu, menu filtered by the person's permissions, licence banner),

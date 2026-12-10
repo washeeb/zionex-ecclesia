@@ -20,7 +20,7 @@
 - **Levels in use**: a church can switch areas or districts off (single churches and small denominations); they can
   be switched off only when none is open.
 - **Logo**: PNG, JPEG or WebP up to 1 MB, never SVG (it can carry scripts); served with `nosniff`.
-- **The role editor offers only permissions whose screens exist** (`ecclesia.built_part`); roles keep the later ones
+- **The role editor offers only permissions whose screens exist** (`zoe.built_part`); roles keep the later ones
   and say how many are waiting.
 - **Appointing down the line**: anyone who runs events can check people in, and church administrators can send
   messages, so administrators and pastors can appoint the roles that work under them (a test pins this chain).

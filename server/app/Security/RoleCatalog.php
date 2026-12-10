@@ -8,7 +8,7 @@ use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Audit\Recorder;
 
 /**
- * The permissions Ecclesia knows and the roles every church starts with (owner decision 2026-12-08). Deny by default:
+ * The permissions Zoe knows and the roles every church starts with (owner decision 2026-12-08). Deny by default:
  * a person can do only what one of their roles names, where the role is held.
  *
  * Every permission names the part of the plan that builds its screens; the back office shows only those built so
@@ -99,10 +99,10 @@ final class RoleCatalog
 
     public const SCOPES = ['place' => 'A place', 'department' => 'One department at a place', 'group' => 'One group'];
 
-    /** Permissions whose screens exist (config ecclesia.built_part), for the role editor. @return array<string, array{0: string, 1: int}> */
+    /** Permissions whose screens exist (config zoe.built_part), for the role editor. @return array<string, array{0: string, 1: int}> */
     public static function built(): array
     {
-        return array_filter(self::PERMISSIONS, fn (array $p) => $p[1] <= (int) config('ecclesia.built_part', 1));
+        return array_filter(self::PERMISSIONS, fn (array $p) => $p[1] <= (int) config('zoe.built_part', 1));
     }
 
     public static function needsTwoStep(array $permissions): bool

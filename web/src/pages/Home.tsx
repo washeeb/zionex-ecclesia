@@ -4,7 +4,7 @@ import {
   PortalBoard, Reminders, Tiles, greeting, href, linkClick, normalize, useLoad, type PanelDef, type PortalLayout, type Reminder,
 } from '@washeeb/zionex-office-ui'
 import { get } from '../api'
-import { ECCLESIA } from '../brand'
+import { ZOE } from '../brand'
 import { useSession } from '../session'
 
 type PortalData = { reminders: Reminder[]; figures: { label: string; value: number; url: string | null }[] }
@@ -20,7 +20,7 @@ export function today(now = new Date()): string {
 }
 
 /**
- * The Church Portal: the ZionEX Business Portal in Ecclesia's variation. Shortcut tiles in stained glass, what waits
+ * The Church Portal: the ZionEX Business Portal in Zoe's variation. Shortcut tiles in stained glass, what waits
  * for the person, the church at a glance and their own roles, in panels they arrange; kept for them on the server.
  */
 export function Home() {
@@ -31,7 +31,7 @@ export function Home() {
   const save = (l: PortalLayout | null) => void setPrefs({ portal: l })
 
   const panels: PanelDef[] = [
-    { id: 'tiles', title: 'Shortcuts', render: () => <Tiles variation={ECCLESIA} menu={shell.menu} tiles={layout.tiles} fallback={FALLBACK} /> },
+    { id: 'tiles', title: 'Shortcuts', render: () => <Tiles variation={ZOE} menu={shell.menu} tiles={layout.tiles} fallback={FALLBACK} /> },
     { id: 'reminders', title: 'Waiting for you', render: () => <Reminders items={data?.reminders ?? []} empty="Nothing is waiting for you. Well done." /> },
     {
       id: 'glance', title: 'The church at a glance', render: () => (
@@ -61,7 +61,7 @@ export function Home() {
   ]
 
   return (
-    <PortalBoard variation={ECCLESIA} menu={shell.menu} panels={panels} layout={layout} onLayout={save}
+    <PortalBoard variation={ZOE} menu={shell.menu} panels={panels} layout={layout} onLayout={save}
       onChooseTiles={(tiles) => save({ ...layout, tiles })}
       sub={(
         <>

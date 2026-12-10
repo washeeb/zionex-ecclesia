@@ -28,7 +28,7 @@ final class Search
         }
         $like = '%'.addcslashes(mb_strtolower($q), '%_\\').'%';
         $church = $me->church_id;
-        $levels = config('ecclesia.levels');
+        $levels = config('zoe.levels');
         $out = [];
 
         if ($this->authz->holdsAnywhere($me, 'staff.view')) {

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
-// The ZionEX office frame for Ecclesia: menu, own settings, Church Portal, search, Report a problem, Export, idle sign-out.
+// The ZionEX office frame for Zoe: menu, own settings, Church Portal, search, Report a problem, Export, idle sign-out.
 
 /** Head office > Tamale District > Lamashegu; Accra District beside it; a district pastor at Tamale. */
 function frameChurch(): array
@@ -95,7 +95,7 @@ it('takes a problem report with a picture, rings support, and works while the li
 
     $this->actingAs($pastor)->post('/api/problem-reports', ['message' => 'The staff list is empty', 'page' => '/staff',
         'screenshot' => UploadedFile::fake()->image('screen.png', 800, 600)], ['Accept' => 'application/json'])
-        ->assertCreated()->assertJsonFragment(['message' => 'Sent to SyncLytics support with the page you were on. For anything urgent, contact '.config('ecclesia.vendor_contact').'.']);
+        ->assertCreated()->assertJsonFragment(['message' => 'Sent to SyncLytics support with the page you were on. For anything urgent, contact '.config('zoe.vendor_contact').'.']);
     $report = ProblemReport::query()->firstOrFail();
     Storage::disk('local')->assertExists($report->screenshot_path);
     Notification::assertSentTo($support, ProblemReported::class);
@@ -106,7 +106,7 @@ it('takes a problem report with a picture, rings support, and works while the li
     expect($this->actingAs($super)->getJson('/api/shell')->json('can_let_support_connect'))->toBeTrue()
         ->and($this->actingAs($pastor)->getJson('/api/shell')->json('can_let_support_connect'))->toBeFalse();
     $this->actingAs($super)->postJson('/api/problem-reports', ['message' => 'Please look', 'let_support_connect' => true])->assertCreated()
-        ->assertJsonFragment(['message' => 'Sent to SyncLytics support with the page you were on. The support account is switched on so support can look; switch it off under Staff when the problem is solved. For anything urgent, contact '.config('ecclesia.vendor_contact').'.']);
+        ->assertJsonFragment(['message' => 'Sent to SyncLytics support with the page you were on. The support account is switched on so support can look; switch it off under Staff when the problem is solved. For anything urgent, contact '.config('zoe.vendor_contact').'.']);
     expect($support->fresh()->is_active)->toBeTrue();
 
     // Read-only: changes are refused, a problem report is not.

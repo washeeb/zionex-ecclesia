@@ -12,7 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The ZionEX back office's frame for Ecclesia: the menu, the person's own settings (look, light or dark, favourites,
+ * The ZionEX back office's frame for Zoe: the menu, the person's own settings (look, light or dark, favourites,
  * portal), the Church Portal and to-do, the search box, and Report a problem.
  */
 final class OfficeController
