@@ -54,7 +54,7 @@ export function GiftsPage() {
         actions={o.record_at.length > 0 && o.funds.some((f) => f.is_active) && <Button appearance="primary" icon={<AddRegular />} onClick={() => setAdding(true)}>Record a gift</Button>} />
       <ErrorBar error={error} />
       {o.funds.length === 0 && <p className={ui.muted}>No funds yet. {o.can_keep_funds ? 'Add them on the Funds page first.' : 'Ask whoever keeps the funds to add them.'}</p>}
-      <ListBar q={q} onQ={(v) => { setQ(v); setPage(1) }} label="Find a name, receipt or reference" name="gifts" total={data?.total ?? null}>
+      <ListBar q={q} onQ={(v) => { setQ(v); setPage(1) }} label="Find a name, receipt or reference" name="gifts" total={data?.total ?? null} exportList="gifts" exportQuery={params.toString()}>
         <Input type="date" aria-label="Given from" value={from} onChange={(_, d) => { setFrom(d.value); setPage(1) }} />
         <Input type="date" aria-label="Given up to" value={to} onChange={(_, d) => { setTo(d.value); setPage(1) }} />
         <Select aria-label="Only this fund" value={fund} onChange={(_, d) => { setFund(d.value); setPage(1) }}>
@@ -98,6 +98,9 @@ export function RecordGift({ options: o, member, onClose, onSaved }: { options: 
   return (
     <FormDialog open title="Record a gift" submit="Record it" onClose={onClose}
       onSubmit={async () => {
+        // Without these, the gift would go in as anonymous, and a giver who expects a receipt would get none.
+        if (who === 'member' && !person) throw new Error('Choose the member, or pick "Anonymous".')
+        if (who === 'name' && !d.giver_name.trim()) throw new Error('Write the giver\'s name, or pick "Anonymous".')
         const r = await post<{ id: string }>('/api/giving', { unit_id: d.unit_id, fund_id: d.fund_id, amount_minor: toMinor(d.amount), method: d.method,
           reference: d.method === 'cash' ? null : d.reference, given_on: d.given_on, note: d.note || null, pledge_id: pledge || null,
           member_id: who === 'member' ? person?.id ?? null : null, giver_name: who === 'name' ? d.giver_name : null })
@@ -177,6 +180,8 @@ function GiftDialog({ id, options: o, onClose, onChanged }: { id: string; option
   const ui = useUi()
   const { data: g, error } = useLoad(() => get<Gift>(`/api/giving/${id}`), [id])
   const [reversing, setReversing] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
   if (!g) return <FormDialog open title="Gift" submit="Close" cancel={false} onClose={onClose} onSubmit={async () => undefined}><ErrorBar error={error} /></FormDialog>
   const print = () => printSheet(`Receipt ${g.receipt_no ?? ''}`.trim(), [g.church ?? '', `Received with thanks on ${day(g.given_on)}`], ['', ''], [
     ['From', g.giver], ['For', g.fund.name], ['Amount', money(g.amount_minor, g.currency)], ['How', (o.method_labels ?? o.methods)[g.method] ?? g.method],
@@ -184,7 +189,7 @@ function GiftDialog({ id, options: o, onClose, onChanged }: { id: string; option
   ])
   return (
     <>
-      <FormDialog open={!reversing} title={g.receipt_no ? `Receipt ${g.receipt_no}` : 'Gift'} submit="Close" cancel={false} onClose={onClose} onSubmit={async () => undefined}>
+      <FormDialog open={!reversing && !sending} title={g.receipt_no ? `Receipt ${g.receipt_no}` : 'Gift'} submit="Close" cancel={false} onClose={onClose} onSubmit={async () => undefined}>
         <div className={ui.form}>
           <span><strong>{money(g.amount_minor, g.currency)}</strong> to {g.fund.name}{g.reverses_id && ' (a reversal)'}</span>
           <span>From {g.giver} · {day(g.given_on)} · {(o.method_labels ?? o.methods)[g.method] ?? g.method}{g.reference ? ` · ${g.reference}` : ''}</span>
@@ -192,11 +197,34 @@ function GiftDialog({ id, options: o, onClose, onChanged }: { id: string; option
         </div>
         <div className={ui.row}>
           {g.receipt_no && g.amount_minor > 0 && <Button icon={<PrintRegular />} onClick={print}>Print the receipt</Button>}
+          {g.receipt_no && g.amount_minor > 0 && o.record_at.some((p) => p.id === g.unit.id) && <Button onClick={() => setSending(true)}>Send the receipt…</Button>}
           {g.can_reverse && <Button onClick={() => setReversing(true)}>Reverse…</Button>}
         </div>
+        {sent && <p role="status" style={{ margin: 0 }}>The receipt is on its way.</p>}
       </FormDialog>
+      {sending && <SendDialog title={`Send receipt ${g.receipt_no}`} hint="Leave it empty to use the giver's number or address on record."
+        onClose={() => setSending(false)} onSend={async (channel, to) => { await post(`/api/giving/${g.id}/send-receipt`, { channel, to: to || null }); setSent(true) }} />}
       <ReasonDialog open={reversing} title={`Reverse ${money(g.amount_minor, g.currency)} from ${g.giver}`} what="Why is it reversed?" submit="Reverse it" onClose={onClose}
         onSubmit={async (reason) => { await post(`/api/giving/${g.id}/reverse`, { reason }); onChanged() }} />
     </>
+  )
+}
+
+/** Choose SMS or e-mail, and optionally where to: used for a receipt and a statement. */
+export function SendDialog({ title, hint, typed = true, onClose, onSend }: { title: string; hint?: string; typed?: boolean; onClose: () => void
+  onSend: (channel: 'sms' | 'email', to: string) => Promise<void> }) {
+  const [channel, setChannel] = useState<'sms' | 'email'>('sms')
+  const [to, setTo] = useState('')
+  return (
+    <FormDialog open title={title} submit="Send" onClose={onClose} onSubmit={() => onSend(channel, to)}>
+      <Field label="Send by">
+        <RadioGroup layout="horizontal" value={channel} onChange={(_, d) => setChannel(d.value as 'sms' | 'email')}>
+          <Radio value="sms" label="SMS" /><Radio value="email" label="E-mail" />
+        </RadioGroup>
+      </Field>
+      {typed && <Field label={channel === 'sms' ? 'Phone number' : 'E-mail address'} hint={hint}>
+        <Input value={to} onChange={(_, d) => setTo(d.value)} type={channel === 'sms' ? 'tel' : 'email'} maxLength={150} />
+      </Field>}
+    </FormDialog>
   )
 }

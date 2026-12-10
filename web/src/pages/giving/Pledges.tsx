@@ -47,7 +47,7 @@ export function PledgesPage() {
         actions={o && o.record_at.length > 0 && <Button appearance="primary" icon={<AddRegular />} onClick={() => setAdding(true)}>Take a pledge</Button>} />
       <ErrorBar error={error} />
       <TabList selectedValue={tab} onTabSelect={(_, d) => { setTab(d.value as typeof tab); setPage(1) }}><Tab value="open">Open</Tab><Tab value="cancelled">Cancelled</Tab></TabList>
-      <ListBar q={q} onQ={(v) => { setQ(v); setPage(1) }} label="Find a member" name="pledges" total={data?.total ?? null} />
+      <ListBar q={q} onQ={(v) => { setQ(v); setPage(1) }} label="Find a member" name="pledges" total={data?.total ?? null} exportList="pledges" exportQuery={params.toString()} />
       <div className={ui.card}>
         <DataTable label="Pledges" columns={columns} rows={data?.rows ?? []} loading={loading} minWidth={720} empty="No pledges here." />
         {data && data.total > 0 && <Pager page={page} per={per} total={data.total} options={[25, 50, 100]} onPage={setPage} onPer={(n) => { setPer(n); setPage(1) }} />}

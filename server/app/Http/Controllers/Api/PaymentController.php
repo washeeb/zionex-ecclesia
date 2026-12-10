@@ -44,11 +44,11 @@ final class PaymentController
         $me = $this->me($request);
         $see = $authz->reach($me, 'giving.view');
         abort_if($see === [], 403, 'You may not see giving.');
-        $f = $request->validate(['status' => 'nullable|in:pending,paid,failed,mismatch,expired', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200']);
+        $f = $request->validate(['status' => 'nullable|in:pending,paid,failed,mismatch,expired', 'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean']);
         $query = OnlinePayment::query()->where('church_id', $me->church_id)->whereIn('unit_id', $see)->when($f['status'] ?? null, fn ($q, $v) => $q->where('status', $v));
         $total = (clone $query)->count();
-        $per = $f['per_page'] ?? 50;
-        $page = $f['page'] ?? 1;
+        $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
+        $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $rows = $query->with('fund:id,name', 'unit:id,name', 'gift:id,receipt_no', 'registration.event:id,title')->orderByDesc('created_at')
             ->offset(($page - 1) * $per)->limit($per)->get();
 

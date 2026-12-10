@@ -91,6 +91,7 @@ final class OfficeMenu
                     $page($any('giving.view', 'giving.record'), 'Gifts', '/giving', ['tithes', 'offerings', 'seeds', 'donations', 'MoMo', 'receipts', 'contributions']),
                     $page($any('giving.view', 'giving.record'), 'Offering counts', '/offering-counts', ['count', 'cash', 'collection', 'denominations', 'notes', 'coins']),
                     $page($any('giving.view'), 'Pledges', '/pledges', ['promises', 'commitments', 'building fund', 'project']),
+                    $page($any('giving.view'), 'Receipts and statements', '/receipts', ['send receipts', 'SMS receipt', 'e-mail receipt', 'yearly statement', 'tax']),
                     $page($any('giving.view'), 'Online payments', '/online-payments', ['online giving', 'Paystack', 'Hubtel', 'Flutterwave', 'card', 'MoMo', 'web']),
                 ]),
                 $group('Accounts', [

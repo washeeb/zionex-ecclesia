@@ -2,6 +2,7 @@
 
 namespace App\Domain\Events;
 
+use App\Domain\Giving\Receipts;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\Event;
@@ -234,7 +235,10 @@ final class Events
         $r->forceFill(['receipt_no' => 'ER'.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT)]);
         $r->fill(['paid_by' => $paidBy, 'payment_ref' => mb_substr($reference, 0, 100) ?: null, 'paid_at' => now(), 'paid_recorded_by' => $byId]);
 
-        return $this->recorder->save($actor, $r, 'event_registration.paid');
+        $r = $this->recorder->save($actor, $r, 'event_registration.paid');
+        app(Receipts::class)->afterTicket($r); // by SMS or e-mail, when the church sends receipts by itself (part 7d)
+
+        return $r;
     }
 
     /** Cancelled, with a reason. A paid one says whether the money was given back. The first on the waiting list who fits moves up. */

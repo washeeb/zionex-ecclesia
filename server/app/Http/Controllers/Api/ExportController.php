@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\FinanceEntry;
 use App\Models\FollowUp;
+use App\Models\Gift;
 use App\Models\Member;
 use App\Support\Spreadsheet;
 use Illuminate\Http\Request;
@@ -41,6 +43,11 @@ final class ExportController
             'rota' => $this->rota($request),
             'roles' => $this->roles($request),
             'audit' => $this->audit($request),
+            'gifts' => $this->gifts($request),
+            'pledges' => $this->pledges($request),
+            'cashbook' => $this->cashBook($request),
+            'onlinepayments' => $this->onlinePayments($request),
+            'receipts' => $this->receipts($request),
             default => abort(404),
         };
         DB::transaction(fn () => app(AuditLog::class)->recordRef($this->me($request)->actor(), 'export.made', 'list', null,
@@ -124,6 +131,61 @@ final class ExportController
                 $l['member']['email'] ?? ''])->all();
 
         return ['Leaders', ['Of', 'Name', 'Place', 'Role', 'Leader', 'Phone', 'E-mail'], $rows];
+    }
+
+    /** Gifts with the list's filters (part 7d). Amounts as numbers, so Excel can add them up. */
+    private function gifts(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $labels = Gift::LABELS;
+        $rows = collect($this->read(GivingController::class, 'index', $request)['rows'])
+            ->map(fn ($g) => [$g['given_on'], $g['receipt_no'] ?? '', $g['giver'], isset($g['member']['number']) ? 'M'.str_pad((string) $g['member']['number'], 5, '0', STR_PAD_LEFT) : '', $g['fund']['name'], $g['unit']['name'],
+                round($g['amount_minor'] / 100, 2), $g['currency'], $labels[$g['method']] ?? $g['method'], $g['reference'] ?? '', $g['reverses_id'] ? 'Reversal' : '',
+                $g['by'] ?? '', $g['note'] ?? ''])->all();
+
+        return ['Gifts', ['Date', 'Receipt', 'From', 'Member no.', 'Fund', 'Place', 'Amount', 'Currency', 'How', 'Reference', '', 'Recorded by', 'Note'], $rows];
+    }
+
+    private function pledges(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $rows = collect($this->read(GivingController::class, 'pledges', $request)['rows'])
+            ->map(fn ($p) => [$p['member']['name'], $p['fund']['name'], round($p['amount_minor'] / 100, 2), round($p['given_minor'] / 100, 2),
+                round(max(0, $p['amount_minor'] - $p['given_minor']) / 100, 2), $p['currency'], $p['pledged_on'], $p['due_on'] ?? '', ucfirst($p['status']), $p['note'] ?? ''])->all();
+
+        return ['Pledges', ['Member', 'Fund', 'Pledged', 'Given', 'Still to give', 'Currency', 'Pledged on', 'Due', 'Status', 'Note'], $rows];
+    }
+
+    /** The cash book with its filters: money in and out in their own columns. */
+    private function cashBook(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $kinds = FinanceEntry::KINDS;
+        $rows = collect($this->read(FinanceController::class, 'index', $request)['rows'])
+            ->map(fn ($e) => [$e['on'], $kinds[$e['kind']] ?? $e['kind'], $e['category']['name'] ?? '', $e['account']['name'], $e['unit']['name'], $e['party'] ?? '',
+                $e['reference'] ?? '', $e['amount_minor'] > 0 ? round($e['amount_minor'] / 100, 2) : '', $e['amount_minor'] < 0 ? round(-$e['amount_minor'] / 100, 2) : '',
+                $e['currency'], ucfirst($e['status']), $e['by'] ?? '', $e['note'] ?? ''])->all();
+
+        return ['Cash book', ['Date', 'Kind', 'Category', 'Account', 'Place', 'Who', 'Reference', 'In', 'Out', 'Currency', 'Status', 'Entered by', 'Note'], $rows];
+    }
+
+    private function onlinePayments(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $rows = collect($this->read(PaymentController::class, 'index', $request)['rows'])
+            ->map(fn ($p) => [substr($p['at'], 0, 16), $p['what'], $p['unit'] ?? '', $p['name'], round($p['amount_minor'] / 100, 2), $p['currency'], $p['status_label'],
+                $p['receipt_no'] ?? '', $p['reference'], $p['provider'], $p['provider_ref'] ?? '', $p['channel'] ?? '', $p['status_note'] ?? ''])->all();
+
+        return ['Online payments', ['When', 'For', 'Place', 'From', 'Amount', 'Currency', 'State', 'Receipt', 'Reference', 'Provider', 'Provider ref.', 'Paid by', 'Note'], $rows];
+    }
+
+    private function receipts(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $rows = collect($this->read(ReceiptController::class, 'index', $request)['rows'])
+            ->map(fn ($r) => [substr($r['at'], 0, 16), $r['kind_label'], $r['what'], $r['to'] ?? '', $r['channel'], $r['status_label'], $r['note'] ?? '', $r['by']])->all();
+
+        return ['Receipts sent', ['When', 'What', 'Receipt or year', 'To', 'By', 'State', 'Note', 'Asked by'], $rows];
     }
 
     /** The JSON a screen's own controller gives this person. */

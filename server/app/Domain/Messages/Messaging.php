@@ -370,6 +370,27 @@ final class Messaging
         return $this->recorder->transaction(fn () => $this->recorder->save($me->actor(), $m, 'message.retried'));
     }
 
+    /** An address as Zoe keeps it (a phone number in full international form, an e-mail address in lower case), or null. */
+    public function address(string $churchId, string $channel, ?string $raw): ?string
+    {
+        return $channel === 'sms' ? Phone::normalise($raw, $this->settings($churchId)->country_code) : self::email($raw);
+    }
+
+    /**
+     * Why a receipt or statement may not go to this address (part 7d), or null when it may. A receipt is something the
+     * giver needs, so the church's "agreed" rule for news does not hold it back; a member who said no to messages, or
+     * an address on the stop list, still gets none.
+     */
+    public function receiptBlocked(string $churchId, string $channel, ?string $address, ?string $memberId): ?string
+    {
+        return match (true) {
+            $address === null => 'no_address',
+            $memberId !== null && ($this->consents([$memberId])[$memberId] ?? null) === false => 'refused',
+            MessageOptOut::query()->where('church_id', $churchId)->where('channel', $channel)->where('address', $address)->exists() => 'opted_out',
+            default => null,
+        };
+    }
+
     /** Sends the messages that are due (and takes over any whose sending stalled). @return int how many were taken */
     public function sendDue(int $max = 20): int
     {

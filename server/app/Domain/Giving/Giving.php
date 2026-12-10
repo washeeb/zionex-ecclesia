@@ -131,7 +131,10 @@ final class Giving
                 $gift->forceFill(['receipt_no' => Numbers::next($gift->church_id, 'gift_receipt', 'GR')]);
             }
 
-            return $this->recorder->save($by->actor(), $gift, 'gift.recorded');
+            $gift = $this->recorder->save($by->actor(), $gift, 'gift.recorded');
+            app(Receipts::class)->afterGift($gift); // by SMS or e-mail, when the church sends receipts by itself (part 7d)
+
+            return $gift;
         });
     }
 
@@ -148,7 +151,10 @@ final class Giving
             $gift->forceFill(['receipt_no' => Numbers::next($gift->church_id, 'gift_receipt', 'GR')]);
         }
 
-        return $this->recorder->save(Actor::system($p->church_id, 'Online payments', 'web'), $gift, 'gift.paid_online');
+        $gift = $this->recorder->save(Actor::system($p->church_id, 'Online payments', 'web'), $gift, 'gift.paid_online');
+        app(Receipts::class)->afterGift($gift, $p);
+
+        return $gift;
     }
 
     /** A mistake undone: a second gift of the opposite amount, with the reason. The first is never changed. */

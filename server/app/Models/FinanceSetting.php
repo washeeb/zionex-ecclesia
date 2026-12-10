@@ -17,10 +17,10 @@ class FinanceSetting extends Model
 
     protected $guarded = ['version'];
 
-    protected $attributes = ['version' => 1, 'approval_over_minor' => 0];
+    protected $attributes = ['version' => 1, 'approval_over_minor' => 0, 'receipt_sms' => false, 'receipt_email' => false];
 
     protected function casts(): array
     {
-        return ['approval_over_minor' => 'integer', 'remit_percent' => 'float'];
+        return ['approval_over_minor' => 'integer', 'remit_percent' => 'float', 'receipt_sms' => 'boolean', 'receipt_email' => 'boolean'];
     }
 }
