@@ -269,6 +269,29 @@ Route::prefix('api')->group(function () {
             Route::patch('giving-funds/{id}', [Api\GivingController::class, 'saveFund'])->whereUuid('id');
             Route::get('members/{member}/statement', [Api\GivingController::class, 'statement'])->whereUuid('member');
 
+            // Church accounts (part 7b, in the giving paid extra).
+            Route::get('finance/options', [Api\FinanceController::class, 'options']);
+            Route::get('finance/entries', [Api\FinanceController::class, 'index']);
+            Route::post('finance/entries', [Api\FinanceController::class, 'store']);
+            Route::post('finance/transfers', [Api\FinanceController::class, 'transfer']);
+            Route::post('finance/entries/{id}/approve', [Api\FinanceController::class, 'approve'])->whereUuid('id');
+            Route::post('finance/entries/{id}/reject', [Api\FinanceController::class, 'reject'])->whereUuid('id');
+            Route::post('finance/entries/{id}/reverse', [Api\FinanceController::class, 'reverse'])->whereUuid('id');
+            Route::post('finance/accounts', [Api\FinanceController::class, 'saveAccount']);
+            Route::patch('finance/accounts/{id}', [Api\FinanceController::class, 'saveAccount'])->whereUuid('id');
+            Route::put('finance/settings', [Api\FinanceController::class, 'saveSettings']);
+            Route::post('finance/categories', [Api\FinanceController::class, 'saveCategory']);
+            Route::post('finance/categories/usual', [Api\FinanceController::class, 'usualCategories']);
+            Route::patch('finance/categories/{id}', [Api\FinanceController::class, 'saveCategory'])->whereUuid('id');
+            Route::get('finance/budget', [Api\FinanceController::class, 'budget']);
+            Route::put('finance/budget', [Api\FinanceController::class, 'saveBudget']);
+            Route::get('finance/statement', [Api\FinanceController::class, 'statement']);
+            Route::get('remittances', [Api\FinanceController::class, 'remittances']);
+            Route::get('remittances/due', [Api\FinanceController::class, 'remitDue']);
+            Route::post('remittances', [Api\FinanceController::class, 'sendRemittance']);
+            Route::post('remittances/{id}/receive', [Api\FinanceController::class, 'receiveRemittance'])->whereUuid('id');
+            Route::post('remittances/{id}/withdraw', [Api\FinanceController::class, 'withdrawRemittance'])->whereUuid('id');
+
             // Notices and automatic reminders (part 6b).
             Route::get('message-reminders', [Api\MessageController::class, 'reminders']);
             Route::put('message-reminders/{kind}', [Api\MessageController::class, 'saveReminder'])->whereIn('kind', ['rota', 'event', 'birthday']);

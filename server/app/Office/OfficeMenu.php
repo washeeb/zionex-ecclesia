@@ -92,11 +92,19 @@ final class OfficeMenu
                     $page($any('giving.view', 'giving.record'), 'Offering counts', '/offering-counts', ['count', 'cash', 'collection', 'denominations', 'notes', 'coins']),
                     $page($any('giving.view'), 'Pledges', '/pledges', ['promises', 'commitments', 'building fund', 'project']),
                 ]),
+                $group('Accounts', [
+                    $page($any('finance.view', 'finance.manage'), 'Cash book', '/cash-book', ['income', 'expenses', 'payments', 'bank', 'transfers', 'petty cash']),
+                    $page($any('finance.approve'), 'Approvals', '/cash-book?status=waiting', ['approve', 'payments', 'expenses', 'waiting']),
+                    $page($any('finance.view', 'finance.manage'), 'Remittances', '/remittances', ['head office', 'district', 'tithe of tithes', 'dues', 'returns']),
+                    $page($any('finance.view', 'finance.manage'), 'Budgets', '/budgets', ['budget', 'plan', 'year', 'actual']),
+                ]),
                 $group('Reports', [
                     $page($any('giving.view'), 'Giving totals', '/giving-totals', ['report', 'by fund', 'monthly', 'summary']),
+                    $page($any('finance.view'), 'Income and expenditure', '/income-expenditure', ['statement', 'surplus', 'deficit', 'accounts', 'report']),
                 ]),
                 $group('Set-up', [
                     $page($wide('giving.record'), 'Funds', '/giving-funds', ['tithe', 'offering', 'seed', 'project', 'accounts']),
+                    $page($any('finance.view', 'finance.manage'), 'Money accounts and rules', '/money-accounts', ['bank', 'cash box', 'MoMo wallet', 'categories', 'approval limit', 'remittance share']),
                 ]),
             ]),
             $tab('Care', 'care', [
@@ -141,6 +149,8 @@ final class OfficeMenu
                 $page($any('giving.record'), 'Gift', '/giving?new=1'),
                 $page($any('giving.record'), 'Offering count', '/offering-counts?new=1'),
                 $page($any('giving.record'), 'Pledge', '/pledges?new=1'),
+                $page($any('finance.manage'), 'Income or expense', '/cash-book?new=1'),
+                $page($any('finance.manage'), 'Remittance', '/remittances?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),

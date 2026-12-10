@@ -10,8 +10,11 @@ use App\Models\ChildCheckin;
 use App\Models\ChurchGroup;
 use App\Models\ChurchUnit;
 use App\Models\Department;
+use App\Models\FinanceEntry;
 use App\Models\FollowUp;
 use App\Models\Member;
+use App\Models\OfferingCount;
+use App\Models\Remittance;
 use App\Models\Service;
 use App\Models\User;
 use App\Security\Authorizer;
@@ -84,6 +87,22 @@ final class Portal
             $count = (clone $nobody)->count();
             $out[] = ['label' => 'Care cases nobody is caring for', 'count' => $count, 'url' => '/care?scope=all&unassigned=1',
                 'urgent' => (clone $nobody)->where('urgent', true)->exists()];
+        }
+        if ($this->authz->holdsAnywhere($me, 'giving.record')) {
+            // A count waits for someone other than whoever last changed it.
+            $counts = OfferingCount::query()->where('church_id', $me->church_id)->where('status', 'open')->where('counted_by', '!=', $me->id)
+                ->whereIn('unit_id', $this->authz->reach($me, 'giving.record'))->count();
+            $out[] = ['label' => 'Offering counts waiting for a second person', 'count' => $counts, 'url' => '/offering-counts', 'urgent' => $counts > 0];
+        }
+        if ($this->authz->holdsAnywhere($me, 'finance.approve')) {
+            $waiting = FinanceEntry::query()->where('church_id', $me->church_id)->where('status', 'waiting')->where('entered_by', '!=', $me->id)
+                ->whereIn('unit_id', $this->authz->reach($me, 'finance.approve'))->count();
+            $out[] = ['label' => 'Payments waiting for your approval', 'count' => $waiting, 'url' => '/cash-book?status=waiting', 'urgent' => $waiting > 0];
+        }
+        if ($this->authz->holdsAnywhere($me, 'finance.manage')) {
+            $toReceive = Remittance::query()->where('church_id', $me->church_id)->where('status', 'sent')
+                ->whereIn('to_unit_id', $this->authz->reach($me, 'finance.manage'))->count();
+            $out[] = ['label' => 'Remittances to confirm as received', 'count' => $toReceive, 'url' => '/remittances?status=sent', 'urgent' => false];
         }
         $unread = $me->unreadNotifications()->count();
         $out[] = ['label' => 'Unread notifications', 'count' => $unread, 'url' => '/', 'urgent' => false];

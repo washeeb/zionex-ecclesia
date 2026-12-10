@@ -46,7 +46,7 @@ it('makes the first super admin once, with the church\'s roles, and refuses a we
 it('asks for a second step for every role that touches staff, the licence, money, care or the audit trail', function () {
     $twoStep = collect(RoleCatalog::ROLES)->filter(fn ($r) => RoleCatalog::needsTwoStep($r[1]))->keys()->sort()->values()->all();
 
-    expect($twoStep)->toBe(['administrator', 'area_head', 'auditor', 'care_officer', 'department_head', 'district_pastor', 'finance_officer',
+    expect($twoStep)->toBe(['administrator', 'area_head', 'auditor', 'care_officer', 'department_head', 'district_pastor', 'finance_approver', 'finance_officer',
         'it_admin', 'owner', 'pastor', 'super_admin', 'support'])
         ->and(collect(RoleCatalog::ROLES)->flatMap(fn ($r) => $r[1])->reject(fn ($p) => $p === '*')->diff(array_keys(RoleCatalog::PERMISSIONS))->all())->toBe([]);
 });

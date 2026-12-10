@@ -37,6 +37,9 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: s
  * Above every list, as in the ZionEX Suite: a search box that narrows the list as you type, and Export (Excel, CSV,
  * Print). The export gives the whole list as you may see it (with the list's search and filters, given as exportQuery).
  */
+/** "Find a member" stays as it is; "staff" becomes "Search staff". */
+export const searchLabel = (label?: string) => (label && /^find\b/i.test(label) ? label : `Search ${label ?? ''}`.trim())
+
 export function ListBar({ q, onQ, label, exportList, exportQuery, name, total, children }: {
   /** Without onQ the list has no search box (filters only). */
   q?: string; onQ?: (q: string) => void; label?: string; exportList?: string; exportQuery?: string; name: string; total: number | null; children?: ReactNode
@@ -44,7 +47,7 @@ export function ListBar({ q, onQ, label, exportList, exportQuery, name, total, c
   const ui = useUi()
   return (
     <div className={ui.row} style={{ justifyContent: 'space-between' }}>
-      {onQ ? <Input value={q ?? ''} onChange={(_, d) => onQ(d.value)} contentBefore={<SearchRegular />} placeholder={`Search ${label ?? ''}`} aria-label={`Search ${label ?? ''}`}
+      {onQ ? <Input value={q ?? ''} onChange={(_, d) => onQ(d.value)} contentBefore={<SearchRegular />} placeholder={searchLabel(label)} aria-label={searchLabel(label)}
         style={{ minWidth: 0, width: 'min(360px, 100%)' }} /> : <span />}
       <div className={ui.row}>
         {children}
