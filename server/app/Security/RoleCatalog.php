@@ -20,7 +20,7 @@ use ZionEX\Platform\Audit\Recorder;
  */
 final class RoleCatalog
 {
-    /** key => [label, part of the plan that builds it] */
+    /** key => [label, part of the plan that builds it (1, '2a', '2b', 3…)] */
     public const PERMISSIONS = [
         'church.manage' => ['Change the church\'s details and logo', 1],
         'structure.view' => ['See the church structure', 1],
@@ -34,11 +34,12 @@ final class RoleCatalog
         'roles.manage' => ['Make and change the church\'s own roles', 1],
         'licence.manage' => ['See and enter the licence', 1],
         'audit.view' => ['See the audit trail', 1],
-        'members.view' => ['See members and visitors', 2],
-        'members.manage' => ['Add and change members and visitors', 2],
-        'attendance.view' => ['See attendance', 2],
-        'attendance.record' => ['Record attendance and check people in', 2],
-        'reports.view' => ['See reports', 2],
+        'members.view' => ['See members and visitors', '2a'],
+        'members.manage' => ['Add and change members, visitors and follow-ups', '2a'],
+        'members.erase' => ['Erase a person\'s details on their request (cannot be undone)', '2a'],
+        'attendance.view' => ['See attendance', '2b'],
+        'attendance.record' => ['Record attendance and check people in', '2b'],
+        'reports.view' => ['See reports', '2b'],
         'care.view' => ['See pastoral care and prayer requests given to them', 3],
         'care.manage' => ['Take, assign and follow up pastoral care and prayer requests', 3],
         'events.view' => ['See events and rotas', 5],
@@ -59,7 +60,7 @@ final class RoleCatalog
     ];
 
     /** A role holding any of these asks for a second step at sign-in: staff, licence, money, pastoral care, the audit trail. */
-    private const SENSITIVE = ['*', 'staff.manage', 'roles.manage', 'licence.manage', 'audit.view', 'care.view', 'care.manage',
+    private const SENSITIVE = ['*', 'members.erase', 'staff.manage', 'roles.manage', 'licence.manage', 'audit.view', 'care.view', 'care.manage',
         'giving.view', 'giving.record', 'finance.view', 'finance.manage', 'finance.approve'];
 
     private const SEE_MOST = ['structure.view', 'departments.view', 'groups.view', 'staff.view', 'members.view', 'attendance.view',
@@ -99,10 +100,10 @@ final class RoleCatalog
 
     public const SCOPES = ['place' => 'A place', 'department' => 'One department at a place', 'group' => 'One group'];
 
-    /** Permissions whose screens exist (config zoe.built_part), for the role editor. @return array<string, array{0: string, 1: int}> */
+    /** Permissions whose screens exist (config zoe.built_part), for the role editor. @return array<string, array{0: string, 1: int|string}> */
     public static function built(): array
     {
-        return array_filter(self::PERMISSIONS, fn (array $p) => $p[1] <= (int) config('zoe.built_part', 1));
+        return array_filter(self::PERMISSIONS, fn (array $p) => strnatcmp((string) $p[1], (string) config('zoe.built_part', '1')) <= 0);
     }
 
     public static function needsTwoStep(array $permissions): bool

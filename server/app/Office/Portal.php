@@ -6,6 +6,8 @@ use App\Domain\Licensing\Licence;
 use App\Models\ChurchGroup;
 use App\Models\ChurchUnit;
 use App\Models\Department;
+use App\Models\FollowUp;
+use App\Models\Member;
 use App\Models\User;
 use App\Security\Authorizer;
 
@@ -39,6 +41,15 @@ final class Portal
                     ->whereHas('role', fn ($r) => $r->where('two_step_required', true)))->count();
             $out[] = ['label' => 'Staff whose roles need a second step, not set up yet', 'count' => $noTwoStep, 'url' => '/staff', 'urgent' => $noTwoStep > 0];
         }
+        $mine = FollowUp::query()->where('assigned_to', $me->id)->where('status', 'open')->whereDate('due_on', '<=', today())->count();
+        if ($mine > 0 || $this->authz->holdsAnywhere($me, 'members.view')) {
+            $out[] = ['label' => 'Your follow-ups due', 'count' => $mine, 'url' => '/follow-ups', 'urgent' => $mine > 0];
+        }
+        if ($this->authz->holdsAnywhere($me, 'members.manage')) {
+            $waiting = Member::query()->where('church_id', $me->church_id)->whereIn('unit_id', $this->authz->reach($me, 'members.manage'))->where('status', 'active')
+                ->whereHas('stage', fn ($s) => $s->where('key', 'first_timer'))->whereDoesntHave('followUps')->count();
+            $out[] = ['label' => 'First-timers nobody is following up', 'count' => $waiting, 'url' => '/members?stage_key=first_timer&followup=none', 'urgent' => $waiting > 0];
+        }
         $unread = $me->unreadNotifications()->count();
         $out[] = ['label' => 'Unread notifications', 'count' => $unread, 'url' => '/', 'urgent' => false];
 
@@ -64,6 +75,11 @@ final class Portal
         }
         if ($this->authz->holdsAnywhere($me, 'groups.view')) {
             $out[] = ['label' => 'Groups', 'value' => ChurchGroup::query()->where('church_id', $church)->where('is_active', true)->count(), 'url' => '/departments'];
+        }
+        if ($this->authz->holdsAnywhere($me, 'members.view')) {
+            $seen = Member::query()->where('church_id', $church)->whereIn('unit_id', $this->authz->reach($me, 'members.view'))->where('status', 'active');
+            $out[] = ['label' => 'Members and visitors', 'value' => (clone $seen)->count(), 'url' => '/members'];
+            $out[] = ['label' => 'First-timers this month', 'value' => (clone $seen)->where('first_visit_on', '>=', today()->startOfMonth())->count(), 'url' => '/members?since='.today()->startOfMonth()->toDateString()];
         }
         if ($this->authz->holdsAnywhere($me, 'staff.view')) {
             $out[] = ['label' => 'Staff', 'value' => $this->staffWhere($me, fn ($q) => $q->where('is_active', true)), 'url' => '/staff'];

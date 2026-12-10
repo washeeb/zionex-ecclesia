@@ -19,8 +19,8 @@ it('sets up the church with its head office and an installation id, once', funct
     expect($church->currency)->toBe('GHS')
         ->and($church->headOffice()->only('level', 'name', 'code'))->toBe(['level' => 'head_office', 'name' => 'Head office', 'code' => 'HQ'])
         ->and(Licence::installationId())->toMatch('/^[0-9a-f-]{36}$/')
-        ->and(DB::table('audit_events')->pluck('action')->all())->toBe(['church.created', 'church_unit.created'])
-        ->and(DB::table('outbox_events')->count())->toBe(2);
+        ->and(DB::table('audit_events')->pluck('action')->all())->toBe(['church.created', 'church_unit.created', ...array_fill(0, 6, 'journey_stage.created')])
+        ->and(DB::table('outbox_events')->count())->toBe(8);
     expect(fn () => app(ChurchStructure::class)->install('Another'))->toThrow(StructureException::class, 'already has a church');
 });
 

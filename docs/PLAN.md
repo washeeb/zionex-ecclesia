@@ -49,6 +49,12 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
 2. **Members and attendance:** members, families and households, visitors and first-timers with follow-up, member
    journey (visitor → member → baptised → worker), consent records, services and attendance with check-in (QR and
    by name), children's check-in with pick-up codes.
+   - **Owner, 2026-12-10:** two PRs. **2a** members, households, visitors with follow-up, the journey and consent
+     (server and screens). **2b** services, attendance, check-in by QR and by name, children's check-in.
+   - Journey: Zoe starts every church with six stages (first-timer, visitor, regular attender, member, baptised,
+     worker), which it may rename; the church adds its own (confirmed, ordained…).
+   - Children's pick-up (2b): printed labels (child and parent tags), the code on screen and by message, and a photo
+     check of who may collect the child, "and anything we missed".
 3. **Pastoral care and prayer requests:** requests from members and staff, assigned carers, follow-ups and visits,
    confidential notes (need-to-know, read audit), prayer chains, answered prayers.
 4. **Groups and ministries:** members of departments, cells and home groups (the departments and groups themselves

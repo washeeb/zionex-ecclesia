@@ -9,6 +9,10 @@ import { ChurchDetailsPage } from './pages/ChurchDetails'
 import { DepartmentsPage } from './pages/Departments'
 import { Home } from './pages/Home'
 import { LicencePage } from './pages/Licence'
+import { FollowUpsPage } from './pages/members/FollowUps'
+import { JourneyPage } from './pages/members/Journey'
+import { MemberDetail } from './pages/members/MemberDetail'
+import { MembersPage } from './pages/members/Members'
 import { RolesPage } from './pages/Roles'
 import { SetUpTwoStep, ChangePassword } from './pages/SetUpTwoStep'
 import { Setup } from './pages/Setup'
@@ -28,6 +32,9 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/church': { render: () => <ChurchDetailsPage />, narrow: true },
   '/structure': { render: () => <StructurePage /> },
   '/departments': { render: () => <DepartmentsPage /> },
+  '/members': { render: () => <MembersPage /> },
+  '/follow-ups': { render: () => <FollowUpsPage /> },
+  '/journey': { render: () => <JourneyPage />, narrow: true },
   '/staff': { render: () => <StaffPage /> },
   '/roles': { render: () => <RolesPage /> },
   '/licence': { render: () => <LicencePage />, narrow: true },
@@ -45,7 +52,9 @@ function Screens({ dark }: { dark: boolean }) {
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
   if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
-  const page = PAGES[path] ?? PAGES['/']
+  // One record's own page: /members/<id>.
+  const member = path.match(/^\/members\/([0-9a-f-]{36})$/)
+  const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
 
   return (
     <Shell dark={dark}>
