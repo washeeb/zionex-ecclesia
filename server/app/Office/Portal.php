@@ -4,6 +4,7 @@ namespace App\Office;
 
 use App\Domain\Care\Cases;
 use App\Domain\Licensing\Licence;
+use App\Domain\Projects\Projects;
 use App\Models\Attendance;
 use App\Models\CareCase;
 use App\Models\ChildCheckin;
@@ -15,6 +16,8 @@ use App\Models\FollowUp;
 use App\Models\Member;
 use App\Models\OfferingCount;
 use App\Models\OnlinePayment;
+use App\Models\Project;
+use App\Models\ProjectTask;
 use App\Models\Remittance;
 use App\Models\Service;
 use App\Models\User;
@@ -88,6 +91,19 @@ final class Portal
             $count = (clone $nobody)->count();
             $out[] = ['label' => 'Care cases nobody is caring for', 'count' => $count, 'url' => '/care?scope=all&unassigned=1',
                 'urgent' => (clone $nobody)->where('urgent', true)->exists()];
+        }
+        if (Authorizer::licensed('projects.view')) {
+            $tasks = ProjectTask::query()->where('assignee_id', $me->id)->whereIn('status', ['todo', 'doing'])->whereDate('due_on', '<=', today())
+                ->whereHas('project', fn ($p) => $p->whereIn('status', Project::OPEN))->count();
+            if ($tasks > 0 || $this->authz->holdsAnywhere($me, 'projects.view')) {
+                $out[] = ['label' => 'Your tasks due', 'count' => $tasks, 'url' => '/my-tasks', 'urgent' => $tasks > 0];
+            }
+            if ($this->authz->holdsAnywhere($me, 'projects.manage')) {
+                $projects = app(Projects::class);
+                $late = $projects->visible($me)->whereIn('status', Project::OPEN)->whereDate('due_on', '<', today())->with('unit')->get()
+                    ->filter(fn (Project $p) => $projects->mayManage($me, $p))->count();
+                $out[] = ['label' => 'Projects past the day they were due', 'count' => $late, 'url' => '/projects?late=1', 'urgent' => false];
+            }
         }
         if ($this->authz->holdsAnywhere($me, 'giving.record')) {
             // A count waits for someone other than whoever last changed it.

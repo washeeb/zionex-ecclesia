@@ -208,6 +208,21 @@ Route::prefix('api')->group(function () {
             Route::post('event-registrations/{id}/refunded', [Api\EventController::class, 'refunded'])->whereUuid('id');
             Route::post('event-registrations/{id}/check-in', [Api\EventController::class, 'checkIn'])->whereUuid('id');
 
+            // Projects and tasks (part 8a, paid extra).
+            Route::get('projects', [Api\ProjectController::class, 'index']);
+            Route::get('projects/options', [Api\ProjectController::class, 'options']);
+            Route::post('projects', [Api\ProjectController::class, 'store']);
+            Route::get('projects/{id}', [Api\ProjectController::class, 'show'])->whereUuid('id');
+            Route::patch('projects/{id}', [Api\ProjectController::class, 'update'])->whereUuid('id');
+            Route::post('projects/{id}/status', [Api\ProjectController::class, 'move'])->whereUuid('id');
+            Route::post('projects/{id}/cancel', [Api\ProjectController::class, 'cancel'])->whereUuid('id');
+            Route::get('projects/{id}/tasks', [Api\ProjectController::class, 'tasks'])->whereUuid('id');
+            Route::post('projects/{id}/tasks', [Api\ProjectController::class, 'storeTask'])->whereUuid('id');
+            Route::post('projects/{id}/updates', [Api\ProjectController::class, 'post'])->whereUuid('id');
+            Route::patch('project-tasks/{id}', [Api\ProjectController::class, 'updateTask'])->whereUuid('id');
+            Route::post('project-tasks/{id}/status', [Api\ProjectController::class, 'moveTask'])->whereUuid('id');
+            Route::get('my-tasks', [Api\ProjectController::class, 'mine']);
+
             // Service planning and ministry rotas (part 5b).
             Route::get('service-plans', [Api\PlanningController::class, 'plans']);
             Route::get('service-plans/options', [Api\PlanningController::class, 'planOptions']);
