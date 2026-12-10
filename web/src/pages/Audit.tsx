@@ -1,6 +1,7 @@
 import { Button, Field, Input, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@fluentui/react-components'
 import { useCallback, useEffect, useState } from 'react'
 import { get } from '../api'
+import { ExportMenu } from '@washeeb/zionex-office-ui'
 import { ErrorBar, Loading, PageHeader, useUi } from '../components/ui'
 
 type Event = { seq: number; actor_name: string; source: string; action: string; subject_type: string; changes: Record<string, unknown>; reason: string | null; ip: string | null; occurred_at: string }
@@ -39,7 +40,11 @@ export function Audit() {
   return (
     <div className={ui.page}>
       <PageHeader title="Audit trail" intro="Every change and sign-in, newest first. Rows are chained: nobody can alter or remove one without it showing."
-        actions={<Button onClick={() => void get<typeof check>('/api/audit/verify').then(setCheck).catch(setError)}>Check nothing was altered</Button>} />
+        actions={<>
+          <ExportMenu url="/api/export/audit" name="audit-trail" total={null} formats={['xlsx', 'csv']}
+            query={new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()} />
+          <Button onClick={() => void get<typeof check>('/api/audit/verify').then(setCheck).catch(setError)}>Check nothing was altered</Button>
+        </>} />
       {check && <MessageBar intent={check.ok ? 'success' : 'error'}><MessageBarBody>
         {check.ok ? `All ${check.checked} entries are intact.` : `Problem found: ${check.problem}`}</MessageBarBody></MessageBar>}
       <ErrorBar error={error} />

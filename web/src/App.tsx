@@ -1,7 +1,8 @@
-import { FluentProvider } from '@fluentui/react-components'
-import { useEffect, useState, type ReactNode } from 'react'
+import '@washeeb/zionex-office-ui/styles.css'
+import { Loader, PageBody, ZionexProvider, trackInput, useDark } from '@washeeb/zionex-office-ui'
+import { type ReactNode } from 'react'
+import { ECCLESIA } from './brand'
 import { Shell } from './components/Shell'
-import { Loading } from './components/ui'
 import { Account } from './pages/Account'
 import { Audit } from './pages/Audit'
 import { ChurchDetailsPage } from './pages/ChurchDetails'
@@ -14,54 +15,60 @@ import { Setup } from './pages/Setup'
 import { SignIn } from './pages/SignIn'
 import { StaffPage } from './pages/Staff'
 import { StructurePage } from './pages/Structure'
+import { Todo } from './pages/Todo'
 import { usePath } from './router'
 import { SessionProvider, useSession } from './session'
-import { darkTheme, lightTheme } from './theme'
 
-function useDark(): boolean {
-  const q = '(prefers-color-scheme: dark)'
-  const [dark, setDark] = useState(() => window.matchMedia?.(q).matches ?? false)
-  useEffect(() => {
-    const m = window.matchMedia?.(q)
-    const on = () => setDark(m.matches)
-    m?.addEventListener('change', on)
-    return () => m?.removeEventListener('change', on)
-  }, [])
-  return dark
+trackInput()
+
+const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
+  '/': { render: () => <Home /> },
+  '/todo': { render: () => <Todo />, narrow: true },
+  '/setup': { render: () => <Setup />, narrow: true },
+  '/church': { render: () => <ChurchDetailsPage />, narrow: true },
+  '/structure': { render: () => <StructurePage /> },
+  '/departments': { render: () => <DepartmentsPage /> },
+  '/staff': { render: () => <StaffPage /> },
+  '/roles': { render: () => <RolesPage /> },
+  '/licence': { render: () => <LicencePage />, narrow: true },
+  '/audit': { render: () => <Audit /> },
+  '/account': { render: () => <Account />, narrow: true },
 }
 
-const PAGES: Record<string, () => ReactNode> = {
-  '/': () => <Home />,
-  '/setup': () => <Setup />,
-  '/church': () => <ChurchDetailsPage />,
-  '/structure': () => <StructurePage />,
-  '/departments': () => <DepartmentsPage />,
-  '/staff': () => <StaffPage />,
-  '/roles': () => <RolesPage />,
-  '/licence': () => <LicencePage />,
-  '/audit': () => <Audit />,
-  '/account': () => <Account />,
-}
+const centred = { display: 'grid', placeItems: 'center', height: '100%' }
 
-function Screens() {
-  const { loading, me } = useSession()
+function Screens({ dark }: { dark: boolean }) {
+  const { loading, me, shell } = useSession()
   const path = usePath()
-  if (loading) return <div style={{ padding: 32 }}><Loading /></div>
+  if (loading) return <div style={centred}><Loader variation={ECCLESIA} /></div>
   if (!me) return <SignIn />
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
+  if (!shell) return <div style={centred}><Loader variation={ECCLESIA} /></div>
   const page = PAGES[path] ?? PAGES['/']
 
-  return <Shell>{page()}</Shell>
+  return (
+    <Shell dark={dark}>
+      <PageBody key={path} narrow={page.narrow} label={path === '/' ? ECCLESIA.portal : undefined}>{page.render()}</PageBody>
+    </Shell>
+  )
+}
+
+/** The person's own light or dark choice (kept on the server once signed in; the computer's setting before). */
+function Themed() {
+  const { shell } = useSession()
+  const dark = useDark(shell?.prefs.appearance ?? 'system')
+  return (
+    <ZionexProvider variation={ECCLESIA} dark={dark}>
+      <Screens dark={dark} />
+    </ZionexProvider>
+  )
 }
 
 export function App() {
-  const dark = useDark()
   return (
-    <FluentProvider theme={dark ? darkTheme : lightTheme} style={{ height: '100%' }}>
-      <SessionProvider>
-        <Screens />
-      </SessionProvider>
-    </FluentProvider>
+    <SessionProvider>
+      <Themed />
+    </SessionProvider>
   )
 }

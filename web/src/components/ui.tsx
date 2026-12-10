@@ -1,19 +1,22 @@
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, MessageBar, MessageBarBody, Spinner, Textarea,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, MessageBar, MessageBarBody, Spinner, Textarea,
   makeStyles, tokens,
 } from '@fluentui/react-components'
+import { SearchRegular } from '@fluentui/react-icons'
+import { ExportMenu, PageHead } from '@washeeb/zionex-office-ui'
 import { useState, type ReactNode } from 'react'
 import { ApiError } from '../api'
 
 export const useUi = makeStyles({
-  page: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL, maxWidth: '1100px' },
+  // Inside the ZionEX page area (PageBody), which scrolls and pads; sections stack with the Suite's spacing.
+  page: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL },
   header: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: tokens.spacingHorizontalM, flexWrap: 'wrap' },
   title: { margin: 0, fontSize: tokens.fontSizeHero700, lineHeight: tokens.lineHeightHero700, fontWeight: tokens.fontWeightSemibold },
   muted: { color: tokens.colorNeutralForeground3 },
   row: { display: 'flex', gap: tokens.spacingHorizontalS, alignItems: 'center', flexWrap: 'wrap' },
   form: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
   card: {
-    padding: tokens.spacingHorizontalL, borderRadius: tokens.borderRadiusLarge, backgroundColor: tokens.colorNeutralBackground1,
+    padding: tokens.spacingHorizontalL, borderRadius: tokens.borderRadiusXLarge, backgroundColor: tokens.colorNeutralBackground1,
     border: `1px solid ${tokens.colorNeutralStroke2}`, boxShadow: tokens.shadow4,
     // A wide table scrolls inside its card on a phone instead of squeezing columns on top of each other.
     overflowX: 'auto',
@@ -22,17 +25,36 @@ export const useUi = makeStyles({
   wide: { minWidth: '600px' },
 })
 
+/** A page's heading, in the ZionEX shape (title, one line on what the page is for, actions on the right). */
 export function PageHeader({ title, intro, actions }: { title: string; intro?: string; actions?: ReactNode }) {
+  return <PageHead title={title} hint={intro} actions={actions} />
+}
+
+/**
+ * Above every list, as in the ZionEX Suite: a search box that narrows the list as you type, and Export (Excel, CSV,
+ * Print). The export gives the whole list as you may see it.
+ */
+export function ListBar({ q, onQ, label, exportList, name, total, children }: {
+  q: string; onQ: (q: string) => void; label: string; exportList?: string; name: string; total: number | null; children?: ReactNode
+}) {
   const ui = useUi()
   return (
-    <div>
-      <div className={ui.header}>
-        <h1 className={ui.title}>{title}</h1>
-        {actions && <div className={ui.row}>{actions}</div>}
+    <div className={ui.row} style={{ justifyContent: 'space-between' }}>
+      <Input value={q} onChange={(_, d) => onQ(d.value)} contentBefore={<SearchRegular />} placeholder={`Search ${label}`} aria-label={`Search ${label}`}
+        style={{ minWidth: 0, width: 'min(360px, 100%)' }} />
+      <div className={ui.row}>
+        {children}
+        {exportList && <ExportMenu url={`/api/export/${exportList}`} name={name} total={total} formats={['xlsx', 'csv']} />}
       </div>
-      {intro && <p className={ui.muted}>{intro}</p>}
     </div>
   )
+}
+
+/** Whether a row holds what was typed (any of its words, any case). */
+export function matches(q: string, ...text: (string | null | undefined)[]): boolean {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+  const hay = text.filter(Boolean).join(' ').toLowerCase()
+  return words.every((w) => hay.includes(w))
 }
 
 export function ErrorBar({ error }: { error: unknown }) {

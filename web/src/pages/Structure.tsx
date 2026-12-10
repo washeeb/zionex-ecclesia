@@ -2,7 +2,9 @@ import { Badge, Button, Field, Input, Menu, MenuItem, MenuList, MenuPopover, Men
 import { MoreHorizontalRegular } from '@fluentui/react-icons'
 import { useCallback, useEffect, useState } from 'react'
 import { get, patch, post } from '../api'
+import { ExportMenu } from '@washeeb/zionex-office-ui'
 import { ErrorBar, FormDialog, Loading, PageHeader, ReasonDialog, useUi } from '../components/ui'
+import { clearQuery, useQuery } from '../router'
 import type { Church, Unit } from '../types'
 
 const RANK = { head_office: 0, area: 1, district: 2, assembly: 3 } as const
@@ -27,6 +29,12 @@ export function StructureTree() {
   const [form, setForm] = useState({ level: 'assembly', name: '', code: '' })
   const load = useCallback(() => Promise.all([get<Unit[]>('/api/units'), get<Church>('/api/church')]).then(([u, c]) => { setUnits(u); setChurch(c) }).catch(setError), [])
   useEffect(() => { void load() }, [load])
+  // Create → Place opens the form under the highest place this person may add under (?new=1).
+  const query = useQuery()
+  useEffect(() => {
+    const top = query.get('new') ? units?.find((u) => u.can_add_under && u.is_active && childLevels(u).length > 0) : undefined
+    if (top) { setForm({ level: childLevels(top).at(-1)!, name: '', code: '' }); setAdding(top); clearQuery() }
+  }, [query, units]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!units || !church) return error ? <ErrorBar error={error} /> : <Loading />
 
   const levelName = (l: string) => church.levels[l] ?? l
@@ -92,7 +100,8 @@ export function StructurePage() {
   const ui = useUi()
   return (
     <div className={ui.page}>
-      <PageHeader title="Structure" intro="Head office and the areas, districts and assemblies under it. Places close, never vanish, so history keeps its place." />
+      <PageHeader title="Structure" intro="Head office and the areas, districts and assemblies under it. Places close, never vanish, so history keeps its place."
+        actions={<ExportMenu url="/api/export/places" name="places" total={null} formats={['xlsx', 'csv']} />} />
       <div className={ui.card}><StructureTree /></div>
     </div>
   )

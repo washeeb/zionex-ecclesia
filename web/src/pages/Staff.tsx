@@ -5,7 +5,8 @@ import {
 import { AddRegular, MoreHorizontalRegular } from '@fluentui/react-icons'
 import { useCallback, useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
-import { ErrorBar, FormDialog, Loading, PageHeader, ReasonDialog, useUi } from '../components/ui'
+import { ErrorBar, FormDialog, ListBar, Loading, PageHeader, ReasonDialog, matches, useUi } from '../components/ui'
+import { clearQuery, useQuery } from '../router'
 import { useSession } from '../session'
 import type { Department, Group, RoleRow, StaffRow, Unit } from '../types'
 
@@ -66,6 +67,13 @@ export function StaffPage() {
   const [person, setPerson] = useState({ name: '', email: '', phone: '', password: '' })
   const [where, setWhere] = useState<Where>(empty)
   const manage = can('staff.manage')
+  const query = useQuery()
+  const [q, setQ] = useState(query.get('q') ?? '')
+  // Create → Staff member opens the form here (?new=1); a search result opens the list on that person (?q=).
+  useEffect(() => {
+    if (query.get('new') && manage) { setPerson({ name: '', email: '', phone: '', password: '' }); setWhere(empty); setDialog({ kind: 'add' }); clearQuery() }
+    if (query.get('q') !== null) setQ(query.get('q') ?? '')
+  }, [query, manage])
 
   const load = useCallback(async () => {
     try {
@@ -82,19 +90,22 @@ export function StaffPage() {
   if (!staff) return error ? <ErrorBar error={error} /> : <Loading />
   const act = (fn: () => Promise<unknown>) => { setError(null); void fn().then(load).catch(setError) }
   const who = dialog?.who
+  const shown = staff.filter((p) => matches(q, p.name, p.email, p.phone, ...p.roles.map((r) => `${r.name} ${r.unit.name} ${r.department?.name ?? ''} ${r.group?.name ?? ''}`)))
 
   return (
     <div className={ui.page}>
       <PageHeader title="Staff" intro="People who sign in to the back office, and the roles they hold. Accounts close, never vanish, so the audit trail keeps their names."
         actions={manage && <Button appearance="primary" icon={<AddRegular />} onClick={() => { setPerson({ name: '', email: '', phone: '', password: '' }); setWhere(empty); setDialog({ kind: 'add' }) }}>Add staff</Button>} />
       <ErrorBar error={error} />
+      <ListBar q={q} onQ={setQ} label="staff" exportList="staff" name="staff" total={staff.length} />
       <div className={ui.card}>
         <Table size="small" className={ui.wide}>
           <TableHeader><TableRow>
             <TableHeaderCell>Name</TableHeaderCell><TableHeaderCell>Roles</TableHeaderCell><TableHeaderCell>Sign-in</TableHeaderCell><TableHeaderCell />
           </TableRow></TableHeader>
           <TableBody>
-            {staff.map((p) => (
+            {shown.length === 0 && <TableRow><TableCell colSpan={4} className={ui.muted}>{q ? `Nobody matches "${q}".` : 'No staff yet.'}</TableCell></TableRow>}
+            {shown.map((p) => (
               <TableRow key={p.id}>
                 <TableCell>
                   <div><strong>{p.name}</strong> {p.is_support && <Badge appearance="tint" color="important">SyncLytics support</Badge>}

@@ -1,25 +1,24 @@
-import { useEffect, useState } from 'react'
+import { currentPath, navigate, setBase, setRecentKey, usePath as useAt } from '@washeeb/zionex-office-ui'
 
-// A small router: paths under /app/, the browser's history, no library.
-const BASE = '/app'
-
-export function currentPath(): string {
-  const p = window.location.pathname.startsWith(BASE) ? window.location.pathname.slice(BASE.length) : window.location.pathname
-  return p === '' ? '/' : p
-}
+// Pages live under /app/ and move with the ZionEX navigation (Back and Forward work; unsaved changes ask first).
+setBase('/app')
+setRecentKey('ecclesia-recent')
 
 export function go(path: string): void {
-  if (path === currentPath()) return
-  window.history.pushState({}, '', BASE + path)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  navigate(path)
 }
 
+/** The page on screen, without /app ("/staff"). */
 export function usePath(): string {
-  const [path, setPath] = useState(currentPath())
-  useEffect(() => {
-    const on = () => setPath(currentPath())
-    window.addEventListener('popstate', on)
-    return () => window.removeEventListener('popstate', on)
-  }, [])
-  return path
+  return useAt().path
+}
+
+/** The page's query (?new=1 opens a page's add form; ?q= searches its list). */
+export function useQuery(): URLSearchParams {
+  return useAt().query
+}
+
+/** Once ?new= has opened its form, take it off the address so Back and a refresh don't open it again. */
+export function clearQuery(): void {
+  navigate(currentPath(), true)
 }

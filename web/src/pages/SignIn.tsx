@@ -1,43 +1,30 @@
-import { Button, Checkbox, Field, Input, Link, makeStyles, Radio, RadioGroup, tokens } from '@fluentui/react-components'
+import { Button, Checkbox, Field, Input, Link, MessageBar, MessageBarBody, makeStyles, Radio, RadioGroup, tokens } from '@fluentui/react-components'
+import { AuthFrame, useDark } from '@washeeb/zionex-office-ui'
 import { KeyMultipleRegular } from '@fluentui/react-icons'
 import { startAuthentication } from '@simplewebauthn/browser'
 import { useState, type ReactNode } from 'react'
 import { get, post } from '../api'
 import { ErrorBar } from '../components/ui'
 import { useSession } from '../session'
-import { colours } from '../theme'
+import { ECCLESIA } from '../brand'
 
 const useStyles = makeStyles({
-  screen: { height: '100%', overflowY: 'auto', display: 'grid', placeItems: 'center', backgroundColor: colours.navy, padding: tokens.spacingHorizontalL, boxSizing: 'border-box' },
-  card: {
-    width: 'min(420px, 100%)', boxSizing: 'border-box', padding: tokens.spacingHorizontalXXL, borderRadius: tokens.borderRadiusXLarge,
-    backgroundColor: tokens.colorNeutralBackground1, boxShadow: tokens.shadow28, border: `1px solid ${tokens.colorNeutralStroke1}`,
-    display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM,
-  },
-  brand: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalM },
-  logo: { width: '56px', height: '56px', objectFit: 'contain', borderRadius: tokens.borderRadiusMedium },
-  name: { margin: 0, fontSize: tokens.fontSizeBase500, fontWeight: tokens.fontWeightSemibold },
-  product: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase200, letterSpacing: '0.04em', textTransform: 'uppercase' },
   or: { textAlign: 'center', color: tokens.colorNeutralForeground3 },
 })
 
-/** The card every signed-out or half-signed-in screen sits in: the church's name and logo on the navy. */
+/**
+ * The page every signed-out or half-signed-in screen sits on: the ZionEX sign-in in Ecclesia's variation (the wine
+ * band with the Ecclesia mark), the church's own name and logo on the card, "Powered by ZionEX Ecclesia" beneath.
+ */
 export function AuthCard({ children }: { children: ReactNode }) {
-  const s = useStyles()
-  const { info } = useSession()
+  const { info, signedOutBecause } = useSession()
+  const dark = useDark()
   return (
-    <main className={s.screen}>
-      <div className={s.card}>
-        <div className={s.brand}>
-          {info?.has_logo && <img className={s.logo} src="/api/church/logo" alt="" />}
-          <div>
-            <div className={s.product}>{info?.product ?? 'ZionEX Ecclesia'}</div>
-            <h1 className={s.name}>{info?.name ?? 'Staff sign-in'}</h1>
-          </div>
-        </div>
-        {children}
-      </div>
-    </main>
+    <AuthFrame variation={ECCLESIA} dark={dark} tagline="Church management"
+      org={{ name: info?.name ?? 'Staff sign-in', logo: info?.has_logo ? '/api/church/logo' : null }}>
+      {signedOutBecause && <MessageBar intent="info"><MessageBarBody>{signedOutBecause}</MessageBarBody></MessageBar>}
+      {children}
+    </AuthFrame>
   )
 }
 

@@ -2,7 +2,9 @@ import { Badge, Button, Checkbox, Field, Input, Select, Table, TableBody, TableC
 import { AddRegular } from '@fluentui/react-icons'
 import { useCallback, useEffect, useState } from 'react'
 import { get, patch, post } from '../api'
+import { ExportMenu } from '@washeeb/zionex-office-ui'
 import { ErrorBar, FormDialog, Loading, PageHeader, useUi } from '../components/ui'
+import { clearQuery, useQuery } from '../router'
 import type { Permission, RoleRow } from '../types'
 
 type Data = { roles: RoleRow[]; permissions: Permission[]; scopes: Record<string, string>; can_manage: boolean }
@@ -46,6 +48,12 @@ export function RolesPage() {
   const [form, setForm] = useState<{ name: string; scope: string; permissions: string[] }>({ name: '', scope: 'place', permissions: [] })
   const load = useCallback(() => get<Data>('/api/roles').then(setData).catch(setError), [])
   useEffect(() => { void load() }, [load])
+  // Create → Church role opens the form (?new=1).
+  const query = useQuery()
+  const canManage = !!data?.can_manage
+  useEffect(() => {
+    if (query.get('new') && canManage) { setForm({ name: '', scope: 'place', permissions: [] }); setEditing('new'); clearQuery() }
+  }, [query, canManage])
   if (!data) return error ? <ErrorBar error={error} /> : <Loading />
   const label = Object.fromEntries(data.permissions.map((p) => [p.key, p.label]))
   const areas = [...new Set(data.permissions.map((p) => p.area))]
@@ -57,7 +65,10 @@ export function RolesPage() {
   return (
     <div className={ui.page}>
       <PageHeader title="Roles" intro="What each role may do. A role is held at a place, for one department there, or for one group. Roles that touch staff, money, care or the licence need a second step."
-        actions={data.can_manage && <Button appearance="primary" icon={<AddRegular />} onClick={() => open('new')}>Make a role</Button>} />
+        actions={<>
+          <ExportMenu url="/api/export/roles" name="roles" total={data.roles.length} formats={['xlsx', 'csv']} />
+          {data.can_manage && <Button appearance="primary" icon={<AddRegular />} onClick={() => open('new')}>Make a role</Button>}
+        </>} />
       <ErrorBar error={error} />
       <div className={ui.card}>
         <Table size="small" className={ui.wide}>

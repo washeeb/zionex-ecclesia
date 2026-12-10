@@ -79,19 +79,29 @@ final class Spreadsheet
                 ."<cols>{$widths}</cols><sheetData>{$data}</sheetData><autoFilter ref=\"A1:{$last}\"/></worksheet>",
         ];
 
-        $tmp = tempnam(sys_get_temp_dir(), 'xlsx');
-        $zip = new ZipArchive;
-        if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
-            throw new RuntimeException('The spreadsheet could not be made.');
+        // Made in the app's own storage, not the system's temporary folder: that one differs between the web server,
+        // "php artisan serve" and a Windows service, and may not be writable (tempnam() then warns, and fails here).
+        $dir = storage_path('app/tmp');
+        if (! is_dir($dir) && ! mkdir($dir, 0700, true) && ! is_dir($dir)) {
+            throw new RuntimeException('The spreadsheet could not be made: the storage folder is not writable.');
         }
-        foreach ($files as $name => $content) {
-            $zip->addFromString($name, $content);
-        }
-        $zip->close();
-        $bytes = file_get_contents($tmp);
-        @unlink($tmp);
+        $tmp = $dir.DIRECTORY_SEPARATOR.'xlsx-'.bin2hex(random_bytes(8)).'.zip';
+        try {
+            $zip = new ZipArchive;
+            if ($zip->open($tmp, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
+                throw new RuntimeException('The spreadsheet could not be made.');
+            }
+            foreach ($files as $name => $content) {
+                $zip->addFromString($name, $content);
+            }
+            $zip->close();
 
-        return $bytes;
+            return (string) file_get_contents($tmp);
+        } finally {
+            if (is_file($tmp)) {
+                unlink($tmp);
+            }
+        }
     }
 
     /** A cell starting = + - or @ would run as a formula in Excel: it is written as text with a leading apostrophe. */

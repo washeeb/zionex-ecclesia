@@ -5,7 +5,7 @@ import { get, post } from '../api'
 import { ErrorBar, Loading, PageHeader, useUi } from '../components/ui'
 import { go } from '../router'
 import { useSession } from '../session'
-import { colours } from '../theme'
+import { ECCLESIA } from '../brand'
 import { ChurchDetailsForm } from './ChurchDetails'
 import { DepartmentsPanel } from './Departments'
 import { LicencePanel } from './Licence'
@@ -71,7 +71,7 @@ export function Setup() {
         <nav className={s.steps} aria-label="Set-up steps">
           {STEPS.map((x, i) => (
             <Button key={x.key} appearance="subtle" className={mergeClasses(s.step, i === at && s.current)} aria-current={i === at ? 'step' : undefined}
-              icon={done(x.key) ? <CheckmarkCircleFilled color={colours.gold} /> : <CircleRegular />} onClick={() => setAt(i)}
+              icon={done(x.key) ? <CheckmarkCircleFilled color={ECCLESIA.highlight} /> : <CircleRegular />} onClick={() => setAt(i)}
               disabled={!licensed && x.key !== 'licence' && x.key !== 'second_step'}>
               {i + 1}. {x.title}
             </Button>

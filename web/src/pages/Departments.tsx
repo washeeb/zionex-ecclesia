@@ -2,7 +2,9 @@ import { Badge, Button, Checkbox, Field, Input, Select, Table, TableBody, TableC
 import { AddRegular } from '@fluentui/react-icons'
 import { useCallback, useEffect, useState } from 'react'
 import { get, patch, post } from '../api'
+import { ExportMenu } from '@washeeb/zionex-office-ui'
 import { ErrorBar, FormDialog, Loading, PageHeader, ReasonDialog, useUi } from '../components/ui'
+import { clearQuery, useQuery } from '../router'
 import type { Department, Group, Unit } from '../types'
 
 type DeptData = { departments: Department[]; suggested: string[]; can_manage: boolean }
@@ -86,6 +88,11 @@ function GroupsPanel() {
     .then(([g, u, d]) => { setGroups(g); setUnits(u.filter((x) => x.level === 'assembly' && x.is_active)); setDepartments(d.departments.filter((x) => x.is_active)) })
     .catch(setError), [])
   useEffect(() => { void load() }, [load])
+  // Create → Group opens the form (?new=group).
+  const query = useQuery()
+  useEffect(() => {
+    if (query.get('new') === 'group' && units.length) { setForm({ unit_id: units[0].id, department_id: '', name: '', kind: 'cell' }); setAdding(true); clearQuery() }
+  }, [query, units])
   if (!groups) return error ? <ErrorBar error={error} /> : <Loading />
 
   return (
@@ -135,8 +142,14 @@ export function DepartmentsPage() {
   return (
     <div className={ui.page}>
       <PageHeader title="Departments & groups" intro="Departments are set once for the whole church and run at every place. Groups meet at an assembly." />
-      <div className={ui.card}><h2 style={{ marginTop: 0 }}>Departments</h2><DepartmentsPanel /></div>
-      <div className={ui.card}><h2 style={{ marginTop: 0 }}>Groups</h2><GroupsPanel /></div>
+      <div className={ui.card}>
+        <div className={ui.header}><h2 style={{ margin: 0 }}>Departments</h2><ExportMenu url="/api/export/departments" name="departments" total={null} formats={['xlsx', 'csv']} /></div>
+        <DepartmentsPanel />
+      </div>
+      <div className={ui.card}>
+        <div className={ui.header}><h2 style={{ margin: 0 }}>Groups</h2><ExportMenu url="/api/export/groups" name="groups" total={null} formats={['xlsx', 'csv']} /></div>
+        <GroupsPanel />
+      </div>
     </div>
   )
 }
