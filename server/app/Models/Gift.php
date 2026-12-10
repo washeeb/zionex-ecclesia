@@ -17,6 +17,9 @@ class Gift extends Model
 
     public const METHODS = ['cash' => 'Cash', 'momo' => 'Mobile money', 'cheque' => 'Cheque', 'bank' => 'Bank transfer', 'card' => 'Card'];
 
+    /** Every way a gift can have come in, for showing it: the hand-entry ways, and paid online (recorded by Zoe itself). */
+    public const LABELS = [...self::METHODS, 'online' => 'Paid online'];
+
     protected $guarded = ['id', 'version', 'receipt_no'];
 
     protected $hidden = ['giver_name'];

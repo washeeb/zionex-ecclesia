@@ -3,7 +3,7 @@ import type { Named } from '../messages/types'
 export type Fund = { id: string; name: string; kind: string; is_active: boolean }
 export type Place = Named & { level: string }
 export type GivingOptions = {
-  funds: Fund[]; kinds: Record<string, string>; methods: Record<string, string>; currency: string; cash: number[]
+  funds: Fund[]; kinds: Record<string, string>; methods: Record<string, string>; method_labels?: Record<string, string>; currency: string; cash: number[]
   record_at: Place[]; see_at: Place[]; can_keep_funds: boolean
 }
 export type Gift = {

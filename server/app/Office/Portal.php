@@ -14,6 +14,7 @@ use App\Models\FinanceEntry;
 use App\Models\FollowUp;
 use App\Models\Member;
 use App\Models\OfferingCount;
+use App\Models\OnlinePayment;
 use App\Models\Remittance;
 use App\Models\Service;
 use App\Models\User;
@@ -93,6 +94,13 @@ final class Portal
             $counts = OfferingCount::query()->where('church_id', $me->church_id)->where('status', 'open')->where('counted_by', '!=', $me->id)
                 ->whereIn('unit_id', $this->authz->reach($me, 'giving.record'))->count();
             $out[] = ['label' => 'Offering counts waiting for a second person', 'count' => $counts, 'url' => '/offering-counts', 'urgent' => $counts > 0];
+        }
+        if ($this->authz->holdsAnywhere($me, 'giving.record')) {
+            $odd = OnlinePayment::query()->where('church_id', $me->church_id)->where('status', 'mismatch')
+                ->whereIn('unit_id', $this->authz->reach($me, 'giving.record'))->count();
+            if ($odd > 0) {
+                $out[] = ['label' => 'Online payments with an unexpected amount', 'count' => $odd, 'url' => '/online-payments?status=mismatch', 'urgent' => true];
+            }
         }
         if ($this->authz->holdsAnywhere($me, 'finance.approve')) {
             $waiting = FinanceEntry::query()->where('church_id', $me->church_id)->where('status', 'waiting')->where('entered_by', '!=', $me->id)

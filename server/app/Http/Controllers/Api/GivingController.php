@@ -33,7 +33,7 @@ final class GivingController
 
         return response()->json([
             'funds' => collect($giving->funds($me->church_id, true))->map(fn (GivingFund $f) => ['id' => $f->id, 'name' => $f->name, 'kind' => $f->kind, 'is_active' => $f->is_active]),
-            'kinds' => GivingFund::KINDS, 'methods' => Gift::METHODS, 'currency' => $currency, 'cash' => Giving::CASH[$currency] ?? [],
+            'kinds' => GivingFund::KINDS, 'methods' => Gift::METHODS, 'method_labels' => Gift::LABELS, 'currency' => $currency, 'cash' => Giving::CASH[$currency] ?? [],
             'record_at' => $places($record), 'see_at' => $places($see), 'can_keep_funds' => $authz->allows($me, 'giving.record'),
         ]);
     }
@@ -212,7 +212,7 @@ final class GivingController
         $m = Member::query()->where('church_id', $me->church_id)->with('unit')->findOrFail($member);
         $s = $giving->statement($me, $m, $year);
         $s['gifts'] = $s['gifts']->map(fn (Gift $g) => ['given_on' => $g->given_on->toDateString(), 'fund' => $g->fund->name, 'amount_minor' => $g->amount_minor,
-            'method' => Gift::METHODS[$g->method] ?? $g->method, 'receipt_no' => $g->receipt_no, 'reversal' => $g->reverses_id !== null])->values();
+            'method' => Gift::LABELS[$g->method] ?? $g->method, 'receipt_no' => $g->receipt_no, 'reversal' => $g->reverses_id !== null])->values();
         $s['church'] = Church::query()->whereKey($me->church_id)->value('name');
 
         return response()->json($s);

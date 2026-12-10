@@ -9,12 +9,14 @@ use App\Models\Gift;
 use App\Models\GivingFund;
 use App\Models\Member;
 use App\Models\OfferingCount;
+use App\Models\OnlinePayment;
 use App\Models\Pledge;
 use App\Models\User;
 use App\Security\Authorizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Audit\Recorder;
 
 /**
@@ -131,6 +133,22 @@ final class Giving
 
             return $this->recorder->save($by->actor(), $gift, 'gift.recorded');
         });
+    }
+
+    /**
+     * A gift paid online and confirmed by the provider (part 7c): recorded by Zoe itself, inside the caller's
+     * transaction, with a receipt number when the giver gave a name. Never called for a payment twice.
+     */
+    public function recordOnline(OnlinePayment $p): Gift
+    {
+        $gift = new Gift(['church_id' => $p->church_id, 'unit_id' => $p->unit_id, 'member_id' => null, 'giver_name' => $p->name, 'fund_id' => $p->fund_id,
+            'amount_minor' => $p->amount_minor, 'currency' => $p->currency, 'method' => 'online', 'reference' => mb_substr($p->provider_ref ?? $p->reference, 0, 60),
+            'given_on' => today()->toDateString(), 'note' => 'Paid online ('.$p->reference.')', 'recorded_by' => null]);
+        if ($gift->giver_name) {
+            $gift->forceFill(['receipt_no' => Numbers::next($gift->church_id, 'gift_receipt', 'GR')]);
+        }
+
+        return $this->recorder->save(Actor::system($p->church_id, 'Online payments', 'web'), $gift, 'gift.paid_online');
     }
 
     /** A mistake undone: a second gift of the opposite amount, with the reason. The first is never changed. */

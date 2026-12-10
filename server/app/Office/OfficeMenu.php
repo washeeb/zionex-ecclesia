@@ -91,6 +91,7 @@ final class OfficeMenu
                     $page($any('giving.view', 'giving.record'), 'Gifts', '/giving', ['tithes', 'offerings', 'seeds', 'donations', 'MoMo', 'receipts', 'contributions']),
                     $page($any('giving.view', 'giving.record'), 'Offering counts', '/offering-counts', ['count', 'cash', 'collection', 'denominations', 'notes', 'coins']),
                     $page($any('giving.view'), 'Pledges', '/pledges', ['promises', 'commitments', 'building fund', 'project']),
+                    $page($any('giving.view'), 'Online payments', '/online-payments', ['online giving', 'Paystack', 'Hubtel', 'Flutterwave', 'card', 'MoMo', 'web']),
                 ]),
                 $group('Accounts', [
                     $page($any('finance.view', 'finance.manage'), 'Cash book', '/cash-book', ['income', 'expenses', 'payments', 'bank', 'transfers', 'petty cash']),
@@ -103,6 +104,7 @@ final class OfficeMenu
                     $page($any('finance.view'), 'Income and expenditure', '/income-expenditure', ['statement', 'surplus', 'deficit', 'accounts', 'report']),
                 ]),
                 $group('Set-up', [
+                    $page($wide('finance.manage'), 'Online payment settings', '/payment-settings', ['Paystack', 'Hubtel', 'Flutterwave', 'gateway', 'giving page', 'keys']),
                     $page($wide('giving.record'), 'Funds', '/giving-funds', ['tithe', 'offering', 'seed', 'project', 'accounts']),
                     $page($any('finance.view', 'finance.manage'), 'Money accounts and rules', '/money-accounts', ['bank', 'cash box', 'MoMo wallet', 'categories', 'approval limit', 'remittance share']),
                 ]),

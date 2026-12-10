@@ -4,6 +4,7 @@ use App\Domain\Church\ChurchStructure;
 use App\Domain\Licensing\Licence;
 use App\Domain\Messages\Messaging;
 use App\Domain\Messages\Reminders;
+use App\Domain\Payments\OnlinePayments;
 use App\Domain\Staff\StaffException;
 use App\Domain\Staff\StaffService;
 use App\Models\Church;
@@ -99,3 +100,14 @@ Artisan::command('zoe:messages', function (Messaging $messaging, Reminders $remi
 })->purpose('Send messages that are due and collect delivery reports');
 
 Schedule::command('zoe:messages')->everyMinute()->withoutOverlapping(10);
+
+// Paying online (part 7c): ask the provider about payments still waiting (a notice can go astray), and give up on
+// those with no word for two days.
+Artisan::command('zoe:payments', function (OnlinePayments $payments) {
+    $n = $payments->settleWaiting();
+    if ($n) {
+        $this->line("Online payments settled: {$n}.");
+    }
+})->purpose('Check online payments still waiting with the provider');
+
+Schedule::command('zoe:payments')->everyFiveMinutes()->withoutOverlapping(10);

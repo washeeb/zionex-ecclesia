@@ -44,7 +44,7 @@ export function GiftsPage() {
       <Button appearance="transparent" style={{ padding: 0, minWidth: 0 }} onClick={() => setOpen(g.id)}>{g.giver}</Button>) },
     { key: 'fund', label: 'Fund', render: (g) => g.fund.name },
     { key: 'amount', label: 'Amount', render: (g) => <>{money(g.amount_minor, g.currency)}{g.reverses_id && <> <Badge appearance="tint" color="danger">Reversal</Badge></>}</> },
-    { key: 'how', label: 'How', render: (g) => o.methods[g.method] ?? g.method },
+    { key: 'how', label: 'How', render: (g) => (o.method_labels ?? o.methods)[g.method] ?? g.method },
     { key: 'receipt', label: 'Receipt', render: (g) => g.receipt_no ?? '' },
     { key: 'place', label: 'Place', render: (g) => g.unit.name },
   ]
@@ -179,7 +179,7 @@ function GiftDialog({ id, options: o, onClose, onChanged }: { id: string; option
   const [reversing, setReversing] = useState(false)
   if (!g) return <FormDialog open title="Gift" submit="Close" cancel={false} onClose={onClose} onSubmit={async () => undefined}><ErrorBar error={error} /></FormDialog>
   const print = () => printSheet(`Receipt ${g.receipt_no ?? ''}`.trim(), [g.church ?? '', `Received with thanks on ${day(g.given_on)}`], ['', ''], [
-    ['From', g.giver], ['For', g.fund.name], ['Amount', money(g.amount_minor, g.currency)], ['How', o.methods[g.method] ?? g.method],
+    ['From', g.giver], ['For', g.fund.name], ['Amount', money(g.amount_minor, g.currency)], ['How', (o.method_labels ?? o.methods)[g.method] ?? g.method],
     ...(g.reference ? [['Reference', g.reference]] : []), ['At', g.unit.name], ['Recorded by', g.by ?? ''],
   ])
   return (
@@ -187,7 +187,7 @@ function GiftDialog({ id, options: o, onClose, onChanged }: { id: string; option
       <FormDialog open={!reversing} title={g.receipt_no ? `Receipt ${g.receipt_no}` : 'Gift'} submit="Close" cancel={false} onClose={onClose} onSubmit={async () => undefined}>
         <div className={ui.form}>
           <span><strong>{money(g.amount_minor, g.currency)}</strong> to {g.fund.name}{g.reverses_id && ' (a reversal)'}</span>
-          <span>From {g.giver} · {day(g.given_on)} · {o.methods[g.method] ?? g.method}{g.reference ? ` · ${g.reference}` : ''}</span>
+          <span>From {g.giver} · {day(g.given_on)} · {(o.method_labels ?? o.methods)[g.method] ?? g.method}{g.reference ? ` · ${g.reference}` : ''}</span>
           <span className={ui.muted}>{g.unit.name}{g.by ? ` · recorded by ${g.by}` : ''}{g.note ? ` · ${g.note}` : ''}</span>
         </div>
         <div className={ui.row}>

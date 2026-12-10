@@ -91,9 +91,12 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
      over the church's limit wait for a second person (a new Finance approver role); budgets against actual; a
      monthly share sent up to the district, area or head office, confirmed by the place above; income and
      expenditure for a place and those under it.
-   - 7c next (owner 2026-12-11: all as options): members giving and paying from their phones through Hubtel,
-     Paystack, Flutterwave or a church's own gateway; receipts and statements sent by SMS or e-mail; exports of
-     gifts and the cash book.
+   - 7c built 2026-12-11: giving online and paying event tickets by pay link, through Hubtel, Paystack,
+     Flutterwave or the church's own gateway (contract in docs/payment-gateway.md). Nothing is recorded until Zoe
+     has asked the provider and the amount matches; then it is recorded once, as a gift (receipt for a named giver)
+     or a paid ticket. Waiting payments are asked about again every five minutes; a different amount goes on the
+     to-do list.
+   - 7d next: receipts and statements sent by SMS or e-mail; exports of gifts and the cash book.
 8. **Projects and tasks** (paid extra): building projects and church programmes, tasks, owners, due dates, progress.
 9. **Inventory** (paid extra): church property and equipment (assets register, custodians, loans), supplies and their stock.
 10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted
