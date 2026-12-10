@@ -55,6 +55,8 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
      worker), which it may rename; the church adds its own (confirmed, ordained…).
    - Children's pick-up (2b): printed labels (child and parent tags), the code on screen and by message, and a photo
      check of who may collect the child, "and anything we missed".
+   - Built: 2a members (2026-12-10), 2b attendance and children's check-in (2026-12-10). Codes by SMS and WhatsApp
+     follow with messaging (part 6).
 3. **Pastoral care and prayer requests:** requests from members and staff, assigned carers, follow-ups and visits,
    confidential notes (need-to-know, read audit), prayer chains, answered prayers.
 4. **Groups and ministries:** members of departments, cells and home groups (the departments and groups themselves

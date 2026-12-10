@@ -3,11 +3,14 @@
 namespace App\Office;
 
 use App\Domain\Licensing\Licence;
+use App\Models\Attendance;
+use App\Models\ChildCheckin;
 use App\Models\ChurchGroup;
 use App\Models\ChurchUnit;
 use App\Models\Department;
 use App\Models\FollowUp;
 use App\Models\Member;
+use App\Models\Service;
 use App\Models\User;
 use App\Security\Authorizer;
 
@@ -50,6 +53,17 @@ final class Portal
                 ->whereHas('stage', fn ($s) => $s->where('key', 'first_timer'))->whereDoesntHave('followUps')->count();
             $out[] = ['label' => 'First-timers nobody is following up', 'count' => $waiting, 'url' => '/members?stage_key=first_timer&followup=none', 'urgent' => $waiting > 0];
         }
+        if ($this->authz->holdsAnywhere($me, 'attendance.record')) {
+            // A child left checked in after their service is a safety question, not paperwork.
+            $left = ChildCheckin::query()->where('church_id', $me->church_id)->where('status', 'in')
+                ->whereHas('service', fn ($s) => $s->whereIn('unit_id', $this->authz->reach($me, 'attendance.record'))->whereDate('held_on', '<', today()))->count();
+            if ($left > 0) {
+                $out[] = ['label' => 'Children still checked in from an earlier day', 'count' => $left, 'url' => '/children', 'urgent' => true];
+            }
+            $open = Service::query()->where('church_id', $me->church_id)->whereIn('unit_id', $this->authz->reach($me, 'attendance.record'))
+                ->where('status', 'open')->whereDate('held_on', '<', today())->count();
+            $out[] = ['label' => 'Services from earlier days still open', 'count' => $open, 'url' => '/services?status=open', 'urgent' => false];
+        }
         $unread = $me->unreadNotifications()->count();
         $out[] = ['label' => 'Unread notifications', 'count' => $unread, 'url' => '/', 'urgent' => false];
 
@@ -80,6 +94,12 @@ final class Portal
             $seen = Member::query()->where('church_id', $church)->whereIn('unit_id', $this->authz->reach($me, 'members.view'))->where('status', 'active');
             $out[] = ['label' => 'Members and visitors', 'value' => (clone $seen)->count(), 'url' => '/members'];
             $out[] = ['label' => 'First-timers this month', 'value' => (clone $seen)->where('first_visit_on', '>=', today()->startOfMonth())->count(), 'url' => '/members?since='.today()->startOfMonth()->toDateString()];
+        }
+        if ($this->authz->holdsAnywhere($me, 'attendance.view')) {
+            $since = today()->subDays(6)->toDateString();
+            $services = Service::query()->where('church_id', $church)->whereIn('unit_id', $this->authz->reach($me, 'attendance.view'))->whereDate('held_on', '>=', $since);
+            $out[] = ['label' => 'Checked in, last 7 days', 'url' => '/services?from='.$since,
+                'value' => Attendance::query()->whereNull('removed_at')->whereIn('service_id', (clone $services)->select('id'))->count()];
         }
         if ($this->authz->holdsAnywhere($me, 'staff.view')) {
             $out[] = ['label' => 'Staff', 'value' => $this->staffWhere($me, fn ($q) => $q->where('is_active', true)), 'url' => '/staff'];

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Attendance\CheckIns;
+use App\Domain\Attendance\Children;
 use App\Domain\Members\Households;
 use App\Domain\Members\Members;
 use App\Models\ChurchUnit;
@@ -13,9 +15,14 @@ use App\Models\MemberConsent;
 use App\Models\MemberMilestone;
 use App\Models\User;
 use App\Security\Authorizer;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 use ZionEX\Platform\Audit\AuditLog;
 
@@ -46,7 +53,7 @@ final class MemberController
             ->when(($f['followup'] ?? null) === 'none', fn ($q) => $q->whereDoesntHave('followUps'))
             ->when($f['since'] ?? null, fn ($q, $v) => $q->where('first_visit_on', '>=', $v))
             ->when($f['household_id'] ?? null, fn ($q, $v) => $q->where('household_id', $v))
-            ->when(trim($f['q'] ?? '') !== '', fn ($q) => $this->search($q, trim($f['q'])));
+            ->when(trim($f['q'] ?? '') !== '', fn ($q) => self::searchWords($q, trim($f['q'])));
         $total = (clone $query)->count();
         $per = ($f['all'] ?? false) ? self::MOST : ($f['per_page'] ?? 50);
         $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
@@ -172,6 +179,46 @@ final class MemberController
         ]);
     }
 
+    public function photo(Request $request, Members $members, string $id): Response
+    {
+        $me = $this->me($request);
+        $member = Member::query()->where('church_id', $me->church_id)->find($id);
+        // The children's desk sees the photos of the children and of those who collect them.
+        abort_unless($member && ($members->mayView($me, $member) || app(Authorizer::class)->allows($me, 'attendance.record', $member->unit)), 404);
+        abort_unless($member->photo_path && Storage::disk('local')->exists($member->photo_path), 404);
+
+        return ChildrenController::photo($member->photo_path);
+    }
+
+    public function setPhoto(Request $request, Members $members, string $id): JsonResponse
+    {
+        $request->validate(['photo' => 'required|file|max:2048']);
+        $member = $this->member($request, $members, $id);
+        $members->setPhoto($this->me($request), $member, $request->file('photo'));
+
+        return response()->json($this->full($request, $member->fresh()));
+    }
+
+    public function removePhoto(Request $request, Members $members, string $id): JsonResponse
+    {
+        $member = $this->member($request, $members, $id);
+        $members->removePhoto($this->me($request), $member);
+
+        return response()->json($this->full($request, $member->fresh()));
+    }
+
+    /** The member card: name, number, assembly and a QR code to scan at check-in. replace=1 makes a new code (lost card). */
+    public function card(Request $request, Members $members, CheckIns $checkIns, string $id): JsonResponse
+    {
+        $member = $this->member($request, $members, $id);
+        $code = $checkIns->cardCode($this->me($request), $member, $request->boolean('replace'));
+        $svg = (new Writer(new ImageRenderer(new RendererStyle(240, 1), new SvgImageBackEnd)))->writeString(CheckIns::CARD_PREFIX.$code);
+
+        return response()->json(['name' => $member->name(), 'reference' => $member->reference(), 'assembly' => $member->unit->name,
+            'church' => $this->me($request)->church->name, 'photo' => $member->photo_path ? "/api/members/{$member->id}/photo" : null,
+            'qr' => 'data:image/svg+xml;base64,'.base64_encode($svg)]);
+    }
+
     /** Possible duplicates while adding someone. */
     public function similar(Request $request, Members $members): JsonResponse
     {
@@ -216,7 +263,12 @@ final class MemberController
     /** The place chosen, with every place under it. @return list<string> */
     private function under(Request $request, string $id): array
     {
-        $root = $this->unit($request, $id);
+        return self::placesUnder($this->unit($request, $id));
+    }
+
+    /** @return list<string> */
+    public static function placesUnder(ChurchUnit $root): array
+    {
         $children = ChurchUnit::query()->where('church_id', $root->church_id)->whereNotNull('parent_id')->get(['id', 'parent_id'])->groupBy('parent_id');
         $out = [];
         for ($queue = [$root->id]; $queue !== [];) {
@@ -228,7 +280,8 @@ final class MemberController
         return $out;
     }
 
-    private function search($query, string $q): void
+    /** Each word in a name or e-mail, or a member number (M42, 42), or a phone number's digits. */
+    public static function searchWords($query, string $q): void
     {
         $query->where(function ($w) use ($q) {
             foreach (preg_split('/\s+/', mb_strtolower($q)) as $word) {
@@ -282,7 +335,16 @@ final class MemberController
                 'id' => $f->id, 'kind' => $f->kind, 'due_on' => $f->due_on->toDateString(), 'status' => $f->status, 'assignee' => $f->assignee?->only('id', 'name'),
                 'outcome' => $mayChange || $f->assigned_to === $me->id ? $f->outcome : null, 'done_at' => $f->done_at?->toIso8601String(), 'done_by' => $byId($f->done_by),
                 'can_close' => $f->status === 'open' && ($mayChange || $f->assigned_to === $me->id)]),
-            'can' => ['change' => $mayChange, 'erase' => $m->status !== 'erased' && app(Authorizer::class)->allows($me, 'members.erase', $m->unit)],
+            'allergies' => $m->allergies, 'care_notes' => $m->care_notes, 'photo' => $m->photo_path ? "/api/members/{$m->id}/photo" : null,
+            'has_card' => $m->card_code !== null,
+            'is_child' => $m->age() !== null ? $m->age() < ChildrenController::CHILD_AGE : $m->household_role === 'child',
+            'collectors' => ChildrenController::collectorRows($m),
+            'attendance' => $m->attendances()->whereNull('removed_at')->join('services', 'services.id', '=', 'attendances.service_id')
+                ->orderByDesc('services.held_on')->limit(10)->get(['services.id as service_id', 'services.name', 'services.held_on', 'attendances.how'])
+                ->map(fn ($a) => ['service_id' => $a->service_id, 'name' => $a->name, 'held_on' => substr((string) $a->held_on, 0, 10), 'how' => $a->how]),
+            'can' => ['card' => $m->status !== 'erased' && ($mayChange || app(Authorizer::class)->allows($me, 'attendance.record', $m->unit)),
+                'collectors' => app(Children::class)->mayKeepCollectors($me, $m),
+                'change' => $mayChange, 'erase' => $m->status !== 'erased' && app(Authorizer::class)->allows($me, 'members.erase', $m->unit)],
         ];
     }
 
@@ -293,7 +355,7 @@ final class MemberController
         return ['first_name' => $name, 'last_name' => $name, 'other_names' => 'nullable|string|max:100', 'gender' => 'nullable|string|max:10',
             'date_of_birth' => 'nullable|date', 'phone' => 'nullable|string|max:30', 'email' => 'nullable|string|max:255', 'address' => 'nullable|string|max:500',
             'occupation' => 'nullable|string|max:100', 'marital_status' => 'nullable|string|max:20', 'first_visit_on' => 'nullable|date',
-            'invited_by' => 'nullable|string|max:150'];
+            'invited_by' => 'nullable|string|max:150', 'allergies' => 'nullable|string|max:255', 'care_notes' => 'nullable|string|max:1000'];
     }
 
     private function householdRules(): array

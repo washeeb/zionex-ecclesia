@@ -46,6 +46,17 @@ final class OfficeMenu
                     $page($any('staff.view', 'roles.manage'), 'Roles', '/roles', ['permissions', 'titles', 'access']),
                 ]),
             ]),
+            $tab('Services', 'events', [
+                $group('Check-in', [
+                    $page($any('attendance.record'), 'Check-in', '/check-in', ['attendance', 'register', 'QR', 'scan', 'member card', 'today']),
+                    $page($any('attendance.record'), 'Children\'s check-in', '/children', ['kids', 'pick-up', 'labels', 'nursery', 'Sunday school', 'collect']),
+                ]),
+                $group('Attendance', [
+                    $page($any('attendance.view', 'attendance.record'), 'Services', '/services', ['attendance', 'headcount', 'register', 'Sunday']),
+                    $page($any('reports.view'), 'Attendance report', '/attendance-report', ['absent', 'not seen', 'trend', 'figures']),
+                    $page($any('attendance.record'), 'Service times & rooms', '/attendance-setup', ['schedule', 'children\'s rooms', 'classes', 'weekly']),
+                ]),
+            ]),
             $tab('Church', 'church', [
                 $group('The church', [
                     $page($wide('church.manage'), 'Church details', '/church', ['name', 'logo', 'address', 'contact']),
@@ -64,6 +75,9 @@ final class OfficeMenu
                 $page($any('members.manage'), 'First-timer', '/members?new=visitor'),
                 $page($any('staff.manage'), 'Staff member', '/staff?new=1'),
                 $page($wide('roles.manage'), 'Church role', '/roles?new=1'),
+            ]),
+            $group('Services', [
+                $page($any('attendance.record'), 'Service', '/services?new=1'),
             ]),
             $group('Structure', [
                 $page($any('structure.manage'), 'Place', '/structure?new=1'),

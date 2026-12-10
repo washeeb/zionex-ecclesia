@@ -38,13 +38,14 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: s
  * Print). The export gives the whole list as you may see it (with the list's search and filters, given as exportQuery).
  */
 export function ListBar({ q, onQ, label, exportList, exportQuery, name, total, children }: {
-  q: string; onQ: (q: string) => void; label: string; exportList?: string; exportQuery?: string; name: string; total: number | null; children?: ReactNode
+  /** Without onQ the list has no search box (filters only). */
+  q?: string; onQ?: (q: string) => void; label?: string; exportList?: string; exportQuery?: string; name: string; total: number | null; children?: ReactNode
 }) {
   const ui = useUi()
   return (
     <div className={ui.row} style={{ justifyContent: 'space-between' }}>
-      <Input value={q} onChange={(_, d) => onQ(d.value)} contentBefore={<SearchRegular />} placeholder={`Search ${label}`} aria-label={`Search ${label}`}
-        style={{ minWidth: 0, width: 'min(360px, 100%)' }} />
+      {onQ ? <Input value={q ?? ''} onChange={(_, d) => onQ(d.value)} contentBefore={<SearchRegular />} placeholder={`Search ${label ?? ''}`} aria-label={`Search ${label ?? ''}`}
+        style={{ minWidth: 0, width: 'min(360px, 100%)' }} /> : <span />}
       <div className={ui.row}>
         {children}
         {exportList && <ExportMenu url={`/api/export/${exportList}`} name={name} query={exportQuery} total={total} formats={['xlsx', 'csv']} />}

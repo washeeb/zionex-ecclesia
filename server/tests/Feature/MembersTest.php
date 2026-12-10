@@ -1,41 +1,16 @@
 <?php
 
-use App\Domain\Church\ChurchStructure;
 use App\Domain\Members\FollowUps;
 use App\Domain\Members\JourneyStages;
 use App\Domain\Members\MemberException;
 use App\Domain\Members\Members;
-use App\Domain\Staff\StaffService;
 use App\Models\JourneyStage;
 use App\Models\Member;
-use App\Models\User;
 use App\Security\RoleCatalog;
 use Illuminate\Support\Facades\DB;
 
 // Part 2a: members and visitors, households, the journey, consent and follow-ups. Members belong to an assembly and
 // are seen only from it or above; personal details never reach the audit trail and are erased on request (Act 843).
-
-/** Head office > Tamale district > Lamashegu assembly; Bolgatanga assembly beside it under head office. */
-function churchWithAssemblies(): array
-{
-    [$church, $owner] = withOwner();
-    $s = app(ChurchStructure::class);
-    $district = $s->add($owner->actor(), $church->headOffice(), 'district', 'Tamale District');
-    $lamashegu = $s->add($owner->actor(), $district, 'assembly', 'Lamashegu Assembly');
-    $bolga = $s->add($owner->actor(), $church->headOffice(), 'assembly', 'Bolgatanga Assembly');
-
-    return [$church, $owner, $district, $lamashegu, $bolga];
-}
-
-function stage(string $key): JourneyStage
-{
-    return JourneyStage::query()->where('key', $key)->firstOrFail();
-}
-
-function staffWith(User $owner, string $role, $at, string $email): User
-{
-    return app(StaffService::class)->add($owner, ucfirst(strtok($email, '@')), $email, 'Staff-password-1', $role, $at);
-}
 
 it('starts every church with the six journey stages, which it may rename, add to, order and close', function () {
     [$church, $owner] = churchWithAssemblies();
@@ -241,5 +216,5 @@ it('puts members on the menu, in Create, and exports the list as the person sees
 
     $csv = $this->actingAs($pastor)->get('/api/export/members?format=csv')->assertOk()->getContent();
     expect($csv)->toContain('Mensah')->not->toContain('Atia');
-    $this->actingAs($pastor)->getJson('/api/roles')->assertJsonFragment(['key' => 'members.erase'])->assertJsonMissing(['key' => 'attendance.record']);
+    $this->actingAs($pastor)->getJson('/api/roles')->assertJsonFragment(['key' => 'members.erase'])->assertJsonMissing(['key' => 'care.view']);
 });
