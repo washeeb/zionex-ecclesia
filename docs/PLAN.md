@@ -106,7 +106,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
    - 8a built 2026-12-11: projects at a place (or one department there), each numbered and led by a member of staff;
      tasks given to staff with a due day; progress as tasks done; updates never changed; My tasks; the bell and the
      to-do list; a Projects coordinator role; exports. Opens only when the licence names "projects".
-   - 8b next: money linked to a project (gifts towards it, spending against it, against its budget).
+   - 8b built 2026-12-12: gifts and cash book entries can be for a project (open, at the place or above it); the
+     project shows given, spent, in hand and what is left of its budget; it can be offered on the public giving page.
+     Part 8 complete.
 9. **Inventory** (paid extra): church property and equipment (assets register, custodians, loans), supplies and their stock.
 10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted
     option), sermon archive with series, speakers and notes; the podcast self-hosted (audio and RSS feed from the

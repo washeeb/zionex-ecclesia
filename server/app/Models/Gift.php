@@ -66,4 +66,9 @@ class Gift extends Model
     {
         return $this->member?->name() ?? ($this->giver_name ?: 'Anonymous');
     }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
 }

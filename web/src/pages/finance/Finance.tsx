@@ -6,6 +6,7 @@ import { get, patch, post, put } from '../../api'
 import { printSheet } from '../../components/sheet'
 import { ErrorBar, FormDialog, ListBar, Loading, PageHeader, ReasonDialog, useUi } from '../../components/ui'
 import { clearQuery, useQuery } from '../../router'
+import { TowardsProject } from '../projects/Towards'
 import { money } from '../events/Events'
 import type { Named } from '../messages/types'
 import { toMinor } from '../giving/types'
@@ -21,7 +22,8 @@ export type FinanceOptions = {
 }
 export type Entry = { id: string; voucher_no: string | null; on: string; kind: string; account: Named; category: Named | null; unit: Named; amount_minor: number; currency: string
   party: string | null; reference: string | null; note: string | null; status: 'posted' | 'waiting' | 'rejected'; reverses_id: string | null
-  by: string | null; decided_by: string | null; reject_reason: string | null; can_reverse?: boolean; can_decide?: boolean }
+  by: string | null; decided_by: string | null; reject_reason: string | null; can_reverse?: boolean; can_decide?: boolean
+  project?: { id: string; name: string; number: string } | null }
 type Remit = { id: string; number: string | null; from: Named; to: Named; period: string; amount_minor: number; currency: string; sent_on: string; method: string
   reference: string | null; note: string | null; status: 'sent' | 'received' | 'withdrawn'; sent_by: string | null; received_by: string | null
   withdraw_reason: string | null; can_receive: boolean; can_withdraw: boolean }
@@ -46,6 +48,7 @@ export function CashBookPage() {
   const [q, setQ] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [project, setProject] = useState(query.get('project') ?? '')
   const [page, setPage] = useState(1)
   const [per, setPer] = useState(50)
   const [adding, setAdding] = useState(false)
@@ -60,7 +63,7 @@ export function CashBookPage() {
     if (query.get('new')) { setAdding(true); clearQuery() }
   }, [query])
   const params = new URLSearchParams({ status, page: String(page), per_page: String(per), ...(account ? { account_id: account } : {}), ...(q ? { q } : {}),
-    ...(from ? { from } : {}), ...(to ? { to } : {}) })
+    ...(from ? { from } : {}), ...(to ? { to } : {}), ...(project ? { project_id: project } : {}) })
   const { data, loading, error } = useLoad(() => get<{ rows: Entry[]; total: number; sum_minor: number }>(`/api/finance/entries?${params}`), [params.toString(), tick])
   const refresh = () => setTick((x) => x + 1)
   const mine = (o?.accounts ?? []).filter((a) => a.can_manage && a.is_active)
@@ -69,7 +72,8 @@ export function CashBookPage() {
     { key: 'what', label: 'What', render: (e) => (
       <>{e.category?.name ?? o?.kinds[e.kind] ?? e.kind}{e.reverses_id && <> <Badge appearance="tint" color="warning">Reversal</Badge></>}
         {(e.party || e.reference) && <div className={ui.muted}>{[e.party, e.reference].filter(Boolean).join(' · ')}</div>}
-        {e.note && <div className={ui.muted}>{e.note}</div>}</>) },
+        {e.note && <div className={ui.muted}>{e.note}</div>}
+        {e.project && <div className={ui.muted}>For {e.project.name}</div>}</>) },
     { key: 'account', label: 'Account', render: (e) => <>{e.account.name}<div className={ui.muted}>{e.unit.name}</div></> },
     { key: 'in', label: 'In', render: (e) => (e.amount_minor > 0 ? money(e.amount_minor, e.currency) : '') },
     { key: 'out', label: 'Out', render: (e) => (e.amount_minor < 0 ? money(-e.amount_minor, e.currency) : '') },
@@ -92,6 +96,7 @@ export function CashBookPage() {
         </div>} />
       {o && o.accounts.length === 0 && <p className={ui.muted}>No money accounts yet. Add them on Money accounts and rules.</p>}
       <ErrorBar error={error ?? failed} />
+      {project && <p className={ui.muted}>Only entries for one project. <Button size="small" appearance="transparent" onClick={() => { setProject(''); setPage(1) }}>Show all entries</Button></p>}
       {notice && <p role="status" className={ui.card}>{notice}</p>}
       <TabList selectedValue={status} onTabSelect={(_, d) => { setStatus(d.value as Entry['status']); setPage(1) }}>
         <Tab value="posted">Posted</Tab><Tab value="waiting">Waiting for approval</Tab><Tab value="rejected">Turned down</Tab>
@@ -124,13 +129,16 @@ export function CashBookPage() {
 function RecordEntry({ o, accounts, onClose, onSaved }: { o: FinanceOptions; accounts: Account[]; onClose: () => void; onSaved: (waits: boolean) => void }) {
   const ui = useUi()
   const [d, setD] = useState({ kind: 'expense', money_account_id: accounts[0]?.id ?? '', category_id: '', amount: '', on: today(), party: '', reference: '', note: '' })
+  const [towards, setTowards] = useState('')
+  const unitId = accounts.find((a) => a.id === d.money_account_id)?.unit.id ?? ''
   const cats = o.categories.filter((c) => c.kind === d.kind && c.is_active)
   const limit = o.settings.approval_over_minor
   return (
     <FormDialog open title="Income or expense" submit="Save" onClose={onClose}
       onSubmit={async () => {
         const r = await post<{ status: string }>('/api/finance/entries', { kind: d.kind, money_account_id: d.money_account_id, category_id: d.kind === 'giving' ? null : d.category_id,
-          amount_minor: toMinor(d.amount), on: d.on, party: d.party || null, reference: d.reference || null, note: d.note || null })
+          amount_minor: toMinor(d.amount), on: d.on, party: d.party || null, reference: d.reference || null, note: d.note || null,
+          project_id: d.kind === 'giving' ? null : towards || null })
         onSaved(r.status === 'waiting')
       }}>
       <Field label="What is it?"><Select value={d.kind} onChange={(_, x) => setD({ ...d, kind: x.value, category_id: '' })}>
@@ -155,6 +163,7 @@ function RecordEntry({ o, accounts, onClose, onSaved }: { o: FinanceOptions; acc
         <Field label={d.kind === 'expense' ? 'Paid to' : 'Received from'}><Input value={d.party} onChange={(_, x) => setD({ ...d, party: x.value })} maxLength={120} /></Field>
         <Field label="Reference" hint="Receipt, invoice, cheque or transaction number."><Input value={d.reference} onChange={(_, x) => setD({ ...d, reference: x.value })} maxLength={60} /></Field>
       </div>
+      {d.kind !== 'giving' && <TowardsProject unitId={unitId} value={towards} onChange={setTowards} label={d.kind === 'expense' ? 'For a project' : 'Towards a project'} />}
       <Field label="Note"><Input value={d.note} onChange={(_, x) => setD({ ...d, note: x.value })} maxLength={255} /></Field>
     </FormDialog>
   )

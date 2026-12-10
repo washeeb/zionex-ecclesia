@@ -3,6 +3,7 @@
 namespace App\Domain\Giving;
 
 use App\Domain\Numbers;
+use App\Domain\Projects\Projects;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\Gift;
@@ -120,7 +121,9 @@ final class Giving
                 throw new GivingException('That pledge is not this member\'s open pledge to this fund.');
             }
         }
-        $gift = new Gift(['church_id' => $by->church_id, 'unit_id' => $at->id, 'member_id' => $member?->id,
+        // Towards a project of this place or one above it (part 8b), when the licence has both giving and projects.
+        $project = app(Projects::class)->forMoney($d['project_id'] ?? null, $at);
+        $gift = new Gift(['church_id' => $by->church_id, 'unit_id' => $at->id, 'member_id' => $member?->id, 'project_id' => $project?->id,
             'giver_name' => $member ? null : (trim((string) ($d['giver_name'] ?? '')) ?: null), 'fund_id' => $fund->id, 'amount_minor' => $amount,
             'currency' => $this->currency($by->church_id), 'method' => $method, 'reference' => $reference, 'given_on' => $on,
             'pledge_id' => $pledge?->id, 'note' => trim((string) ($d['note'] ?? '')) ?: null, 'recorded_by' => $by->id]);
@@ -146,7 +149,7 @@ final class Giving
     {
         $gift = new Gift(['church_id' => $p->church_id, 'unit_id' => $p->unit_id, 'member_id' => null, 'giver_name' => $p->name, 'fund_id' => $p->fund_id,
             'amount_minor' => $p->amount_minor, 'currency' => $p->currency, 'method' => 'online', 'reference' => mb_substr($p->provider_ref ?? $p->reference, 0, 60),
-            'given_on' => today()->toDateString(), 'note' => 'Paid online ('.$p->reference.')', 'recorded_by' => null]);
+            'given_on' => today()->toDateString(), 'note' => 'Paid online ('.$p->reference.')', 'recorded_by' => null, 'project_id' => $p->project_id]);
         if ($gift->giver_name) {
             $gift->forceFill(['receipt_no' => Numbers::next($gift->church_id, 'gift_receipt', 'GR')]);
         }
@@ -177,7 +180,7 @@ final class Giving
             }
             $back = new Gift(['church_id' => $gift->church_id, 'unit_id' => $gift->unit_id, 'member_id' => $gift->member_id, 'giver_name' => $gift->giver_name,
                 'fund_id' => $gift->fund_id, 'amount_minor' => -$gift->amount_minor, 'currency' => $gift->currency, 'method' => $gift->method,
-                'reference' => $gift->reference, 'given_on' => today()->toDateString(), 'pledge_id' => $gift->pledge_id, 'reverses_id' => $gift->id,
+                'reference' => $gift->reference, 'given_on' => today()->toDateString(), 'pledge_id' => $gift->pledge_id, 'reverses_id' => $gift->id, 'project_id' => $gift->project_id,
                 'note' => mb_substr(trim($reason), 0, 255), 'recorded_by' => $by->id]);
 
             return $this->recorder->save($by->actor(), $back, 'gift.reversed', trim($reason));

@@ -65,4 +65,9 @@ class FinanceEntry extends Model
     {
         return $this->belongsTo(Remittance::class);
     }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
 }

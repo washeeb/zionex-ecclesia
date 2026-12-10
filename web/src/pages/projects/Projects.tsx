@@ -1,4 +1,4 @@
-import { Badge, Button, Field, Input, ProgressBar, Select, Tab, TabList, Textarea } from '@fluentui/react-components'
+import { Badge, Button, Checkbox, Field, Input, ProgressBar, Select, Tab, TabList, Textarea } from '@fluentui/react-components'
 import { AddRegular, ArrowLeftRegular } from '@fluentui/react-icons'
 import { Card, DataTable, Pager, rememberPage, useLoad, type Column } from '@washeeb/zionex-office-ui'
 import { useCallback, useEffect, useState } from 'react'
@@ -25,10 +25,12 @@ type ProjectFull = ProjectRow & {
   updates: { id: string; body: string; by: string | null; at: string; task: string | null }[]
   statuses: Record<string, string>; task_statuses: Record<string, string>; kinds: Record<string, string>
   can: { manage: boolean; run: boolean; open: boolean }
+  give_online: boolean; money_lists: { gifts: boolean; entries: boolean }
+  money: { given_minor: number; income_minor: number; spent_minor: number; waiting_minor: number } | null
 }
 type Options = {
   places: { unit_id: string; name: string; department_id: string | null; department: string | null }[]
-  kinds: Record<string, string>; currency: string; staff: Named[]
+  kinds: Record<string, string>; currency: string; staff: Named[]; money: boolean
 }
 
 const STATUS: Record<ProjectRow['status'], { label: string; color: 'informative' | 'brand' | 'warning' | 'success' | 'danger' }> = {
@@ -86,6 +88,34 @@ export function ProjectsPage() {
 }
 
 /** Start a project, or change one (when `project` is given). */
+/** Given towards the project and spent on it (part 8b), against its budget, with the gifts and entries behind each figure. */
+function ProjectMoney({ p, money: m }: { p: ProjectFull; money: NonNullable<ProjectFull['money']> }) {
+  const ui = useUi()
+  const raised = m.given_minor + m.income_minor
+  const left = p.budget_minor !== null ? p.budget_minor - m.spent_minor : null
+  return (
+    <Card title="Money">
+      <dl className={ui.facts}>
+        <div><dt className={ui.muted}>Given towards it</dt><dd>{money(m.given_minor, p.currency)}</dd></div>
+        {m.income_minor !== 0 && <div><dt className={ui.muted}>Other income for it</dt><dd>{money(m.income_minor, p.currency)}</dd></div>}
+        <div><dt className={ui.muted}>Spent on it</dt><dd>{money(m.spent_minor, p.currency)}</dd></div>
+        {m.waiting_minor > 0 && <div><dt className={ui.muted}>Waiting for approval</dt><dd>{money(m.waiting_minor, p.currency)}</dd></div>}
+        <div><dt className={ui.muted}>In hand</dt><dd>{money(raised - m.spent_minor, p.currency)}</dd></div>
+        {left !== null && <div><dt className={ui.muted}>Left of the budget</dt>
+          <dd style={{ color: left < 0 ? 'var(--colorPaletteRedForeground1)' : undefined }}>{left < 0 ? `Over by ${money(-left, p.currency)}` : money(left, p.currency)}</dd></div>}
+        {p.budget_minor !== null && p.budget_minor > 0 && <div><dt className={ui.muted}>Raised of the budget</dt>
+          <dd><ProgressBar value={Math.min(1, raised / p.budget_minor)} thickness="large" aria-label={`${Math.round((raised / p.budget_minor) * 100)}% of the budget raised`} />
+            <span className={ui.muted}>{Math.round((raised / p.budget_minor) * 100)}%</span></dd></div>}
+      </dl>
+      <div className={ui.row} style={{ marginTop: 8 }}>
+        {p.money_lists.gifts && <Button size="small" onClick={() => go(`/giving?project=${p.id}`)}>See the gifts</Button>}
+        {p.money_lists.entries && <Button size="small" onClick={() => go(`/cash-book?project=${p.id}`)}>See the cash book entries</Button>}
+        {p.give_online && <Badge appearance="tint" color="brand">Offered on the giving page</Badge>}
+      </div>
+    </Card>
+  )
+}
+
 function ProjectDialog({ project, onClose, onSaved }: { project?: ProjectFull; onClose: () => void; onSaved: (id: string) => void }) {
   const [o, setO] = useState<Options | null>(null)
   const [failed, setFailed] = useState<unknown>(null)
@@ -93,6 +123,7 @@ function ProjectDialog({ project, onClose, onSaved }: { project?: ProjectFull; o
     place: '', name: project?.name ?? '', kind: project?.kind ?? 'building', description: project?.description ?? '', lead_id: project?.lead?.id ?? '',
     starts_on: project?.starts_on ?? '', due_on: project?.due_on ?? '', budget: project?.budget_minor != null ? String(project.budget_minor / 100) : '',
   })
+  const [online, setOnline] = useState(project?.give_online ?? false)
   useEffect(() => {
     void get<Options>('/api/projects/options').then((x) => { setO(x); setD((v) => ({ ...v, place: v.place || (x.places[0] ? `${x.places[0].unit_id}|${x.places[0].department_id ?? ''}` : '') })) })
       .catch(setFailed)
@@ -102,7 +133,7 @@ function ProjectDialog({ project, onClose, onSaved }: { project?: ProjectFull; o
     <FormDialog open title={project ? `Change ${project.name}` : 'Start a project'} submit={project ? 'Save' : 'Start it'} onClose={onClose}
       onSubmit={async () => {
         const body = { name: d.name, kind: d.kind, description: d.description || null, lead_id: d.lead_id || null, starts_on: d.starts_on || null,
-          due_on: d.due_on || null, budget_minor: d.budget.trim() ? Math.round(Number(d.budget) * 100) : null }
+          due_on: d.due_on || null, budget_minor: d.budget.trim() ? Math.round(Number(d.budget) * 100) : null, give_online: online }
         if (body.budget_minor !== null && (Number.isNaN(body.budget_minor) || body.budget_minor < 0)) throw new Error('The budget is an amount, such as 45000.')
         if (project) { await patch(`/api/projects/${project.id}`, body); onSaved(project.id); return }
         const [unit_id, department_id] = d.place.split('|')
@@ -124,6 +155,8 @@ function ProjectDialog({ project, onClose, onSaved }: { project?: ProjectFull; o
       <Field label="Due"><Input type="date" value={d.due_on} onChange={set('due_on')} /></Field>
       <Field label={`Budget${o ? ` (${o.currency})` : ''}`} hint="Leave empty if there is none."><Input inputMode="decimal" value={d.budget} onChange={set('budget')} /></Field>
       <Field label="About it"><Textarea value={d.description} onChange={set('description')} /></Field>
+      {o?.money && <Checkbox checked={online} onChange={(_, x) => setOnline(x.checked === true)}
+        label="Offer it on the church's giving page, so people can give towards it online" />}
     </FormDialog>
   )
 }
@@ -219,6 +252,8 @@ export function ProjectDetail({ id }: { id: string }) {
         </dl>
         {p.description && <p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{p.description}</p>}
       </Card>
+
+      {p.money && <ProjectMoney p={p} money={p.money} />}
 
       <Card title={`Tasks (${p.tasks.filter((t) => t.status !== 'dropped').length})`}>
         <div className={ui.row} style={{ marginBottom: 8 }}>

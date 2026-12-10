@@ -10,6 +10,7 @@ export type Gift = {
   id: string; given_on: string; giver: string; member: { id: string; name: string; number: string } | null; fund: Named; unit: Named
   amount_minor: number; currency: string; method: string; reference: string | null; receipt_no: string | null; note: string | null
   reverses_id: string | null; count_id: string | null; pledge_id: string | null; by: string | null; can_reverse?: boolean; church?: string
+  project?: { id: string; name: string; number: string } | null
 }
 export type Count = {
   id: string; number: string | null; unit: Named; counted_on: string; service: string | null; currency: string; notes_coins: Record<string, number> | null

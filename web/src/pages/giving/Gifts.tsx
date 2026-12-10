@@ -6,6 +6,7 @@ import { get, post } from '../../api'
 import { printSheet } from '../../components/sheet'
 import { ErrorBar, FormDialog, ListBar, Loading, PageHeader, ReasonDialog, useUi } from '../../components/ui'
 import { clearQuery, useQuery } from '../../router'
+import { TowardsProject } from '../projects/Towards'
 import { money } from '../events/Events'
 import type { Named } from '../messages/types'
 import { toMinor, type Gift, type GivingOptions } from './types'
@@ -27,6 +28,7 @@ export function GiftsPage() {
   const [to, setTo] = useState('')
   const [fund, setFund] = useState('')
   const [method, setMethod] = useState('')
+  const [project, setProject] = useState(query.get('project') ?? '')
   const [page, setPage] = useState(1)
   const [per, setPer] = useState(50)
   const [tick, setTick] = useState(0)
@@ -34,7 +36,7 @@ export function GiftsPage() {
   const [open, setOpen] = useState<string | null>(null)
   useEffect(() => { if (query.get('new')) { setAdding(true); clearQuery() } }, [query])
   const params = new URLSearchParams({ ...(q ? { q } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(fund ? { fund_id: fund } : {}),
-    ...(method ? { method } : {}), page: String(page), per_page: String(per) })
+    ...(method ? { method } : {}), ...(project ? { project_id: project } : {}), page: String(page), per_page: String(per) })
   const { data, loading, error } = useLoad(() => get<{ rows: Gift[]; total: number; sum_minor: number }>(`/api/giving?${params}`), [params.toString(), tick])
   if (oError) return <div className={ui.page}><ErrorBar error={oError} /></div>
   if (!o) return <Loading />
@@ -42,7 +44,7 @@ export function GiftsPage() {
     { key: 'on', label: 'Date', render: (g) => day(g.given_on) },
     { key: 'giver', label: 'From', render: (g) => (
       <Button appearance="transparent" style={{ padding: 0, minWidth: 0 }} onClick={() => setOpen(g.id)}>{g.giver}</Button>) },
-    { key: 'fund', label: 'Fund', render: (g) => g.fund.name },
+    { key: 'fund', label: 'Fund', render: (g) => <>{g.fund.name}{g.project && <div className={ui.muted}>For {g.project.name}</div>}</> },
     { key: 'amount', label: 'Amount', render: (g) => <>{money(g.amount_minor, g.currency)}{g.reverses_id && <> <Badge appearance="tint" color="danger">Reversal</Badge></>}</> },
     { key: 'how', label: 'How', render: (g) => (o.method_labels ?? o.methods)[g.method] ?? g.method },
     { key: 'receipt', label: 'Receipt', render: (g) => g.receipt_no ?? '' },
@@ -53,6 +55,7 @@ export function GiftsPage() {
       <PageHeader title="Gifts" intro="Tithes, offerings, seeds and other giving. A gift is never changed: a mistake is reversed, and both stay on the record."
         actions={o.record_at.length > 0 && o.funds.some((f) => f.is_active) && <Button appearance="primary" icon={<AddRegular />} onClick={() => setAdding(true)}>Record a gift</Button>} />
       <ErrorBar error={error} />
+      {project && <p className={ui.muted}>Only gifts towards one project. <Button size="small" appearance="transparent" onClick={() => { setProject(''); setPage(1) }}>Show all gifts</Button></p>}
       {o.funds.length === 0 && <p className={ui.muted}>No funds yet. {o.can_keep_funds ? 'Add them on the Funds page first.' : 'Ask whoever keeps the funds to add them.'}</p>}
       <ListBar q={q} onQ={(v) => { setQ(v); setPage(1) }} label="Find a name, receipt or reference" name="gifts" total={data?.total ?? null} exportList="gifts" exportQuery={params.toString()}>
         <Input type="date" aria-label="Given from" value={from} onChange={(_, d) => { setFrom(d.value); setPage(1) }} />
@@ -80,6 +83,7 @@ export function RecordGift({ options: o, member, onClose, onSaved }: { options: 
   const ui = useUi()
   const [who, setWho] = useState<'member' | 'name' | 'none'>('member')
   const [person, setPerson] = useState<Named | null>(member ?? null)
+  const [towards, setTowards] = useState('')
   const [d, setD] = useState({ unit_id: o.record_at[o.record_at.length - 1]?.id ?? '', giver_name: '', fund_id: o.funds.find((f) => f.is_active)?.id ?? '',
     amount: '', method: 'cash', reference: '', given_on: today(), note: '' })
   // The member's open pledges to this fund: a gift can count towards one.
@@ -103,7 +107,7 @@ export function RecordGift({ options: o, member, onClose, onSaved }: { options: 
         if (who === 'name' && !d.giver_name.trim()) throw new Error('Write the giver\'s name, or pick "Anonymous".')
         const r = await post<{ id: string }>('/api/giving', { unit_id: d.unit_id, fund_id: d.fund_id, amount_minor: toMinor(d.amount), method: d.method,
           reference: d.method === 'cash' ? null : d.reference, given_on: d.given_on, note: d.note || null, pledge_id: pledge || null,
-          member_id: who === 'member' ? person?.id ?? null : null, giver_name: who === 'name' ? d.giver_name : null })
+          member_id: who === 'member' ? person?.id ?? null : null, giver_name: who === 'name' ? d.giver_name : null, project_id: towards || null })
         onSaved(r.id)
       }}>
       {!member && (
@@ -129,6 +133,7 @@ export function RecordGift({ options: o, member, onClose, onSaved }: { options: 
         <Field label="How"><Select value={d.method} onChange={(_, x) => setD({ ...d, method: x.value })}>{Object.entries(o.methods).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
         <Field label="Date"><Input type="date" value={d.given_on} max={today()} onChange={(_, x) => setD({ ...d, given_on: x.value })} /></Field>
       </div>
+      <TowardsProject unitId={d.unit_id} value={towards} onChange={setTowards} />
       {pledges.length > 0 && (
         <Field label="Towards a pledge">
           <Select value={pledge} onChange={(_, x) => setPledge(x.value)}>
