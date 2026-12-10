@@ -11,6 +11,10 @@ import { ChildrenPage } from './pages/attendance/Children'
 import { ServiceDetail } from './pages/attendance/ServiceDetail'
 import { ServicesPage } from './pages/attendance/Services'
 import { Audit } from './pages/Audit'
+import { CarePage } from './pages/care/Care'
+import { CareDetail } from './pages/care/CareDetail'
+import { PrayerPage } from './pages/care/Prayer'
+import { PrayerChainsPage } from './pages/care/PrayerChains'
 import { ChurchDetailsPage } from './pages/ChurchDetails'
 import { DepartmentsPage } from './pages/Departments'
 import { Home } from './pages/Home'
@@ -46,6 +50,9 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/services': { render: () => <ServicesPage /> },
   '/attendance-report': { render: () => <AttendanceReportPage /> },
   '/attendance-setup': { render: () => <AttendanceSetupPage /> },
+  '/care': { render: () => <CarePage /> },
+  '/prayer': { render: () => <PrayerPage />, narrow: true },
+  '/prayer-chains': { render: () => <PrayerChainsPage />, narrow: true },
   '/staff': { render: () => <StaffPage /> },
   '/roles': { render: () => <RolesPage /> },
   '/licence': { render: () => <LicencePage />, narrow: true },
@@ -63,11 +70,13 @@ function Screens({ dark }: { dark: boolean }) {
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
   if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
-  // One record's own page: /members/<id>, /services/<id>.
+  // One record's own page: /members/<id>, /services/<id>, /care/<id>.
   const member = path.match(/^\/members\/([0-9a-f-]{36})$/)
   const service = path.match(/^\/services\/([0-9a-f-]{36})$/)
+  const care = path.match(/^\/care\/([0-9a-f-]{36})$/)
   const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false }
-    : service ? { render: () => <ServiceDetail id={service[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
+    : service ? { render: () => <ServiceDetail id={service[1]} />, narrow: false }
+    : care ? { render: () => <CareDetail id={care[1]} />, narrow: true } : (PAGES[path] ?? PAGES['/'])
 
   return (
     <Shell dark={dark}>

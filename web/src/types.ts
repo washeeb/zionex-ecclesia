@@ -55,8 +55,8 @@ export type MemberFull = MemberRow & {
   consent_history: { purpose: string; granted: boolean; how: string; note: string | null; on: string; by: string | null }[]
   follow_ups: FollowUpBrief[]
   allergies: string | null; care_notes: string | null; photo: string | null; has_card: boolean; is_child: boolean; collectors: Collector[]
-  attendance: { service_id: string; name: string; held_on: string; how: string }[]
-  can: { change: boolean; erase: boolean; card: boolean; collectors: boolean }
+  attendance: { service_id: string; name: string; held_on: string; how: string }[]; care: CareRow[] | null
+  can: { change: boolean; erase: boolean; card: boolean; collectors: boolean; care: boolean }
 }
 export type Collector = { id: string; name: string; relationship: string; phone: string | null; member_id: string | null; photo: string | null }
 
@@ -105,3 +105,29 @@ export type FollowUpRow = {
   assignee: { id: string; name: string } | null; outcome: string | null; can_close: boolean; can_manage: boolean
 }
 export type StageRow = { id: string; key: string | null; name: string; position: number; is_active: boolean; is_starting: boolean; members: number }
+
+// Part 3: pastoral care and prayer requests.
+export type CareRow = {
+  id: string; reference: string; person: string; member_id: string | null; unit: string; unit_id: string; kind: string; kind_label: string
+  urgent: boolean; confidential: boolean; status: 'open' | 'closed'; next_contact_on: string | null; overdue: boolean; carers: string[]; opened_on: string
+}
+export type CareNoteRow = { id: string; kind: string; kind_label: string; happened_on: string; body: string; by: string | null; at: string | null }
+export type CareFull = CareRow & {
+  summary: string; person_phone: string | null; member: { id: string; reference: string; phone: string | null; linked: boolean } | null
+  raised_by: string | null; raised_on: string; outcome: string | null; closed_at: string | null; notes: CareNoteRow[] | null
+  carer_rows: { id: string; user_id: string; name: string; since: string; me: boolean }[]
+  can: { work: boolean; manage: boolean; carer: boolean }
+}
+export type CareOptions = {
+  kinds: Record<string, string>; note_kinds: Record<string, string>; assemblies: { id: string; name: string; manage: boolean }[]
+}
+export type PrayerRow = {
+  id: string; on: string; unit: string; person: string; anonymous: boolean; member_id: string | null; request: string; sharing: 'pastors' | 'chain' | 'church'
+  sharing_label: string; chain: string | null; status: 'open' | 'answered' | 'closed'; testimony: string | null; answered_on: string | null
+  received_by: string | null; prayed: number; i_prayed: string | null; care_case_id: string | null; can: { look: boolean; case: boolean }
+}
+export type PrayerOptions = {
+  sharing: Record<string, string>; places: { id: string; name: string; level: string; manage: boolean; chains: { id: string; name: string }[] }[]
+  my_chains: { id: string; name: string }[]; manage: boolean
+}
+export type PrayerChainRow = { id: string; name: string; unit: string; unit_id: string; is_active: boolean; members: { id: string; name: string }[] }

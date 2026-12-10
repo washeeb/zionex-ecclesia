@@ -2,6 +2,7 @@
 
 namespace App\Domain\Members;
 
+use App\Models\CareCase;
 use App\Models\ChildCheckin;
 use App\Models\ChildCollector;
 use App\Models\Church;
@@ -12,6 +13,7 @@ use App\Models\JourneyStage;
 use App\Models\Member;
 use App\Models\MemberConsent;
 use App\Models\MemberMilestone;
+use App\Models\PrayerRequest;
 use App\Models\User;
 use App\Security\Authorizer;
 use Carbon\CarbonImmutable;
@@ -247,6 +249,19 @@ final class Members
             }
             $checkins = ChildCheckin::query()->where('child_id', $member->id)->get();
             ChildCheckin::query()->where('child_id', $member->id)->update(['brought_by_name' => null, 'collector_name' => null]);
+            // Pastoral care and prayer requests about them: what was said goes; the numbers, dates and carers stay.
+            foreach (CareCase::query()->where('member_id', $member->id)->get() as $c) {
+                $c->fill(['summary' => '[erased]', 'outcome' => $c->outcome === null ? null : '[erased]', 'person_phone' => null]);
+                $this->recorder->save($by->actor(), $c, 'care_case.erased');
+                foreach ($c->notes as $n) {
+                    $n->body = '[erased]';
+                    $n->save();
+                }
+            }
+            foreach (PrayerRequest::query()->where('member_id', $member->id)->get() as $p) {
+                $p->fill(['request' => '[erased]', 'testimony' => null]);
+                $this->recorder->save($by->actor(), $p, 'prayer_request.erased');
+            }
             // Bell messages about them (follow-ups) name them: they go.
             DB::table('notifications')->where('data->member_id', $member->id)->delete();
             $blank = [$member->id => $member, ...$followUps->keyBy('id')->all(), ...MemberConsent::query()->where('member_id', $member->id)->get()->keyBy('id')->all(),
