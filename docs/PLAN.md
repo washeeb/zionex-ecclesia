@@ -86,7 +86,14 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
      a receipt number; mistakes reversed, never changed; offering counts confirmed by a second person; pledges and
      how far they have come; a member's giving and yearly statement; totals by fund and month. Opens only when the
      licence names "giving".
-   - 7b next: church accounts (income, expenses, budgets, bank), head-office remittances, approvals.
+   - 7b built 2026-12-11: money accounts at each place (cash box, bank, mobile-money wallet) with balances; a cash
+     book of income, expenses, giving banked and money moved between accounts, never changed (reversed); expenses
+     over the church's limit wait for a second person (a new Finance approver role); budgets against actual; a
+     monthly share sent up to the district, area or head office, confirmed by the place above; income and
+     expenditure for a place and those under it.
+   - 7c next (owner 2026-12-11: all as options): members giving and paying from their phones through Hubtel,
+     Paystack, Flutterwave or a church's own gateway; receipts and statements sent by SMS or e-mail; exports of
+     gifts and the cash book.
 8. **Projects and tasks** (paid extra): building projects and church programmes, tasks, owners, due dates, progress.
 9. **Inventory** (paid extra): church property and equipment (assets register, custodians, loans), supplies and their stock.
 10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted

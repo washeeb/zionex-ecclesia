@@ -106,6 +106,7 @@ final class RoleCatalog
             'attendance.view', 'attendance.record', 'reports.view', 'events.view', 'events.manage', 'messages.send', 'announcements.manage'], 'department', 0],
         'group_leader' => ['Group leader', ['groups.view', 'members.view', 'attendance.view', 'attendance.record', 'events.view', 'messages.send'], 'group', 0],
         'finance_officer' => ['Finance officer', ['giving.view', 'giving.record', 'finance.view', 'finance.manage', 'reports.view'], 'place', 0],
+        'finance_approver' => ['Finance approver', ['giving.view', 'finance.view', 'finance.approve', 'reports.view'], 'place', 0],
         'auditor' => ['Auditor', [...self::SEE_MOST, 'audit.view', 'giving.view', 'finance.view', 'projects.view', 'inventory.view'], 'place', 0],
         'data_clerk' => ['Data entry clerk', ['members.view', 'members.manage', 'attendance.view', 'attendance.record'], 'place', 0],
         'care_officer' => ['Welfare and care officer', ['members.view', 'care.view', 'care.manage'], 'place', 0],

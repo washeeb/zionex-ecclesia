@@ -2,25 +2,12 @@
 
 use App\Domain\Giving\Giving;
 use App\Domain\Giving\GivingException;
-use App\Domain\Members\Members;
 use App\Domain\Staff\RoleService;
 use App\Domain\Staff\StaffException;
 use App\Models\Gift;
-use App\Models\GivingFund;
 use App\Security\Authorizer;
 
 // Part 7a: giving, a paid extra. Off unless the licence names it; gifts never change; counts need a second person.
-
-function givingChurch(): array
-{
-    [$church, $owner, $district, $lamashegu, $bolga] = churchWithAssemblies(['features' => ['giving']]);
-    $giving = app(Giving::class);
-    $giving->addUsualFunds($owner);
-    $fund = fn (string $name) => GivingFund::query()->where('name', $name)->firstOrFail();
-    $ama = app(Members::class)->add($owner, $lamashegu, ['first_name' => 'Ama', 'last_name' => 'Mensah'], stage('member'));
-
-    return compact('church', 'owner', 'district', 'lamashegu', 'bolga', 'giving', 'fund', 'ama');
-}
 
 it('stays shut, even for a super admin, until the licence names giving', function () {
     [$church, $owner] = churchWithAssemblies();

@@ -3,8 +3,13 @@
     "name": "synclytics/zionex-zoe",
     "type": "project",
     "description": "ZionEX Zoe: church management (server)",
-    "keywords": ["laravel", "framework"],
-    "license": ["proprietary"],
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
+    "license": [
+        "proprietary"
+    ],
     "require": {
         "php": "^8.3",
         "bacon/bacon-qr-code": "^3.0",
@@ -82,13 +87,23 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-4hy6-m98j-dz9f": "Unauthorized Data Destruction: fixed in 13.27.0. Packagist range is malformed ('|' where ',' was meant), so it marks every Laravel 12 and 13 release as affected; the fix it names is far below our version. Owner approved ignoring it 2026-12-10.",
+                    "PKSA-8qx3-n5y5-vvnd": "File Validation Bypass: fixed in 12.1.1. Packagist range is malformed ('|' where ',' was meant), so it marks every Laravel 12 and 13 release as affected; the fix it names is far below our version. Owner approved ignoring it 2026-12-10."
+                }
+            }
         }
     },
     "minimum-stability": "stable",
     "prefer-stable": true,
-    "repositories": [{
-        "name": "platform",
-        "type": "vcs",
-        "url": "https://github.com/washeeb/zionex-platform"
-    }]
+    "repositories": [
+        {
+            "name": "platform",
+            "type": "vcs",
+            "url": "https://github.com/washeeb/zionex-platform"
+        }
+    ]
 }
