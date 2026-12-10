@@ -65,6 +65,8 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
    - Built 2026-12-11.
 5. **Events and registration:** calendar, sign-ups and RSVPs, tickets (free or paid), capacity and waiting lists,
    check-in; service planning (order of service, roles and rotas, songs) and ministry rotas.
+   - 5a built 2026-12-11: events, registration, tickets (free or paid; paid recorded at the desk, online payment with
+     part 7), capacity, waiting list, check-in. 5b next: service planning and ministry rotas.
 6. **Communication:** segments (by group, assembly, age, journey stage, giving, attendance), announcements, email,
    bulk SMS, WhatsApp, push to the member app; templates, scheduling, delivery reports, opt-outs.
 7. **Giving and finance** (paid extra): tithes, offerings, special seeds, pledges and projects; cash counting and MoMo; receipts and
