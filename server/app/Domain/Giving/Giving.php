@@ -338,7 +338,7 @@ final class Giving
         $funds = $gifts->groupBy('fund_id')->map(fn ($g) => ['fund' => $g->first()->fund->name, 'amount_minor' => (int) $g->sum('amount_minor')])
             ->sortBy('fund')->values()->all();
 
-        return ['member' => $member->name(), 'number' => $member->number ?? null, 'year' => $year, 'currency' => $this->currency($me->church_id),
+        return ['member' => $member->name(), 'number' => $member->reference(), 'year' => $year, 'currency' => $this->currency($me->church_id),
             'total_minor' => (int) $gifts->sum('amount_minor'), 'funds' => $funds, 'gifts' => $gifts];
     }
 

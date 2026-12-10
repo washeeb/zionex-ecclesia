@@ -137,7 +137,7 @@ final class OnlinePayments
         if ($email === null && in_array($s->provider, ['paystack', 'flutterwave'], true)) {
             throw new PaymentException('Give an e-mail address: '.PaymentSetting::PROVIDERS[$s->provider].' sends the payment receipt there.');
         }
-        $reference = 'ZOE-'.strtoupper(Str::random(16));
+        $reference = Church::codeOf($church->id).'-'.strtoupper(Str::random(16)); // the church's code first, like its other numbers
         $payment = new OnlinePayment($row + ['church_id' => $church->id, 'name' => $name ? mb_substr($name, 0, 120) : null, 'phone' => $phone ? mb_substr($phone, 0, 30) : null,
             'email' => $email ? mb_substr($email, 0, 150) : null, 'currency' => (string) ($church->currency ?: 'GHS'), 'provider' => $s->provider, 'reference' => $reference]);
         $actor = Actor::system($church->id, 'Online payments', 'web');

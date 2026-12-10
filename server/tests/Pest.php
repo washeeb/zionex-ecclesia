@@ -1,11 +1,13 @@
 <?php
 
 use App\Domain\Church\ChurchStructure;
+use App\Domain\Giving\Finance;
 use App\Domain\Giving\Giving;
 use App\Domain\Licensing\Licence;
 use App\Domain\Members\Members;
 use App\Domain\Staff\StaffService;
 use App\Models\Church;
+use App\Models\FinanceCategory;
 use App\Models\GivingFund;
 use App\Models\JourneyStage;
 use App\Models\User;
@@ -84,6 +86,19 @@ function givingChurch(): array
     $ama = app(Members::class)->add($owner, $lamashegu, ['first_name' => 'Ama', 'last_name' => 'Mensah'], stage('member'));
 
     return compact('church', 'owner', 'district', 'lamashegu', 'bolga', 'giving', 'fund', 'ama');
+}
+
+/** givingChurch() with the usual cash book categories and a cash box and a bank at Lamashegu. */
+function financeChurch(): array
+{
+    $g = givingChurch();
+    $finance = app(Finance::class);
+    $finance->addUsualCategories($g['owner']);
+    $cat = fn (string $name) => FinanceCategory::query()->where('name', $name)->firstOrFail();
+    $cash = $finance->saveAccount($g['owner'], null, $g['lamashegu'], ['name' => 'Cash box', 'kind' => 'cash']);
+    $bank = $finance->saveAccount($g['owner'], null, $g['lamashegu'], ['name' => 'GCB current', 'kind' => 'bank', 'provider' => 'GCB', 'number_end' => '00123456']);
+
+    return $g + compact('finance', 'cat', 'cash', 'bank');
 }
 
 function stage(string $key): JourneyStage

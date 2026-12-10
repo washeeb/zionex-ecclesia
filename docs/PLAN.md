@@ -99,7 +99,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
    - 7d built 2026-12-11: receipts sent by SMS or e-mail by themselves (switched on by the church) or by hand; the
      year's giving statements to every member who gave, or to one; members who said no to messages and numbers on
      the stop list get none; exports of gifts, pledges, the cash book, online payments and receipts sent.
-   - Part 7 done. Next: part 8, projects and tasks.
+   - Part 7 done.
+   - Then (owner, 2026-12-10): every number starts with the church's own code (COP-GR000001, COP-M00042), and the
+     cash book, offering counts and remittances got numbers too. Next: part 8, projects and tasks.
 8. **Projects and tasks** (paid extra): building projects and church programmes, tasks, owners, due dates, progress.
 9. **Inventory** (paid extra): church property and equipment (assets register, custodians, loans), supplies and their stock.
 10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted

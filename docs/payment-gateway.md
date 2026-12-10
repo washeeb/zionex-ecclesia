@@ -12,8 +12,8 @@ Both addresses must start with `https://`.
 Zoe sends `POST {start address}` with the header `Authorization: Bearer {access token}` and this JSON:
 
 ```json
-{ "reference": "ZOE-…", "amount_minor": 1250, "currency": "GHS", "description": "Tithe",
-  "name": "…", "email": "…", "phone": "…", "return_url": "https://…/give/done?ref=ZOE-…",
+{ "reference": "COP-…", "amount_minor": 1250, "currency": "GHS", "description": "Tithe",
+  "name": "…", "email": "…", "phone": "…", "return_url": "https://…/give/done?ref=COP-…",
   "notify_url": "https://…/payments/notice/custom" }
 ```
 
@@ -22,7 +22,7 @@ The gateway answers `200` with `{ "checkout_url": "https://…", "provider_ref":
 
 ## 2. Tell a payment's state
 
-Zoe sends `GET {state address}?reference=ZOE-…` with the same token. The gateway answers with
+Zoe sends `GET {state address}?reference=COP-…` with the same token. The gateway answers with
 `{ "status": "paid" | "failed" | "pending", "amount_minor": 1250, "currency": "GHS", "provider_ref": "…", "channel": "momo" | "card" | "bank" }`.
 
 Zoe records nothing until this answer says `paid` with the same amount and currency. An answer with a different amount
@@ -30,7 +30,7 @@ is set aside for the church to look into.
 
 ## 3. Send notices (recommended)
 
-When a payment ends, the gateway sends `POST {notify_url}` with the JSON `{ "reference": "ZOE-…" }` and the header
+When a payment ends, the gateway sends `POST {notify_url}` with the JSON `{ "reference": "COP-…" }` and the header
 `X-Zoe-Signature`, the HMAC-SHA256 of the exact body with the notice signing secret, in hex. Zoe answers `200` and
 then asks the state address (step 2), so a notice only makes the payment show sooner. Without notices, Zoe asks
 about waiting payments every five minutes.

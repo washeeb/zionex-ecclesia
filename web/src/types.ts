@@ -15,7 +15,7 @@ export type Unit = {
   is_active: boolean; can_view: boolean; can_add_under: boolean; can_change: boolean
 }
 export type Church = {
-  id: string; name: string; short_name: string | null; address: string | null; phone: string | null; email: string | null
+  id: string; name: string; short_name: string | null; code: string; address: string | null; phone: string | null; email: string | null
   website: string | null; currency: string; timezone: string; uses_areas: boolean; uses_districts: boolean
   setup_completed_at: string | null; has_logo: boolean; levels: Record<string, string>
 }

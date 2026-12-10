@@ -228,5 +228,5 @@ it('serves today\'s services, the service page, check-in, pick-up, the absent li
     $csv = $this->actingAs($owner)->get('/api/export/services?format=csv')->assertOk()->getContent();
     expect($csv)->toContain('First service')->toContain('Old service');
     $card = $this->actingAs($owner)->getJson("/api/members/{$ama->id}/card")->assertOk()->json();
-    expect($card['qr'])->toStartWith('data:image/svg+xml;base64,')->and($card['reference'])->toBe('M00001');
+    expect($card['qr'])->toStartWith('data:image/svg+xml;base64,')->and($card['reference'])->toBe('GCI-M00001');
 });

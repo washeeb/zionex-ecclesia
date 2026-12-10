@@ -47,7 +47,7 @@ final class GivingController
         $like = '%'.addcslashes($q, '%_\\').'%';
         $rows = Member::query()->where('church_id', $me->church_id)->whereIn('unit_id', $places)->whereNull('erased_at')
             ->where(fn ($w) => $w->whereRaw("concat(first_name, ' ', last_name) ilike ?", [$like])->orWhere('phone', 'ilike', $like)
-                ->when(ctype_digit(ltrim($q, 'Mm')), fn ($x) => $x->orWhere('number', (int) ltrim($q, 'Mm'))))
+                ->when(Member::numberFrom($q) !== null, fn ($x) => $x->orWhere('number', Member::numberFrom($q))))
             ->with('unit:id,name')->orderBy('last_name')->orderBy('first_name')->limit(10)->get();
 
         return response()->json(['rows' => $rows->map(fn (Member $m) => ['id' => $m->id, 'name' => $m->name(), 'number' => $m->reference(), 'unit' => $m->unit?->name])]);
@@ -65,7 +65,7 @@ final class GivingController
         $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
         $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $manage = app(Authorizer::class)->reach($me, 'giving.record');
-        $rows = $query->with('fund:id,name', 'unit:id,name', 'member:id,first_name,last_name,number', 'recorder:id,name')->withExists('reversal')
+        $rows = $query->with('fund:id,name', 'unit:id,name', 'member:id,church_id,first_name,last_name,number', 'recorder:id,name')->withExists('reversal')
             ->orderByDesc('given_on')->orderByDesc('created_at')->offset(($page - 1) * $per)->limit($per)->get();
 
         return response()->json(['rows' => $rows->map(fn (Gift $g) => self::row($g) + ['can_reverse' => in_array($g->unit_id, $manage, true)
@@ -74,7 +74,7 @@ final class GivingController
 
     public function show(Request $request, Giving $giving, string $id): JsonResponse
     {
-        $g = $giving->visible($this->me($request))->with('fund:id,name', 'unit', 'member:id,first_name,last_name,number', 'recorder:id,name')->findOrFail($id);
+        $g = $giving->visible($this->me($request))->with('fund:id,name', 'unit', 'member:id,church_id,first_name,last_name,number', 'recorder:id,name')->findOrFail($id);
 
         $mayReverse = app(Authorizer::class)->allows($this->me($request), 'giving.record', $g->unit) && $g->amount_minor > 0 && $g->count_id === null
             && ! Gift::query()->where('reverses_id', $g->id)->exists();
@@ -159,7 +159,7 @@ final class GivingController
         $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
         $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $manage = $authz->reach($me, 'giving.record');
-        $rows = $query->with('member:id,first_name,last_name,number', 'fund:id,name')->withSum('gifts', 'amount_minor')
+        $rows = $query->with('member:id,church_id,first_name,last_name,number', 'fund:id,name')->withSum('gifts', 'amount_minor')
             ->orderBy('due_on')->orderByDesc('pledged_on')->offset(($page - 1) * $per)->limit($per)->get();
 
         return response()->json(['rows' => $rows->map(fn (Pledge $p) => ['id' => $p->id, 'member' => ['id' => $p->member_id, 'name' => $p->member?->name()],
@@ -257,7 +257,7 @@ final class GivingController
     {
         $record = app(Authorizer::class)->reach(request()->user(), 'giving.record');
 
-        return ['id' => $c->id, 'unit' => ['id' => $c->unit_id, 'name' => $c->unit?->name], 'counted_on' => $c->counted_on->toDateString(), 'service' => $c->service,
+        return ['id' => $c->id, 'number' => $c->number, 'unit' => ['id' => $c->unit_id, 'name' => $c->unit?->name], 'counted_on' => $c->counted_on->toDateString(), 'service' => $c->service,
             'currency' => $c->currency, 'notes_coins' => $c->notes_coins, 'lines' => $c->lines, 'total_minor' => $c->total_minor, 'status' => $c->status,
             'counted_by' => $c->counter?->name, 'confirmed_by' => $c->confirmer?->name, 'confirmed_at' => $c->confirmed_at?->toIso8601String(), 'note' => $c->note,
             'cancel_reason' => $c->cancel_reason, 'can_edit' => $c->status === 'open' && in_array($c->unit_id, $record, true),
@@ -268,7 +268,7 @@ final class GivingController
     private static function row(Gift $g): array
     {
         return ['id' => $g->id, 'given_on' => $g->given_on->toDateString(), 'giver' => $g->count_id ? 'Offering count' : $g->giverName(),
-            'member' => $g->member ? ['id' => $g->member_id, 'name' => $g->member->name(), 'number' => $g->member->number] : null,
+            'member' => $g->member ? ['id' => $g->member_id, 'name' => $g->member->name(), 'number' => $g->member->reference()] : null,
             'fund' => ['id' => $g->fund_id, 'name' => $g->fund?->name], 'unit' => ['id' => $g->unit_id, 'name' => $g->unit?->name],
             'amount_minor' => $g->amount_minor, 'currency' => $g->currency, 'method' => $g->method, 'reference' => $g->reference, 'receipt_no' => $g->receipt_no,
             'note' => $g->note, 'reverses_id' => $g->reverses_id, 'count_id' => $g->count_id, 'pledge_id' => $g->pledge_id, 'by' => $g->recorder?->name];

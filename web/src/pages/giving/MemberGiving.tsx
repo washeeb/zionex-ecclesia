@@ -10,7 +10,7 @@ import type { Named } from '../messages/types'
 import { RecordGift, SendDialog, useGivingOptions } from './Gifts'
 import { TakePledge } from './Pledges'
 
-type Statement = { member: string; number: number | null; year: number; currency: string; total_minor: number; church: string
+type Statement = { member: string; number: string; year: number; currency: string; total_minor: number; church: string
   funds: { fund: string; amount_minor: number }[]; gifts: { given_on: string; fund: string; amount_minor: number; method: string; receipt_no: string | null; reversal: boolean }[] }
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })

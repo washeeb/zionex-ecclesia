@@ -26,7 +26,7 @@ final class OfficeController
         $todo = collect($portal->reminders($me))->where('url', '!=', '/')->sum(fn ($r) => $r['count'] > 0 ? 1 : 0);
 
         return response()->json([
-            'church' => ['name' => $church->name, 'short_name' => $church->short_name, 'has_logo' => (bool) $church->logo_path],
+            'church' => ['name' => $church->name, 'short_name' => $church->short_name, 'code' => $church->code, 'has_logo' => (bool) $church->logo_path],
             'menu' => $menu->for($me),
             'prefs' => $prefs->of($me),
             'todo' => ['count' => $todo, 'url' => '/todo'],

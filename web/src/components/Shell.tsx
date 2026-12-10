@@ -9,6 +9,7 @@ import { ApiError, SIGNED_OUT, api, post, quietly } from '../api'
 import { ZOE } from '../brand'
 import { go, usePath } from '../router'
 import { useSession } from '../session'
+import { setSheetChurch } from './sheet'
 
 type Note = { id: string; read: boolean; at: string; title: string; body?: string | null; url?: string | null }
 
@@ -28,6 +29,7 @@ export function Shell({ dark, children }: { dark: boolean; children: ReactNode }
   const label = shell ? (labelOf(shell.menu, path) ?? OTHER[path] ?? null) : null
   const page: Page | null = label && !OTHER[path] ? { url: path, label } : null
   useEffect(() => { if (label) rememberPage(path, label) }, [path, label])
+  useEffect(() => { if (shell) setSheetChurch(shell.church.name, shell.church.code) }, [shell])
   useEffect(() => { document.title = `${label ? `${label} · ` : ''}${shell?.church.short_name || shell?.church.name || 'ZionEX Zoe'}` }, [label, shell])
 
   const signOut = () => void post('/auth/sign-out').then(() => { window.history.replaceState({}, '', '/app/'); return refresh() })

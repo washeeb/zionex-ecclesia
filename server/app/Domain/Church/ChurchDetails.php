@@ -14,7 +14,7 @@ use ZionEX\Platform\Audit\Recorder;
 /** The church's own details and logo, which levels it uses, and the end of its first-run set-up. */
 final class ChurchDetails
 {
-    public const FIELDS = ['name', 'short_name', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts'];
+    public const FIELDS = ['name', 'short_name', 'code', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts'];
 
     public function __construct(private readonly Recorder $recorder, private readonly Authorizer $authz) {}
 
@@ -28,12 +28,21 @@ final class ChurchDetails
                 throw new StructureException('The church still has open '.strtolower(config("zoe.levels.{$level}")).'s. Close them first.');
             }
         }
+        if (array_key_exists('code', $data)) {
+            // Numbers already given keep the code they were given with; member and case numbers show the new one.
+            $data['code'] = strtoupper(trim((string) $data['code']));
+            if (! preg_match('/^[A-Z0-9]{2,8}$/', $data['code'])) {
+                throw new StructureException('The church code is 2 to 8 letters or digits, such as COP.');
+            }
+        }
         if (isset($data['currency'])) {
             $data['currency'] = strtoupper($data['currency']);
         }
         $church->fill($data);
+        $saved = $this->recorder->save($by->actor(), $church, 'church.details_changed');
+        Church::forgetCodes();
 
-        return $this->recorder->save($by->actor(), $church, 'church.details_changed');
+        return $saved;
     }
 
     /** PNG, JPEG or WebP up to 1 MB (no SVG: it can carry scripts). */

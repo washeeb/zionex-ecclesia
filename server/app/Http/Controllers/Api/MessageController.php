@@ -90,7 +90,7 @@ final class MessageController
         MemberController::searchWords($query, $q);
 
         return response()->json(['rows' => $query->with('unit:id,name')->orderBy('last_name')->orderBy('first_name')->limit(20)->get()
-            ->map(fn (Member $m) => ['id' => $m->id, 'name' => "{$m->first_name} {$m->last_name}", 'number' => $m->number, 'unit' => $m->unit?->name,
+            ->map(fn (Member $m) => ['id' => $m->id, 'name' => "{$m->first_name} {$m->last_name}", 'number' => $m->reference(), 'unit' => $m->unit?->name,
                 'phone' => (bool) $m->phone, 'email' => (bool) $m->email])]);
     }
 
@@ -144,11 +144,11 @@ final class MessageController
         $total = (clone $query)->count();
         $per = $f['per_page'] ?? 100;
         $page = $f['page'] ?? 1;
-        $rows = $query->with('member:id,first_name,last_name,number,status')->leftJoin('members', 'members.id', '=', 'message_recipients.member_id')
+        $rows = $query->with('member:id,church_id,first_name,last_name,number,status')->leftJoin('members', 'members.id', '=', 'message_recipients.member_id')
             ->orderBy('members.last_name')->orderBy('members.first_name')->select('message_recipients.*')->offset(($page - 1) * $per)->limit($per)->get();
 
         return response()->json(['rows' => $rows->map(fn (MessageRecipient $r) => ['id' => $r->id, 'member_id' => $r->member_id,
-            'name' => $r->member ? "{$r->member->first_name} {$r->member->last_name}" : '', 'number' => $r->member?->number,
+            'name' => $r->member ? "{$r->member->first_name} {$r->member->last_name}" : '', 'number' => $r->member?->reference(),
             'to' => $m->channel === 'sms' ? Phone::hint($r->address) : $r->address, 'status' => $r->status, 'skip_reason' => $r->skip_reason,
             'error' => $r->error, 'parts' => $r->parts, 'sent_at' => $r->sent_at?->toIso8601String(), 'done_at' => $r->done_at?->toIso8601String()]),
             'total' => $total, 'page' => $page, 'per_page' => $per]);
@@ -266,7 +266,7 @@ final class MessageController
         $per = $f['per_page'] ?? 50;
         $page = $f['page'] ?? 1;
 
-        return response()->json(['rows' => $query->with('member:id,first_name,last_name,number', 'recorder:id,name')->orderByDesc('created_at')
+        return response()->json(['rows' => $query->with('member:id,church_id,first_name,last_name,number', 'recorder:id,name')->orderByDesc('created_at')
             ->offset(($page - 1) * $per)->limit($per)->get()->map(fn (MessageOptOut $o) => ['id' => $o->id, 'channel' => $o->channel,
                 'address' => $o->channel === 'sms' ? '+'.$o->address : $o->address, 'member' => $o->member ? "{$o->member->first_name} {$o->member->last_name}" : null,
                 'member_id' => $o->member_id, 'how' => $o->how, 'note' => $o->note, 'by' => $o->recorder?->name, 'at' => $o->created_at?->toIso8601String()]),

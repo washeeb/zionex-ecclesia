@@ -163,7 +163,7 @@ final class MemberController
     {
         $data = $request->validate(['reason' => 'required|string|max:255', 'confirm' => 'required|string']);
         $member = $this->member($request, $members, $id);
-        abort_unless(mb_strtolower(trim($data['confirm'])) === mb_strtolower($member->reference()), 422, 'Type the member number ('.$member->reference().') to confirm.');
+        abort_unless(Member::numberFrom((string) $data['confirm']) === $member->number, 422, 'Type the member number ('.$member->reference().') to confirm.');
         $members->erase($this->me($request), $member, $data['reason']);
 
         return response()->json($this->full($request, $member->fresh()));
@@ -293,8 +293,8 @@ final class MemberController
                 $w->where(fn ($x) => $x->whereRaw('lower(first_name) like ?', [$like])->orWhereRaw('lower(last_name) like ?', [$like])
                     ->orWhereRaw('lower(coalesce(other_names, \'\')) like ?', [$like])->orWhereRaw('lower(coalesce(email, \'\')) like ?', [$like]));
             }
-            if (preg_match('/^m?0*(\d+)$/i', $q, $n)) {
-                $w->orWhere('number', (int) $n[1]);
+            if (($n = Member::numberFrom($q)) !== null) {
+                $w->orWhere('number', $n);
             }
             $digits = preg_replace('/\D/', '', $q);
             if (strlen($digits) >= 6) {

@@ -22,7 +22,7 @@ export function ChurchDetailsForm({ onSaved }: { onSaved?: () => void }) {
     setError(null)
     try {
       setChurch(await patch<Church>('/api/church', {
-        name: church.name, short_name: church.short_name || null, address: church.address || null, phone: church.phone || null,
+        name: church.name, short_name: church.short_name || null, code: church.code, address: church.address || null, phone: church.phone || null,
         email: church.email || null, website: church.website || null, currency: church.currency, timezone: church.timezone,
         uses_areas: church.uses_areas, uses_districts: church.uses_districts,
       }))
@@ -48,6 +48,9 @@ export function ChurchDetailsForm({ onSaved }: { onSaved?: () => void }) {
       {saved && <p style={{ margin: 0 }}>Saved.</p>}
       <Field label="Church or denomination name" required><Input value={church.name} onChange={(_, d) => set('name', d.value)} /></Field>
       <Field label="Short name (shown in the top bar)"><Input value={church.short_name ?? ''} onChange={(_, d) => set('short_name', d.value)} /></Field>
+      <Field label="Church code" required hint="2 to 8 letters or digits, such as COP. Every receipt, voucher and member number starts with it (COP-GR000001), so no two churches give the same number. Numbers already given keep the code they were given with.">
+        <Input value={church.code} maxLength={8} onChange={(_, d) => set('code', d.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+      </Field>
       <Field label="Address"><Input value={church.address ?? ''} onChange={(_, d) => set('address', d.value)} /></Field>
       <div className={ui.row}>
         <Field label="Phone"><Input value={church.phone ?? ''} onChange={(_, d) => set('phone', d.value)} /></Field>

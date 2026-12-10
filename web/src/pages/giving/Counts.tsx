@@ -26,7 +26,7 @@ export function CountsPage() {
   const params = new URLSearchParams({ status: tab, page: String(page), per_page: String(per) })
   const { data, loading, error } = useLoad(() => get<{ rows: Count[]; total: number; open: number }>(`/api/offering-counts?${params}`), [params.toString()])
   const columns: Column<Count>[] = [
-    { key: 'on', label: 'Day', render: (c) => <Button appearance="transparent" style={{ padding: 0, minWidth: 0 }} onClick={() => go(`/offering-counts/${c.id}`)}>{day(c.counted_on)}</Button> },
+    { key: 'on', label: 'Day', render: (c) => <><Button appearance="transparent" style={{ padding: 0, minWidth: 0 }} onClick={() => go(`/offering-counts/${c.id}`)}>{day(c.counted_on)}</Button>{c.number && <div className={ui.muted}>{c.number}</div>}</> },
     { key: 'service', label: 'Service', render: (c) => c.service ?? '' },
     { key: 'place', label: 'Place', render: (c) => c.unit.name },
     { key: 'total', label: 'Total', render: (c) => money(c.total_minor, c.currency) },
@@ -96,7 +96,7 @@ export function CountPage({ id }: { id: string }) {
     setBusy(true); setFailed(null); setSaved(false)
     try { await f(); setTick((x) => x + 1); setSaved(true) } catch (e) { setFailed(e) } finally { setBusy(false) }
   }
-  const print = () => printSheet(`Offering count: ${c.unit.name}`, [`${day(c.counted_on)}${c.service ? ` · ${c.service}` : ''}`,
+  const print = () => printSheet(`Offering count${c.number ? ` ${c.number}` : ''}: ${c.unit.name}`, [`${day(c.counted_on)}${c.service ? ` · ${c.service}` : ''}`,
     `Counted by ${c.counted_by ?? ''}${c.confirmed_by ? `; confirmed by ${c.confirmed_by}` : ''}`], ['', 'Amount'], [
     ...c.lines.map((l) => [o.funds.find((f) => f.id === l.fund_id)?.name ?? '', money(l.amount_minor, c.currency)]),
     ['Total', money(c.total_minor, c.currency)],
@@ -105,7 +105,7 @@ export function CountPage({ id }: { id: string }) {
   const ro = !c.can_edit
   return (
     <div className={ui.page}>
-      <PageHeader title={`${day(c.counted_on)}${c.service ? ` · ${c.service}` : ''}`} intro={`${c.unit.name} · ${STATUS[c.status]} · counted by ${c.counted_by ?? ''}${c.confirmed_by ? `, confirmed by ${c.confirmed_by}` : ''}`}
+      <PageHeader title={`${day(c.counted_on)}${c.service ? ` · ${c.service}` : ''}`} intro={`${c.number ? `${c.number} · ` : ''}${c.unit.name} · ${STATUS[c.status]} · counted by ${c.counted_by ?? ''}${c.confirmed_by ? `, confirmed by ${c.confirmed_by}` : ''}`}
         actions={<div className={ui.row}>
           <Button icon={<PrintRegular />} onClick={print}>Print</Button>
           {c.can_edit && <Button onClick={() => setCancelling(true)}>Cancel the count</Button>}

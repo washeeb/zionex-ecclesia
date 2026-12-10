@@ -49,7 +49,7 @@ it('adds a member at an assembly with a number, a milestone and a household, and
         'date_of_birth' => '1990-05-04', 'gender' => 'female'], stage('member'), ['name' => 'Mensah family'], '2020-01-12');
     $kofi = $members->add($owner, $lamashegu, ['first_name' => 'Kofi', 'last_name' => 'Mensah'], stage('baptised'), ['id' => $ama->household_id, 'role' => 'spouse']);
 
-    expect($ama->reference())->toBe('M00001')->and($kofi->reference())->toBe('M00002')
+    expect($ama->reference())->toBe('GCI-M00001')->and($kofi->reference())->toBe('GCI-M00002')
         ->and($ama->first_name)->toBe('Ama')->and($ama->email)->toBe('ama@example.test')
         ->and($ama->household->name)->toBe('Mensah family')->and($ama->household_role)->toBe('head')
         ->and($kofi->household_id)->toBe($ama->household_id)->and($kofi->household_role)->toBe('spouse')
@@ -159,7 +159,7 @@ it('adds a first-timer and their follow-up in one step through the API', functio
     $r = $this->actingAs($owner)->postJson('/api/members', ['first_name' => 'Esi', 'last_name' => 'Owusu', 'phone' => '0551234567', 'unit_id' => $lamashegu->id,
         'stage_id' => stage('first_timer')->id, 'first_visit_on' => now()->toDateString(), 'invited_by' => 'Ama Mensah',
         'follow_up' => ['kind' => 'visit', 'assigned_to' => $elder->id]])->assertCreated();
-    $r->assertJsonPath('reference', 'M00001')->assertJsonPath('follow_ups.0.assignee.name', $elder->name)->assertJsonPath('can.change', true);
+    $r->assertJsonPath('reference', 'GCI-M00001')->assertJsonPath('follow_ups.0.assignee.name', $elder->name)->assertJsonPath('can.change', true);
 
     // A follow-up that cannot be given undoes the whole step.
     $this->actingAs($owner)->postJson('/api/members', ['first_name' => 'No', 'last_name' => 'Body', 'unit_id' => $lamashegu->id, 'stage_id' => stage('first_timer')->id,
@@ -198,7 +198,7 @@ it('gives the person everything held on them, and writes that to the audit trail
     [$church, $owner, $district, $lamashegu] = churchWithAssemblies();
     $ama = app(Members::class)->add($owner, $lamashegu, ['first_name' => 'Ama', 'last_name' => 'Mensah'], stage('member'));
 
-    $r = $this->actingAs($owner)->get("/api/members/{$ama->id}/data")->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="M00001-data.json"');
+    $r = $this->actingAs($owner)->get("/api/members/{$ama->id}/data")->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="GCI-M00001-data.json"');
     expect(json_decode($r->getContent(), true)['first_name'])->toBe('Ama')
         ->and(DB::table('audit_events')->where('action', 'member.data_exported')->exists())->toBeTrue();
 });

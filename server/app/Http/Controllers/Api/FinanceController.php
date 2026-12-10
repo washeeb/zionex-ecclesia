@@ -58,7 +58,7 @@ final class FinanceController
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('on', '<=', $v))
             ->when($f['q'] ?? null, function ($q, $v) {
                 $like = '%'.addcslashes($v, '%_\\').'%';
-                $q->where(fn ($w) => $w->where('party', 'ilike', $like)->orWhere('reference', 'ilike', $like)->orWhere('note', 'ilike', $like));
+                $q->where(fn ($w) => $w->where('party', 'ilike', $like)->orWhere('voucher_no', 'ilike', $like)->orWhere('reference', 'ilike', $like)->orWhere('note', 'ilike', $like));
             });
         $total = (clone $query)->count();
         $sum = (int) (clone $query)->sum('amount_minor');
@@ -192,7 +192,7 @@ final class FinanceController
         $rows = $query->with('fromUnit:id,name', 'toUnit:id,name', 'sender:id,name', 'receiver:id,name')->orderByDesc('sent_on')->orderByDesc('created_at')
             ->offset(($page - 1) * $per)->limit($per)->get();
 
-        return response()->json(['rows' => $rows->map(fn (Remittance $r) => ['id' => $r->id, 'from' => ['id' => $r->from_unit_id, 'name' => $r->fromUnit?->name],
+        return response()->json(['rows' => $rows->map(fn (Remittance $r) => ['id' => $r->id, 'number' => $r->number, 'from' => ['id' => $r->from_unit_id, 'name' => $r->fromUnit?->name],
             'to' => ['id' => $r->to_unit_id, 'name' => $r->toUnit?->name], 'period' => $r->period, 'amount_minor' => $r->amount_minor, 'currency' => $r->currency,
             'sent_on' => $r->sent_on->toDateString(), 'method' => $r->method, 'reference' => $r->reference, 'note' => $r->note, 'status' => $r->status,
             'sent_by' => $r->sender?->name, 'received_by' => $r->receiver?->name, 'received_at' => $r->received_at?->toIso8601String(), 'withdraw_reason' => $r->withdraw_reason,
@@ -258,7 +258,7 @@ final class FinanceController
     /** @return array<string, mixed> */
     private static function row(FinanceEntry $e): array
     {
-        return ['id' => $e->id, 'on' => $e->on->toDateString(), 'kind' => $e->kind, 'account' => ['id' => $e->money_account_id, 'name' => $e->account?->name],
+        return ['id' => $e->id, 'voucher_no' => $e->voucher_no, 'on' => $e->on->toDateString(), 'kind' => $e->kind, 'account' => ['id' => $e->money_account_id, 'name' => $e->account?->name],
             'category' => $e->category ? ['id' => $e->category_id, 'name' => $e->category->name] : null, 'unit' => ['id' => $e->unit_id, 'name' => $e->unit?->name],
             'amount_minor' => $e->amount_minor, 'currency' => $e->currency, 'party' => $e->party, 'reference' => $e->reference, 'note' => $e->note,
             'status' => $e->status, 'reverses_id' => $e->reverses_id, 'pair_id' => $e->pair_id, 'remittance_id' => $e->remittance_id,

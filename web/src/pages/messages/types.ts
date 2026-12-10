@@ -11,7 +11,7 @@ export type MessageFull = MessageRow & {
   skipped: Record<string, number>; skip_labels: Record<string, string>; can: { cancel: boolean; retry: boolean }
 }
 export type RecipientRow = {
-  id: string; member_id: string | null; name: string; number: number | null; to: string | null; status: 'queued' | 'sent' | 'delivered' | 'failed' | 'skipped'
+  id: string; member_id: string | null; name: string; number: string | null; to: string | null; status: 'queued' | 'sent' | 'delivered' | 'failed' | 'skipped'
   skip_reason: string | null; error: string | null; parts: number; sent_at: string | null; done_at: string | null
 }
 export type Template = { id: string; name: string; channel: Channel; subject: string | null; body: string; is_active?: boolean }

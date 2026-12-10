@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Numbers;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,14 @@ class Remittance extends Model
     protected $guarded = ['id', 'version'];
 
     protected $attributes = ['version' => 1, 'status' => 'sent'];
+
+    /** Its number from the church's counter, taken inside the save's transaction (COP-RM000001). */
+    protected static function booted(): void
+    {
+        static::creating(function (self $m) {
+            $m->number ??= Numbers::next($m->church_id, 'remittance', 'RM');
+        });
+    }
 
     protected function casts(): array
     {

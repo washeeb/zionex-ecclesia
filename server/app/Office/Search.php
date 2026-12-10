@@ -51,8 +51,8 @@ final class Search
             $members = Member::query()->where('church_id', $church)->whereIn('unit_id', $this->authz->reach($me, 'members.view'))->where('status', '!=', 'erased')
                 ->where(function ($w) use ($like, $q, $digits) {
                     $w->whereRaw("lower(first_name || ' ' || last_name) like ?", [$like])->orWhereRaw("lower(coalesce(email, '')) like ?", [$like]);
-                    if (preg_match('/^m?0*(\d+)$/i', $q, $n)) {
-                        $w->orWhere('number', (int) $n[1]);
+                    if (($n = Member::numberFrom($q)) !== null) {
+                        $w->orWhere('number', $n);
                     }
                     if (strlen($digits) >= 6) {
                         $w->orWhereRaw("regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') like ?", ['%'.substr($digits, -9).'%']);

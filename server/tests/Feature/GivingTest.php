@@ -27,7 +27,7 @@ it('records gifts with receipt numbers in turn, reverses a mistake without chang
     $seed = $giving->record($owner, $lamashegu, ['giver_name' => 'Kwame Visitor', 'fund_id' => $fund('Special seed')->id, 'amount_minor' => 2000, 'method' => 'momo',
         'reference' => 'MP2412.1234', 'given_on' => $on]);
     $loose = $giving->record($owner, $lamashegu, ['fund_id' => $fund('Offering')->id, 'amount_minor' => 1500, 'method' => 'cash', 'given_on' => $on]);
-    expect([$tithe->receipt_no, $seed->receipt_no, $loose->receipt_no])->toBe(['GR000001', 'GR000002', null])
+    expect([$tithe->receipt_no, $seed->receipt_no, $loose->receipt_no])->toBe(['GCI-GR000001', 'GCI-GR000002', null])
         ->and(fn () => $giving->record($owner, $lamashegu, ['member_id' => $ama->id, 'fund_id' => $fund('Tithe')->id, 'amount_minor' => 100, 'method' => 'momo',
             'given_on' => $on]))->toThrow(GivingException::class, 'transaction ID')
         ->and(fn () => $giving->record($owner, $lamashegu, ['member_id' => $ama->id, 'fund_id' => $fund('Tithe')->id, 'amount_minor' => 100, 'method' => 'cash',
@@ -39,7 +39,7 @@ it('records gifts with receipt numbers in turn, reverses a mistake without chang
         ->and((int) Gift::query()->sum('amount_minor'))->toBe(51500);
 
     $this->actingAs($owner)->getJson("/api/members/{$ama->id}/statement?year=".today()->year)->assertOk()
-        ->assertJsonPath('total_minor', 50000)->assertJsonPath('funds.0.fund', 'Tithe')->assertJsonPath('gifts.0.receipt_no', 'GR000001');
+        ->assertJsonPath('total_minor', 50000)->assertJsonPath('funds.0.fund', 'Tithe')->assertJsonPath('gifts.0.receipt_no', 'GCI-GR000001');
     $this->actingAs($owner)->getJson('/api/giving?q=GR000002')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.can_reverse', false);
 });
 

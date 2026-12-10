@@ -7,7 +7,7 @@ import { ErrorBar, Loading, PageHeader, useUi } from '../../components/ui'
 import { go, useQuery } from '../../router'
 import type { Channel, ComposeOptions, Named, Preview } from './types'
 
-type Person = { id: string; name: string; number: number; unit: string | null; phone: boolean; email: boolean }
+type Person = { id: string; name: string; number: string; unit: string | null; phone: boolean; email: boolean }
 
 /** For a datetime-local box: the local day and time, without seconds or zone. */
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)

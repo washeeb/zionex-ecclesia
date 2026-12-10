@@ -39,7 +39,7 @@ it('fills the seats, keeps a waiting list, and moves it up when someone cancels'
     expect(fn () => $events->checkIn($owner, $b->fresh()))->toThrow(EventException::class, 'not paid')
         ->and(fn () => $events->pay($owner, $b->fresh(), 'momo', ''))->toThrow(EventException::class, 'reference');
     $events->pay($owner, $b->fresh(), 'momo', 'MP123456');
-    expect($b->fresh()->receipt_no)->toBe('ER00001')
+    expect($b->fresh()->receipt_no)->toBe('GCI-ER000001')
         ->and(fn () => $events->pay($owner, $b->fresh(), 'cash', null))->toThrow(EventException::class, 'already paid');
     $events->checkIn($owner, $b->fresh());
     expect(fn () => $events->checkIn($owner, $b->fresh()))->toThrow(EventException::class, 'came in')
