@@ -62,6 +62,7 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
    - Built 2026-12-11. Requests from members themselves come with the member app (part 11).
 4. **Groups and ministries:** members of departments, cells and home groups (the departments and groups themselves
    come in 1b); leaders' lists; group attendance.
+   - Built 2026-12-11.
 5. **Events and registration:** calendar, sign-ups and RSVPs, tickets (free or paid), capacity and waiting lists,
    check-in; service planning (order of service, roles and rotas, songs) and ministry rotas.
 6. **Communication:** segments (by group, assembly, age, journey stage, giving, attendance), announcements, email,

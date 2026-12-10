@@ -17,6 +17,10 @@ import { PrayerPage } from './pages/care/Prayer'
 import { PrayerChainsPage } from './pages/care/PrayerChains'
 import { ChurchDetailsPage } from './pages/ChurchDetails'
 import { DepartmentsPage } from './pages/Departments'
+import { GroupDetail } from './pages/groups/GroupDetail'
+import { GroupsPage } from './pages/groups/Groups'
+import { LeadersPage } from './pages/groups/Leaders'
+import { MinistriesPage } from './pages/groups/Ministries'
 import { Home } from './pages/Home'
 import { LicencePage } from './pages/Licence'
 import { FollowUpsPage } from './pages/members/FollowUps'
@@ -45,6 +49,9 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/members': { render: () => <MembersPage /> },
   '/follow-ups': { render: () => <FollowUpsPage /> },
   '/journey': { render: () => <JourneyPage />, narrow: true },
+  '/groups': { render: () => <GroupsPage /> },
+  '/ministries': { render: () => <MinistriesPage /> },
+  '/leaders': { render: () => <LeadersPage /> },
   '/check-in': { render: () => <CheckInPage /> },
   '/children': { render: () => <ChildrenPage /> },
   '/services': { render: () => <ServicesPage /> },
@@ -70,13 +77,15 @@ function Screens({ dark }: { dark: boolean }) {
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
   if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
-  // One record's own page: /members/<id>, /services/<id>, /care/<id>.
+  // One record's own page: /members/<id>, /services/<id>, /care/<id>, /groups/<id>.
   const member = path.match(/^\/members\/([0-9a-f-]{36})$/)
   const service = path.match(/^\/services\/([0-9a-f-]{36})$/)
   const care = path.match(/^\/care\/([0-9a-f-]{36})$/)
+  const group = path.match(/^\/groups\/([0-9a-f-]{36})$/)
   const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false }
     : service ? { render: () => <ServiceDetail id={service[1]} />, narrow: false }
-    : care ? { render: () => <CareDetail id={care[1]} />, narrow: true } : (PAGES[path] ?? PAGES['/'])
+    : care ? { render: () => <CareDetail id={care[1]} />, narrow: true }
+    : group ? { render: () => <GroupDetail id={group[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
 
   return (
     <Shell dark={dark}>

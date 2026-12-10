@@ -22,7 +22,7 @@ export type Church = {
 export type Department = { id: string; name: string; code: string; is_active: boolean }
 export type Group = {
   id: string; name: string; kind: string; is_active: boolean; unit: { id: string; name: string }
-  department: { id: string; name: string } | null; can_manage: boolean
+  department: { id: string; name: string } | null; can_manage: boolean; members?: number; can_open?: boolean
 }
 export type RoleRow = {
   id: string; key: string; name: string; scope: 'place' | 'department' | 'group'; rank: number; two_step_required: boolean
@@ -56,6 +56,7 @@ export type MemberFull = MemberRow & {
   follow_ups: FollowUpBrief[]
   allergies: string | null; care_notes: string | null; photo: string | null; has_card: boolean; is_child: boolean; collectors: Collector[]
   attendance: { service_id: string; name: string; held_on: string; how: string }[]; care: CareRow[] | null
+  groups: { id: string; name: string; role: string; since: string }[]; ministries: { id: string; name: string; role: string; since: string }[]
   can: { change: boolean; erase: boolean; card: boolean; collectors: boolean; care: boolean }
 }
 export type Collector = { id: string; name: string; relationship: string; phone: string | null; member_id: string | null; photo: string | null }
@@ -131,3 +132,27 @@ export type PrayerOptions = {
   my_chains: { id: string; name: string }[]; manage: boolean
 }
 export type PrayerChainRow = { id: string; name: string; unit: string; unit_id: string; is_active: boolean; members: { id: string; name: string }[] }
+
+// Part 4: groups and ministries.
+export type GroupListRow = {
+  id: string; name: string; kind: string; is_active: boolean; unit: { id: string; name: string }; department: { id: string; name: string } | null
+  can_manage: boolean; members: number; can_open: boolean
+}
+export type GroupPerson = {
+  id: string; member: { id: string; name: string; reference: string; phone: string | null; unit: string }; role: string; role_label: string
+  joined_on: string; left_on: string | null; present: number; last_seen: string | null
+}
+export type GroupFull = {
+  id: string; name: string; kind: string; kind_label: string; is_active: boolean; unit: { id: string; name: string }; department: { id: string; name: string } | null
+  members: GroupPerson[]; former: GroupPerson[]; meetings: { id: string; held_on: string; topic: string | null; present: number; visitors: number }[]
+  rate_of: number; roles: Record<string, string>; can: { manage: boolean; record: boolean }
+}
+export type Register = { held_on: string; topic: string | null; visitors: number; recorded: boolean; present: string[]; people: { id: string; name: string }[] }
+export type MinistryRow = {
+  id: string; department: { id: string; name: string }; unit: string; member: { id: string; name: string; reference: string; phone: string | null }
+  role: string; role_label: string; joined_on: string; can_manage: boolean
+}
+export type LeaderRow = {
+  what: 'group' | 'department'; id: string; name: string; unit: string; department: string | null; role: string
+  member: { id: string; name: string; phone: string | null; email: string | null }
+}

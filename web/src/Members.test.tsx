@@ -39,7 +39,7 @@ const ama = { id: '0193b6e0-0000-7000-8000-000000000001', reference: 'M00001', n
 const full = { ...ama, address: null, occupation: null, marital_status: null, invited_by: null, erased_at: null, created_at: null, household_detail: null,
   housemates: [], milestones: [{ stage: 'Member', on: '2020-01-12', by: 'Rev. Owner' }],
   consents: [{ purpose: 'records', label: 'Church records', granted: true, how: 'form', on: '2026-12-10T10:00:00Z' }], consent_history: [], follow_ups: [],
-  allergies: null, care_notes: null, photo: null, has_card: false, is_child: false, collectors: [], attendance: [], care: null,
+  allergies: null, care_notes: null, photo: null, has_card: false, is_child: false, collectors: [], attendance: [], care: null, groups: [], ministries: [],
   can: { change: true, erase: false, card: true, collectors: false, care: false } }
 
 function signedIn(extra: Record<string, Reply | ((path: string) => Reply)> = {}) {

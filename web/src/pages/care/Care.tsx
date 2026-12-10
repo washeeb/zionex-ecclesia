@@ -133,10 +133,13 @@ function RaiseCase({ options, member, onClose }: { options: CareOptions; member:
       <Checkbox label="Urgent" checked={v.urgent} onChange={(_, x) => setV({ ...v, urgent: !!x.checked })} />
       <Checkbox label="Confidential: only its carers and you will see it" checked={v.confidential} onChange={(_, x) => setV({ ...v, confidential: !!x.checked })} />
       {manages ? (
-        <Field label="Carers" hint={staff.length ? undefined : 'Nobody with pastoral care at this assembly yet.'}>
+        // A group of checkboxes, not a Field: a Field gives its one control an id, and every checkbox in it would share it.
+        <div role="group" aria-label="Carers" className={ui.form} style={{ gap: 0 }}>
+          <strong>Carers</strong>
+          {staff.length === 0 && <span className={ui.muted}>Nobody with pastoral care at this assembly yet.</span>}
           {staff.map((s) => <Checkbox key={s.id} label={s.name} checked={carers.includes(s.id)}
             onChange={(_, x) => setCarers(x.checked ? [...carers, s.id] : carers.filter((c) => c !== s.id))} />)}
-        </Field>
+        </div>
       ) : <p className={ui.muted}>The pastors at the assembly will see the case and give it to a carer{v.confidential ? '; a confidential case stays yours' : ''}.</p>}
       <Field label="First contact by"><Input type="date" value={v.next} onChange={(_, x) => setV({ ...v, next: x.value })} /></Field>
     </FormDialog>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Church\Departments;
+use App\Domain\Groups\Groups;
 use App\Models\ChurchGroup;
 use App\Models\Department;
 use App\Security\Authorizer;
@@ -52,13 +53,14 @@ final class DepartmentController
     {
         $me = $this->me($request);
         $request->validate(['unit_id' => 'nullable|uuid', 'department_id' => 'nullable|uuid']);
-        $groups = ChurchGroup::query()->where('church_id', $me->church_id)->with('unit:id,name,parent_id', 'department:id,name')
+        $groups = ChurchGroup::query()->where('church_id', $me->church_id)->with('unit', 'department:id,name')
             ->when($request->query('unit_id'), fn ($q, $v) => $q->where('unit_id', $v))
             ->when($request->query('department_id'), fn ($q, $v) => $q->where('department_id', $v))->orderBy('name')->get();
 
         return response()->json($groups->filter(fn ($g) => $authz->allows($me, 'groups.view', Scope::group($g)))->values()->map(fn (ChurchGroup $g) => [
             'id' => $g->id, 'name' => $g->name, 'kind' => $g->kind, 'is_active' => $g->is_active, 'unit' => $g->unit->only('id', 'name'),
             'department' => $g->department?->only('id', 'name'), 'can_manage' => $authz->allows($me, 'groups.manage', Scope::group($g)),
+            'members' => $g->memberships()->whereNull('left_on')->count(), 'can_open' => app(Groups::class)->mayView($me, $g),
         ]));
     }
 

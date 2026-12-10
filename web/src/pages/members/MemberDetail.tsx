@@ -83,6 +83,16 @@ export function MemberDetail({ id }: { id: string }) {
         </Card>
       )}
 
+      {(m.groups.length > 0 || m.ministries.length > 0) && (
+        <Card title="Groups and ministries">
+          {m.ministries.map((x) => <div key={`d${x.id}`}><strong>{x.name}</strong> <span className={ui.muted}>· {x.role} · since {day(x.since)}</span></div>)}
+          {m.groups.map((x) => (
+            <div key={`g${x.id}`}><a href={`/app/groups/${x.id}`} onClick={(e) => { e.preventDefault(); go(`/groups/${x.id}`) }}>{x.name}</a>
+              <span className={ui.muted}> · {x.role} · since {day(x.since)}</span></div>
+          ))}
+        </Card>
+      )}
+
       {(m.care !== null || m.can.care) && !erased && (
         <Card title="Pastoral care" actions={<div className={ui.row}>
           {m.can.care && <Button size="small" onClick={() => go(`/care?new=1&member_id=${m.id}`)}>Raise a care case</Button>}

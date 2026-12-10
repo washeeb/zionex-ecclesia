@@ -28,7 +28,7 @@ final class RoleCatalog
         'departments.view' => ['See departments', 1],
         'departments.manage' => ['Add, rename and close departments', 1],
         'groups.view' => ['See groups', 1],
-        'groups.manage' => ['Add, rename and close groups', 1],
+        'groups.manage' => ['Add, rename and close groups, and keep who is in them', 1],
         'staff.view' => ['See staff and their roles', 1],
         'staff.manage' => ['Add staff, give and take away roles, close accounts', 1],
         'roles.manage' => ['Make and change the church\'s own roles', 1],

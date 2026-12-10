@@ -93,4 +93,14 @@ class Member extends Model
     {
         return $this->hasMany(ChildCollector::class, 'child_id');
     }
+
+    public function groupMemberships(): HasMany
+    {
+        return $this->hasMany(GroupMember::class);
+    }
+
+    public function departmentMemberships(): HasMany
+    {
+        return $this->hasMany(DepartmentMember::class);
+    }
 }

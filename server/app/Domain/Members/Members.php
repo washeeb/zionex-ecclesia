@@ -7,7 +7,9 @@ use App\Models\ChildCheckin;
 use App\Models\ChildCollector;
 use App\Models\Church;
 use App\Models\ChurchUnit;
+use App\Models\DepartmentMember;
 use App\Models\FollowUp;
+use App\Models\GroupMember;
 use App\Models\Household;
 use App\Models\JourneyStage;
 use App\Models\Member;
@@ -249,6 +251,11 @@ final class Members
             }
             $checkins = ChildCheckin::query()->where('child_id', $member->id)->get();
             ChildCheckin::query()->where('child_id', $member->id)->update(['brought_by_name' => null, 'collector_name' => null]);
+            // Out of their groups and ministries, from today; the history stays.
+            GroupMember::query()->where('member_id', $member->id)->whereNull('left_on')->get()
+                ->each(fn (GroupMember $g) => $this->recorder->save($by->actor(), $g->fill(['left_on' => today()->toDateString()]), 'group_member.left'));
+            DepartmentMember::query()->where('member_id', $member->id)->whereNull('left_on')->get()
+                ->each(fn (DepartmentMember $d) => $this->recorder->save($by->actor(), $d->fill(['left_on' => today()->toDateString()]), 'department_member.left'));
             // Pastoral care and prayer requests about them: what was said goes; the numbers, dates and carers stay.
             foreach (CareCase::query()->where('member_id', $member->id)->get() as $c) {
                 $c->fill(['summary' => '[erased]', 'outcome' => $c->outcome === null ? null : '[erased]', 'person_phone' => null]);
