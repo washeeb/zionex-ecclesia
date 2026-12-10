@@ -170,6 +170,20 @@ Route::prefix('api')->group(function () {
             Route::post('child-checkins/{id}/collect', [Api\ChildrenController::class, 'collect'])->whereUuid('id')->middleware('throttle:30,1');
             Route::get('children/still-in', [Api\ChildrenController::class, 'stillIn']);
 
+            // Groups and ministries (part 4).
+            Route::get('groups/{id}', [Api\GroupController::class, 'show'])->whereUuid('id');
+            Route::get('groups/{id}/candidates', [Api\GroupController::class, 'candidates'])->whereUuid('id');
+            Route::post('groups/{id}/members', [Api\GroupController::class, 'join'])->whereUuid('id');
+            Route::put('group-members/{id}/role', [Api\GroupController::class, 'role'])->whereUuid('id');
+            Route::post('group-members/{id}/leave', [Api\GroupController::class, 'leave'])->whereUuid('id');
+            Route::get('groups/{id}/register', [Api\GroupController::class, 'register'])->whereUuid('id');
+            Route::post('groups/{id}/meetings', [Api\GroupController::class, 'meeting'])->whereUuid('id');
+            Route::get('ministries', [Api\GroupController::class, 'ministries']);
+            Route::post('ministries', [Api\GroupController::class, 'joinDepartment']);
+            Route::put('ministries/{id}/role', [Api\GroupController::class, 'departmentRole'])->whereUuid('id');
+            Route::post('ministries/{id}/leave', [Api\GroupController::class, 'leaveDepartment'])->whereUuid('id');
+            Route::get('leaders', [Api\GroupController::class, 'leaders']);
+
             // Pastoral care and prayer requests (part 3).
             Route::get('care-cases', [Api\CareController::class, 'index']);
             Route::get('care-cases/options', [Api\CareController::class, 'options']);

@@ -33,6 +33,8 @@ final class ExportController
             'places' => $this->places($request),
             'departments' => $this->departments($request),
             'groups' => $this->groups($request),
+            'ministries' => $this->ministries($request),
+            'leaders' => $this->leaders($request),
             'roles' => $this->roles($request),
             'audit' => $this->audit($request),
             default => abort(404),
@@ -48,6 +50,27 @@ final class ExportController
             'Content-Disposition' => "attachment; filename=\"{$name}.{$format}\"",
             'Cache-Control' => 'no-store',
         ]);
+    }
+
+    /** Who serves in each department, with the list's filters. */
+    private function ministries(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $rows = collect($this->read(GroupController::class, 'ministries', $request)['rows'])
+            ->map(fn ($d) => [$d['department']['name'], $d['unit'], $d['member']['reference'], $d['member']['name'], $d['member']['phone'] ?? '', $d['role_label'],
+                $d['joined_on']])->all();
+
+        return ['Ministries', ['Department', 'Place', 'No.', 'Name', 'Phone', 'Role', 'Since'], $rows];
+    }
+
+    /** Leaders of groups and departments. */
+    private function leaders(Request $request): array
+    {
+        $rows = collect($this->read(GroupController::class, 'leaders', $request))
+            ->map(fn ($l) => [$l['what'] === 'group' ? 'Group' : 'Department', $l['name'], $l['unit'], $l['role'], $l['member']['name'], $l['member']['phone'] ?? '',
+                $l['member']['email'] ?? ''])->all();
+
+        return ['Leaders', ['Of', 'Name', 'Place', 'Role', 'Leader', 'Phone', 'E-mail'], $rows];
     }
 
     /** The JSON a screen's own controller gives this person. */

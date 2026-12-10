@@ -15,6 +15,7 @@ use App\Models\Member;
 use App\Models\Service;
 use App\Models\User;
 use App\Security\Authorizer;
+use App\Security\Scope;
 
 /**
  * What the Church Portal and the to-do list show one person: what waits for them (reminders) and the church at a
@@ -65,6 +66,12 @@ final class Portal
             $open = Service::query()->where('church_id', $me->church_id)->whereIn('unit_id', $this->authz->reach($me, 'attendance.record'))
                 ->where('status', 'open')->whereDate('held_on', '<', today())->count();
             $out[] = ['label' => 'Services from earlier days still open', 'count' => $open, 'url' => '/services?status=open', 'urgent' => false];
+        }
+        if ($this->authz->holdsAnywhere($me, 'groups.manage')) {
+            $leaderless = ChurchGroup::query()->where('church_id', $me->church_id)->where('is_active', true)->with('unit')
+                ->whereDoesntHave('memberships', fn ($m) => $m->whereNull('left_on')->where('role', 'leader'))->get()
+                ->filter(fn (ChurchGroup $g) => $this->authz->allows($me, 'groups.manage', Scope::group($g)))->count();
+            $out[] = ['label' => 'Groups without a leader', 'count' => $leaderless, 'url' => '/groups', 'urgent' => false];
         }
         $due = CareCase::query()->where('status', 'open')->whereDate('next_contact_on', '<=', today())
             ->whereHas('carers', fn ($c) => $c->whereNull('removed_at')->where('user_id', $me->id))->count();

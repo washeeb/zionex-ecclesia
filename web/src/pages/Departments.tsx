@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { get, patch, post } from '../api'
 import { ExportMenu } from '@washeeb/zionex-office-ui'
 import { ErrorBar, FormDialog, Loading, PageHeader, ReasonDialog, useUi } from '../components/ui'
-import { clearQuery, useQuery } from '../router'
+import { clearQuery, go, useQuery } from '../router'
 import type { Department, Group, Unit } from '../types'
 
 type DeptData = { departments: Department[]; suggested: string[]; can_manage: boolean }
@@ -106,7 +106,7 @@ function GroupsPanel() {
           <TableBody>
             {groups.map((g) => (
               <TableRow key={g.id}>
-                <TableCell>{g.name} {!g.is_active && <Badge appearance="outline" color="danger">Closed</Badge>}</TableCell>
+                <TableCell>{g.can_open ? <a href={`/app/groups/${g.id}`} onClick={(e) => { e.preventDefault(); go(`/groups/${g.id}`) }}>{g.name}</a> : g.name} {!g.is_active && <Badge appearance="outline" color="danger">Closed</Badge>}</TableCell>
                 <TableCell>{KINDS[g.kind] ?? g.kind}</TableCell>
                 <TableCell>{g.unit.name}</TableCell>
                 <TableCell>{g.department?.name ?? '—'}</TableCell>

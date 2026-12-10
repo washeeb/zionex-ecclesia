@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Domain\Attendance\CheckIns;
 use App\Domain\Attendance\Children;
 use App\Domain\Care\Cases;
+use App\Domain\Groups\Groups;
 use App\Domain\Members\Households;
 use App\Domain\Members\Members;
 use App\Models\CareCase;
 use App\Models\ChurchUnit;
 use App\Models\FollowUp;
+use App\Models\GroupMember;
 use App\Models\Household;
 use App\Models\JourneyStage;
 use App\Models\Member;
@@ -345,6 +347,12 @@ final class MemberController
             'attendance' => $m->attendances()->whereNull('removed_at')->join('services', 'services.id', '=', 'attendances.service_id')
                 ->orderByDesc('services.held_on')->limit(10)->get(['services.id as service_id', 'services.name', 'services.held_on', 'attendances.how'])
                 ->map(fn ($a) => ['service_id' => $a->service_id, 'name' => $a->name, 'held_on' => substr((string) $a->held_on, 0, 10), 'how' => $a->how]),
+            // Their groups and ministries now, where the person may see them.
+            'groups' => $m->groupMemberships()->whereNull('left_on')->with('group.unit')->get()
+                ->filter(fn ($g) => app(Groups::class)->mayView($me, $g->group))->map(fn ($g) => ['id' => $g->group_id, 'name' => $g->group->name,
+                    'role' => GroupMember::ROLES[$g->role], 'since' => $g->joined_on->toDateString()])->values(),
+            'ministries' => $m->departmentMemberships()->whereNull('left_on')->with('department')->get()
+                ->map(fn ($d) => ['id' => $d->department_id, 'name' => $d->department->name, 'role' => GroupMember::ROLES[$d->role], 'since' => $d->joined_on->toDateString()]),
             // Pastoral care about them, only for those with the need to know (the cases they may see), never more.
             'care' => $mayCare ? app(Cases::class)->visible($me)->where('member_id', $m->id)->with('unit', 'carers.user')->orderByDesc('number')->limit(20)->get()
                 ->map(fn (CareCase $c) => CareController::row($c)) : null,

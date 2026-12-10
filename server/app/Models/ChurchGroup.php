@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A group that meets at an assembly (home cell, fellowship, choir, team), under a department or on its own. */
 class ChurchGroup extends Model
@@ -30,5 +31,15 @@ class ChurchGroup extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(GroupMember::class, 'group_id');
+    }
+
+    public function meetings(): HasMany
+    {
+        return $this->hasMany(GroupMeeting::class, 'group_id');
     }
 }

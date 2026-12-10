@@ -44,6 +44,11 @@ final class OfficeMenu
                     $page($any('members.view'), 'Follow-ups', '/follow-ups', ['visitors', 'calls', 'visits', 'first-timers']),
                     $page($any('members.view'), 'Member journey', '/journey', ['stages', 'baptised', 'workers', 'milestones']),
                 ]),
+                $group('Groups and ministries', [
+                    $page($any('groups.view') && $any('members.view'), 'Groups', '/groups', ['cells', 'home groups', 'fellowships', 'choir', 'register']),
+                    $page($any('departments.view', 'groups.view') && $any('members.view'), 'Ministries', '/ministries', ['departments', 'workers', 'serving', 'youth', 'women']),
+                    $page($any('departments.view', 'groups.view') && $any('members.view'), 'Leaders', '/leaders', ['heads', 'leaders list', 'contacts']),
+                ]),
                 $group('Staff', [
                     $page($any('staff.view'), 'Staff', '/staff', ['users', 'accounts', 'leaders', 'sign-in']),
                     $page($any('staff.view', 'roles.manage'), 'Roles', '/roles', ['permissions', 'titles', 'access']),
