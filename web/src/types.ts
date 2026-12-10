@@ -167,7 +167,7 @@ export type EventTicket = { id: string; name: string; price_minor: number; curre
 export type EventFull = EventRow & {
   description: string | null; registration_closes_at: string | null; cancel_reason: string | null; tickets: EventTicket[]
   figures: { confirmed: number; waiting: number; checked_in: number; paid_minor: number; unpaid: number; to_refund: number } | null
-  paid_by: Record<string, string>; can: { manage: boolean; checkin: boolean; register: boolean }
+  paid_by: Record<string, string>; paid_labels?: Record<string, string>; can: { manage: boolean; checkin: boolean; register: boolean }
 }
 export type EventRegistrationRow = {
   id: string; reference: string; code: string; name: string; member_id: string | null; phone: string | null; email: string | null

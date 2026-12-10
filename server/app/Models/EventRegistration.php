@@ -13,6 +13,9 @@ class EventRegistration extends Model
 
     public const PAID_BY = ['cash' => 'Cash', 'momo' => 'Mobile money', 'other' => 'Other'];
 
+    /** For showing how it was paid: the desk's ways, and paid online (part 7c). */
+    public const PAID_LABELS = [...self::PAID_BY, 'online' => 'Paid online'];
+
     protected $guarded = ['id', 'version', 'number', 'code', 'receipt_no'];
 
     /** Kept out of outbox snapshots too: the code is a door key, the rest is personal. */

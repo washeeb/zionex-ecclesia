@@ -275,6 +275,11 @@ function TicketDialog({ event, ticket, onClose, onSaved }: { event: EventFull; t
 function PayDialog({ event, r, onClose, onSaved }: { event: EventFull; r: EventRegistrationRow; onClose: () => void; onSaved: () => void }) {
   const [by, setBy] = useState('cash')
   const [ref, setRef] = useState('')
+  const [link, setLink] = useState<{ url?: string; error?: string } | null>(null)
+  const makeLink = () => {
+    post<{ url: string }>(`/api/event-registrations/${r.id}/pay-link`).then((x) => setLink({ url: x.url }))
+      .catch((e: unknown) => setLink({ error: e instanceof Error ? e.message : 'The link could not be made.' }))
+  }
   return (
     <FormDialog open title={`Payment from ${r.name}`} submit="Record the payment" onClose={onClose}
       onSubmit={async () => {
@@ -287,6 +292,15 @@ function PayDialog({ event, r, onClose, onSaved }: { event: EventFull; r: EventR
         <Select value={by} onChange={(_, x) => setBy(x.value)}>{Object.entries(event.paid_by).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
       </Field>
       <Field label={by === 'momo' ? 'Transaction reference' : 'Reference'} required={by === 'momo'}><Input value={ref} onChange={(_, x) => setRef(x.value)} maxLength={100} /></Field>
+      <div>
+        <Button size="small" onClick={makeLink}>Or let them pay online…</Button>
+        {link?.error && <p role="alert">{link.error}</p>}
+        {link?.url && <>
+          <p>Send them this link (it works for 14 days). Once the provider confirms the payment, the ticket shows as paid by itself.</p>
+          <Input readOnly value={link.url} aria-label="Pay link" style={{ width: '100%' }} onFocus={(e) => e.target.select()} />
+          <Button size="small" onClick={() => void navigator.clipboard?.writeText(link.url ?? '')}>Copy the link</Button>
+        </>}
+      </div>
     </FormDialog>
   )
 }
@@ -328,7 +342,7 @@ export function printReceipt(event: EventFull, r: EventRegistrationRow) {
   line(`${event.title}, ${when(event.starts_at)}`)
   line(`For: ${r.name} (${r.reference})`)
   line(`${r.ticket.name} × ${r.seats}`)
-  line(`Paid by ${event.paid_by[r.paid_by ?? ''] ?? r.paid_by ?? ''}${r.payment_ref ? `, ref. ${r.payment_ref}` : ''}`)
+  line(`Paid by ${(event.paid_labels ?? event.paid_by)[r.paid_by ?? ''] ?? r.paid_by ?? ''}${r.payment_ref ? `, ref. ${r.payment_ref}` : ''}`)
   line(money(r.amount_minor, r.currency), 'total')
   line(`Door code: ${r.code}`)
   w.addEventListener('afterprint', () => frame.remove())

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Events\Events;
+use App\Domain\Payments\OnlinePayments;
+use App\Domain\Payments\PaymentException;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\Event;
@@ -12,6 +14,7 @@ use App\Models\Member;
 use App\Security\Authorizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 
 /** Events and registration (part 5a): the calendar, an event's tickets and registrations, payment at the desk, check-in. */
 final class EventController
@@ -80,7 +83,7 @@ final class EventController
             'cancel_reason' => $event->cancel_reason,
             'tickets' => $tickets->map(fn (EventTicket $t) => ['id' => $t->id, 'name' => $t->name, 'price_minor' => $t->price_minor, 'currency' => $t->currency,
                 'capacity' => $t->capacity, 'is_active' => $t->is_active, 'taken' => $door ? $event->seatsTaken($t->id) : null]),
-            'figures' => $figures, 'paid_by' => EventRegistration::PAID_BY,
+            'figures' => $figures, 'paid_by' => EventRegistration::PAID_BY, 'paid_labels' => EventRegistration::PAID_LABELS,
             'can' => ['manage' => $events->mayManage($me, $event), 'checkin' => $door, 'register' => $door && $event->registration && $event->status === 'published'],
         ]);
     }
@@ -192,6 +195,21 @@ final class EventController
         $d = $request->validate(['paid_by' => 'required|string', 'reference' => 'nullable|string|max:100']);
 
         return response()->json(self::registration($events->pay($this->me($request), $r, $d['paid_by'], $d['reference'] ?? null)->load('member', 'ticket')));
+    }
+
+    /** A link the person can pay the ticket with online (part 7c): signed, good for 14 days. */
+    public function payLink(Request $request, Events $events, OnlinePayments $payments, string $id): JsonResponse
+    {
+        $r = $this->registrationOf($request, $events, $id);
+        abort_unless($events->mayManage($this->me($request), $r->event), 403, 'You may not manage this event.');
+        try {
+            $payments->openFor('event');
+        } catch (PaymentException $e) {
+            abort(422, $e->getMessage());
+        }
+        abort_unless($r->status === 'confirmed' && $r->needsPayment(), 422, 'This ticket has nothing to pay.');
+
+        return response()->json(['url' => URL::temporarySignedRoute('pay.event', now()->addDays(14), ['registration' => $r->id])]);
     }
 
     public function cancelRegistration(Request $request, Events $events, string $id): JsonResponse

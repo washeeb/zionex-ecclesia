@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
+use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Audit\Recorder;
 
 /**
@@ -208,16 +209,32 @@ final class Events
             throw new EventException('Give the mobile-money transaction reference.');
         }
 
-        return $this->recorder->transaction(function () use ($by, $r, $paidBy, $reference) {
-            // Receipt numbers follow one after another for the whole church, taken under a lock.
-            Church::query()->whereKey($r->church_id)->lockForUpdate()->first();
-            $last = EventRegistration::query()->where('church_id', $r->church_id)->whereNotNull('receipt_no')->orderByDesc('paid_at')->orderByDesc('receipt_no')
-                ->pluck('receipt_no')->map(fn ($n) => (int) substr($n, 2))->max() ?? 0;
-            $r->forceFill(['receipt_no' => 'ER'.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT)]);
-            $r->fill(['paid_by' => $paidBy, 'payment_ref' => mb_substr($reference, 0, 100) ?: null, 'paid_at' => now(), 'paid_recorded_by' => $by->id]);
+        return $this->recorder->transaction(fn () => $this->markPaid($by->actor(), $r, $paidBy, $reference, $by->id));
+    }
 
-            return $this->recorder->save($by->actor(), $r, 'event_registration.paid');
-        });
+    /**
+     * A ticket paid online and confirmed by the provider (part 7c): marked paid by Zoe itself, inside the caller's
+     * transaction, with the next receipt number. Never called for a payment twice.
+     */
+    public function payOnline(EventRegistration $r, string $reference): EventRegistration
+    {
+        if (! $r->needsPayment()) {
+            return $r; // paid at the desk meanwhile: the online payment shows as paid too, for the church to refund one
+        }
+
+        return $this->markPaid(Actor::system($r->church_id, 'Online payments', 'web'), $r, 'online', $reference, null);
+    }
+
+    private function markPaid(Actor $actor, EventRegistration $r, string $paidBy, string $reference, ?string $byId): EventRegistration
+    {
+        // Receipt numbers follow one after another for the whole church, taken under a lock.
+        Church::query()->whereKey($r->church_id)->lockForUpdate()->first();
+        $last = EventRegistration::query()->where('church_id', $r->church_id)->whereNotNull('receipt_no')->orderByDesc('paid_at')->orderByDesc('receipt_no')
+            ->pluck('receipt_no')->map(fn ($n) => (int) substr($n, 2))->max() ?? 0;
+        $r->forceFill(['receipt_no' => 'ER'.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT)]);
+        $r->fill(['paid_by' => $paidBy, 'payment_ref' => mb_substr($reference, 0, 100) ?: null, 'paid_at' => now(), 'paid_recorded_by' => $byId]);
+
+        return $this->recorder->save($actor, $r, 'event_registration.paid');
     }
 
     /** Cancelled, with a reason. A paid one says whether the money was given back. The first on the waiting list who fits moves up. */

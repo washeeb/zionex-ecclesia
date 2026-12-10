@@ -38,6 +38,7 @@ import { NoticesPage } from './pages/messages/Notices'
 import { CountPage, CountsPage } from './pages/giving/Counts'
 import { FundsPage, TotalsPage } from './pages/giving/Funds'
 import { GiftsPage } from './pages/giving/Gifts'
+import { OnlinePaymentsPage, PaymentSettingsPage } from './pages/giving/Online'
 import { PledgesPage } from './pages/giving/Pledges'
 import { BudgetsPage, CashBookPage, IncomeExpenditurePage, MoneyAccountsPage, RemittancesPage } from './pages/finance/Finance'
 import { StopsPage } from './pages/messages/Stops'
@@ -88,6 +89,8 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/budgets': { render: () => <BudgetsPage /> },
   '/income-expenditure': { render: () => <IncomeExpenditurePage /> },
   '/money-accounts': { render: () => <MoneyAccountsPage /> },
+  '/online-payments': { render: () => <OnlinePaymentsPage /> },
+  '/payment-settings': { render: () => <PaymentSettingsPage />, narrow: true },
   '/groups': { render: () => <GroupsPage /> },
   '/ministries': { render: () => <MinistriesPage /> },
   '/leaders': { render: () => <LeadersPage /> },

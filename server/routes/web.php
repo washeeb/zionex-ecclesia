@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PasskeySignInController;
+use App\Http\Controllers\PayController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StopLinkController;
 use App\Http\Controllers\TwoStepSetupController;
@@ -26,6 +27,17 @@ Route::get('/app/{path?}', function () {
 Route::get('m/stop/{recipient}', [StopLinkController::class, 'show'])->whereUuid('recipient')->middleware(['signed', 'throttle:30,1'])->name('messages.stop');
 Route::post('m/stop/{recipient}', [StopLinkController::class, 'stop'])->whereUuid('recipient')->middleware(['signed', 'throttle:30,1'])
     ->withoutMiddleware(ValidateCsrfToken::class);
+
+// Paying online (part 7c): the giving page, the page a payer comes back to, event pay links (signed, so they cannot
+// be made up for someone else's ticket), and the provider's notices (no form token: the provider sends them; each is
+// checked with the provider before anything is recorded).
+Route::get('give', [PayController::class, 'giveForm'])->middleware('throttle:60,1');
+Route::post('give', [PayController::class, 'give'])->middleware('throttle:10,1');
+Route::get('give/done', [PayController::class, 'done'])->middleware('throttle:30,1');
+Route::get('pay/event/{registration}', [PayController::class, 'eventForm'])->whereUuid('registration')->middleware(['signed', 'throttle:30,1'])->name('pay.event');
+Route::post('pay/event/{registration}', [PayController::class, 'payEvent'])->whereUuid('registration')->middleware(['signed', 'throttle:10,1']);
+Route::post('payments/notice/{provider}', [PayController::class, 'notice'])->whereIn('provider', ['hubtel', 'paystack', 'flutterwave', 'custom'])
+    ->middleware('throttle:120,1')->withoutMiddleware(ValidateCsrfToken::class);
 
 // Staff sign-in (JSON, session cookie). The back office (part 1c) calls these.
 Route::prefix('auth')->group(function () {
@@ -291,6 +303,13 @@ Route::prefix('api')->group(function () {
             Route::post('remittances', [Api\FinanceController::class, 'sendRemittance']);
             Route::post('remittances/{id}/receive', [Api\FinanceController::class, 'receiveRemittance'])->whereUuid('id');
             Route::post('remittances/{id}/withdraw', [Api\FinanceController::class, 'withdrawRemittance'])->whereUuid('id');
+
+            // Paying online (part 7c).
+            Route::get('payment-settings', [Api\PaymentController::class, 'settings']);
+            Route::put('payment-settings', [Api\PaymentController::class, 'saveSettings']);
+            Route::get('online-payments', [Api\PaymentController::class, 'index']);
+            Route::post('online-payments/{id}/check', [Api\PaymentController::class, 'check'])->whereUuid('id');
+            Route::post('event-registrations/{id}/pay-link', [Api\EventController::class, 'payLink'])->whereUuid('id');
 
             // Notices and automatic reminders (part 6b).
             Route::get('message-reminders', [Api\MessageController::class, 'reminders']);
