@@ -170,6 +170,25 @@ Route::prefix('api')->group(function () {
             Route::post('child-checkins/{id}/collect', [Api\ChildrenController::class, 'collect'])->whereUuid('id')->middleware('throttle:30,1');
             Route::get('children/still-in', [Api\ChildrenController::class, 'stillIn']);
 
+            // Events and registration (part 5a).
+            Route::get('events', [Api\EventController::class, 'index']);
+            Route::get('events/options', [Api\EventController::class, 'options']);
+            Route::post('events', [Api\EventController::class, 'store']);
+            Route::get('events/{id}', [Api\EventController::class, 'show'])->whereUuid('id');
+            Route::patch('events/{id}', [Api\EventController::class, 'update'])->whereUuid('id');
+            Route::post('events/{id}/publish', [Api\EventController::class, 'publish'])->whereUuid('id');
+            Route::post('events/{id}/cancel', [Api\EventController::class, 'cancel'])->whereUuid('id');
+            Route::post('events/{id}/tickets', [Api\EventController::class, 'storeTicket'])->whereUuid('id');
+            Route::patch('event-tickets/{id}', [Api\EventController::class, 'updateTicket'])->whereUuid('id');
+            Route::get('events/{id}/registrations', [Api\EventController::class, 'registrations'])->whereUuid('id');
+            Route::post('events/{id}/registrations', [Api\EventController::class, 'register'])->whereUuid('id');
+            // Codes are short: looking them up is limited, so nobody can try them all.
+            Route::get('events/{id}/code', [Api\EventController::class, 'byCode'])->whereUuid('id')->middleware('throttle:30,1');
+            Route::post('event-registrations/{id}/pay', [Api\EventController::class, 'pay'])->whereUuid('id');
+            Route::post('event-registrations/{id}/cancel', [Api\EventController::class, 'cancelRegistration'])->whereUuid('id');
+            Route::post('event-registrations/{id}/refunded', [Api\EventController::class, 'refunded'])->whereUuid('id');
+            Route::post('event-registrations/{id}/check-in', [Api\EventController::class, 'checkIn'])->whereUuid('id');
+
             // Groups and ministries (part 4).
             Route::get('groups/{id}', [Api\GroupController::class, 'show'])->whereUuid('id');
             Route::get('groups/{id}/candidates', [Api\GroupController::class, 'candidates'])->whereUuid('id');

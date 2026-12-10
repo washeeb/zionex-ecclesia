@@ -78,6 +78,8 @@ export function Loading() {
 /** A dialog with a form: runs onSubmit, shows its error, closes when it succeeds. */
 export function FormDialog(props: {
   open: boolean; title: string; submit: string; onClose: () => void; onSubmit: () => Promise<void>; children: ReactNode; danger?: boolean
+  /** False for a dialog that only reports something (its one button closes it). */
+  cancel?: false
 }) {
   const ui = useUi()
   const [busy, setBusy] = useState(false)
@@ -105,7 +107,7 @@ export function FormDialog(props: {
               {props.children}
             </DialogContent>
             <DialogActions>
-              <Button onClick={props.onClose} disabled={busy}>Cancel</Button>
+              {props.cancel !== false && <Button onClick={props.onClose} disabled={busy}>Cancel</Button>}
               {/* disabledFocusable, not disabled: a disabled button drops focus out of the dialog, and the dialog's own
                   buttons then end up hidden from screen readers. */}
               <Button type="submit" appearance="primary" disabledFocusable={busy}>{busy ? 'Working…' : props.submit}</Button>

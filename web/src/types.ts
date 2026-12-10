@@ -156,3 +156,22 @@ export type LeaderRow = {
   what: 'group' | 'department'; id: string; name: string; unit: string; department: string | null; role: string
   member: { id: string; name: string; phone: string | null; email: string | null }
 }
+
+// Part 5a: events and registration.
+export type EventRow = {
+  id: string; title: string; unit: { id: string; name: string }; venue: string | null; starts_at: string; ends_at: string | null
+  status: 'draft' | 'published' | 'cancelled'; registration: boolean; capacity: number | null; waitlist: boolean
+  taken?: number; waiting?: number; can_manage?: boolean
+}
+export type EventTicket = { id: string; name: string; price_minor: number; currency: string; capacity: number | null; is_active: boolean; taken: number | null }
+export type EventFull = EventRow & {
+  description: string | null; registration_closes_at: string | null; cancel_reason: string | null; tickets: EventTicket[]
+  figures: { confirmed: number; waiting: number; checked_in: number; paid_minor: number; unpaid: number; to_refund: number } | null
+  paid_by: Record<string, string>; can: { manage: boolean; checkin: boolean; register: boolean }
+}
+export type EventRegistrationRow = {
+  id: string; reference: string; code: string; name: string; member_id: string | null; phone: string | null; email: string | null
+  ticket: { id: string; name: string }; seats: number; status: 'confirmed' | 'waiting' | 'cancelled'; amount_minor: number; currency: string
+  paid_at: string | null; paid_by: string | null; payment_ref: string | null; receipt_no: string | null; refunded_at: string | null
+  checked_in_at: string | null; registered_at: string
+}

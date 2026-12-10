@@ -35,6 +35,8 @@ final class ExportController
             'groups' => $this->groups($request),
             'ministries' => $this->ministries($request),
             'leaders' => $this->leaders($request),
+            'events' => $this->events($request),
+            'registrations' => $this->eventRegistrations($request),
             'roles' => $this->roles($request),
             'audit' => $this->audit($request),
             default => abort(404),
@@ -61,6 +63,30 @@ final class ExportController
                 $d['joined_on']])->all();
 
         return ['Ministries', ['Department', 'Place', 'No.', 'Name', 'Phone', 'Role', 'Since'], $rows];
+    }
+
+    /** Events in the calendar, as the list shows them. */
+    private function events(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $rows = collect($this->read(EventController::class, 'index', $request)['rows'])
+            ->map(fn ($e) => [substr($e['starts_at'], 0, 16), $e['title'], $e['unit']['name'], $e['venue'] ?? '', ucfirst($e['status']),
+                $e['registration'] ? $e['taken'] : '', $e['capacity'] ?? '', $e['waiting'] ?: ''])->all();
+
+        return ['Events', ['Starts', 'Event', 'Place', 'Venue', 'Status', 'Registered', 'Capacity', 'Waiting'], $rows];
+    }
+
+    /** Who registered for one event (?event=<id>), with payment and check-in. */
+    private function eventRegistrations(Request $request): array
+    {
+        $id = (string) $request->validate(['event' => 'required|uuid'])['event'];
+        $request->merge(['all' => true]);
+        $rows = collect(App::call([app(EventController::class), 'registrations'], ['request' => $request, 'id' => $id])->getData(true)['rows'])
+            ->map(fn ($r) => [$r['reference'], $r['name'], $r['phone'] ?? '', $r['ticket']['name'], $r['seats'], ucfirst($r['status']),
+                $r['amount_minor'] ? number_format($r['amount_minor'] / 100, 2, '.', '') : '', $r['receipt_no'] ?? '', $r['paid_by'] ?? '',
+                $r['checked_in_at'] ? substr($r['checked_in_at'], 11, 5) : ''])->all();
+
+        return ['Registrations', ['No.', 'Name', 'Phone', 'Ticket', 'Seats', 'Status', 'Amount', 'Receipt', 'Paid by', 'Came in'], $rows];
     }
 
     /** Leaders of groups and departments. */

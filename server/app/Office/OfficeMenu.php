@@ -59,6 +59,9 @@ final class OfficeMenu
                     $page($any('attendance.record'), 'Check-in', '/check-in', ['attendance', 'register', 'QR', 'scan', 'member card', 'today']),
                     $page($any('attendance.record'), 'Children\'s check-in', '/children', ['kids', 'pick-up', 'labels', 'nursery', 'Sunday school', 'collect']),
                 ]),
+                $group('Events', [
+                    $page($any('events.view', 'events.manage', 'events.checkin'), 'Events', '/events', ['calendar', 'conference', 'programme', 'tickets', 'RSVP', 'sign-up', 'registration']),
+                ]),
                 $group('Attendance', [
                     $page($any('attendance.view', 'attendance.record'), 'Services', '/services', ['attendance', 'headcount', 'register', 'Sunday']),
                     $page($any('reports.view'), 'Attendance report', '/attendance-report', ['absent', 'not seen', 'trend', 'figures']),
@@ -95,6 +98,7 @@ final class OfficeMenu
             ]),
             $group('Services', [
                 $page($any('attendance.record'), 'Service', '/services?new=1'),
+                $page($any('events.manage'), 'Event', '/events?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),
