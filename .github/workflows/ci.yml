@@ -45,6 +45,11 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    # The ZionEX look comes from GitHub Packages (@washeeb/zionex-office-ui, @washeeb/zionex-tokens): this repo has
+    # read access to both, given on each package's settings page.
+    permissions:
+      contents: read
+      packages: read
     defaults:
       run:
         working-directory: web
@@ -56,6 +61,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
