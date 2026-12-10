@@ -30,6 +30,12 @@ import { LeadersPage } from './pages/groups/Leaders'
 import { MinistriesPage } from './pages/groups/Ministries'
 import { Home } from './pages/Home'
 import { LicencePage } from './pages/Licence'
+import { ComposePage } from './pages/messages/Compose'
+import { MessageDetail } from './pages/messages/MessageDetail'
+import { MessagesPage } from './pages/messages/Messages'
+import { MessageSettingsPage } from './pages/messages/Settings'
+import { StopsPage } from './pages/messages/Stops'
+import { TemplatesPage } from './pages/messages/Templates'
 import { FollowUpsPage } from './pages/members/FollowUps'
 import { JourneyPage } from './pages/members/Journey'
 import { MemberDetail } from './pages/members/MemberDetail'
@@ -60,6 +66,11 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/service-plans': { render: () => <ServicePlansPage /> },
   '/rotas': { render: () => <RotasPage /> },
   '/songs': { render: () => <SongsPage /> },
+  '/messages': { render: () => <MessagesPage /> },
+  '/messages/new': { render: () => <ComposePage />, narrow: true },
+  '/message-templates': { render: () => <TemplatesPage /> },
+  '/message-stops': { render: () => <StopsPage /> },
+  '/message-settings': { render: () => <MessageSettingsPage />, narrow: true },
   '/groups': { render: () => <GroupsPage /> },
   '/ministries': { render: () => <MinistriesPage /> },
   '/leaders': { render: () => <LeadersPage /> },
@@ -88,7 +99,7 @@ function Screens({ dark }: { dark: boolean }) {
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
   if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
-  // One record's own page: /members/<id>, /services/<id>, /care/<id>, /groups/<id>, /events/<id>, /service-plans/<id>, /rotas/<id>.
+  // One record's own page: /members/<id>, /services/<id>, /care/<id>, /groups/<id>, /events/<id>, /service-plans/<id>, /rotas/<id>, /messages/<id>.
   const member = path.match(/^\/members\/([0-9a-f-]{36})$/)
   const service = path.match(/^\/services\/([0-9a-f-]{36})$/)
   const care = path.match(/^\/care\/([0-9a-f-]{36})$/)
@@ -96,13 +107,15 @@ function Screens({ dark }: { dark: boolean }) {
   const event = path.match(/^\/events\/([0-9a-f-]{36})$/)
   const plan = path.match(/^\/service-plans\/([0-9a-f-]{36})$/)
   const rota = path.match(/^\/rotas\/([0-9a-f-]{36})$/)
+  const message = path.match(/^\/messages\/([0-9a-f-]{36})$/)
   const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false }
     : service ? { render: () => <ServiceDetail id={service[1]} />, narrow: false }
     : care ? { render: () => <CareDetail id={care[1]} />, narrow: true }
     : group ? { render: () => <GroupDetail id={group[1]} />, narrow: false }
     : event ? { render: () => <EventDetail id={event[1]} />, narrow: false }
     : plan ? { render: () => <ServicePlanDetail id={plan[1]} />, narrow: false }
-    : rota ? { render: () => <RotaDetail id={rota[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
+    : rota ? { render: () => <RotaDetail id={rota[1]} />, narrow: false }
+    : message ? { render: () => <MessageDetail id={message[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
 
   return (
     <Shell dark={dark}>

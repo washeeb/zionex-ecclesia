@@ -15,6 +15,7 @@ use App\Models\JourneyStage;
 use App\Models\Member;
 use App\Models\MemberConsent;
 use App\Models\MemberMilestone;
+use App\Models\MessageRecipient;
 use App\Models\PrayerRequest;
 use App\Models\User;
 use App\Security\Authorizer;
@@ -256,6 +257,9 @@ final class Members
                 ->each(fn (GroupMember $g) => $this->recorder->save($by->actor(), $g->fill(['left_on' => today()->toDateString()]), 'group_member.left'));
             DepartmentMember::query()->where('member_id', $member->id)->whereNull('left_on')->get()
                 ->each(fn (DepartmentMember $d) => $this->recorder->save($by->actor(), $d->fill(['left_on' => today()->toDateString()]), 'department_member.left'));
+            // Where messages went: the numbers and addresses go; that a message was sent stays. A number on the stop
+            // list stays there, so the wish not to be messaged is still respected.
+            MessageRecipient::query()->where('member_id', $member->id)->update(['address' => null]);
             // Pastoral care and prayer requests about them: what was said goes; the numbers, dates and carers stay.
             foreach (CareCase::query()->where('member_id', $member->id)->get() as $c) {
                 $c->fill(['summary' => '[erased]', 'outcome' => $c->outcome === null ? null : '[erased]', 'person_phone' => null]);

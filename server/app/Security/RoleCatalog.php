@@ -46,7 +46,7 @@ final class RoleCatalog
         'events.manage' => ['Plan events, services and rotas', 5],
         'events.checkin' => ['Check people in at events', 5],
         'messages.send' => ['Send messages to members', 6],
-        'announcements.manage' => ['Publish announcements', 6],
+        'announcements.manage' => ['Publish announcements', '6b'],
         'giving.view' => ['See giving', 7],
         'giving.record' => ['Record giving and count offerings', 7],
         'finance.view' => ['See church accounts', 7],

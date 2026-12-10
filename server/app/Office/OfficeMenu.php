@@ -73,6 +73,16 @@ final class OfficeMenu
                     $page($any('attendance.record'), 'Service times & rooms', '/attendance-setup', ['schedule', 'children\'s rooms', 'classes', 'weekly']),
                 ]),
             ]),
+            $tab('Messages', 'messages', [
+                $group('Messages', [
+                    $page($any('messages.send'), 'Messages', '/messages', ['SMS', 'text', 'e-mail', 'bulk', 'send', 'broadcast']),
+                    $page($any('messages.send'), 'Saved wordings', '/message-templates', ['templates', 'drafts', 'SMS']),
+                    $page($any('messages.send'), 'Stop list', '/message-stops', ['opt-out', 'unsubscribe', 'do not contact', 'STOP']),
+                ]),
+                $group('Set-up', [
+                    $page($wide('church.manage'), 'Message settings', '/message-settings', ['SMS provider', 'Hubtel', 'Arkesel', 'mNotify', 'Twilio', 'sender ID', 'credit']),
+                ]),
+            ]),
             $tab('Care', 'care', [
                 $group('Pastoral care', [
                     $page($any('care.view', 'care.manage'), 'Care cases', '/care', ['pastoral', 'visits', 'welfare', 'hospital', 'bereavement', 'counselling']),
@@ -105,6 +115,10 @@ final class OfficeMenu
                 $page($any('attendance.record'), 'Service', '/services?new=1'),
                 $page($any('events.manage'), 'Event', '/events?new=1'),
                 $page($any('events.manage'), 'Service plan', '/service-plans?new=1'),
+            ]),
+            $group('Messages', [
+                $page($any('messages.send'), 'SMS', '/messages/new?channel=sms'),
+                $page($any('messages.send'), 'E-mail', '/messages/new?channel=email'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),
