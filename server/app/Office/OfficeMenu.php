@@ -79,8 +79,11 @@ final class OfficeMenu
                     $page($any('messages.send'), 'Saved wordings', '/message-templates', ['templates', 'drafts', 'SMS']),
                     $page($any('messages.send'), 'Stop list', '/message-stops', ['opt-out', 'unsubscribe', 'do not contact', 'STOP']),
                 ]),
+                $group('Notices', [
+                    $page($any('announcements.manage', 'members.view', 'events.view', 'messages.send'), 'Notices', '/announcements', ['announcements', 'bulletin', 'notice board', 'news']),
+                ]),
                 $group('Set-up', [
-                    $page($wide('church.manage'), 'Message settings', '/message-settings', ['SMS provider', 'Hubtel', 'Arkesel', 'mNotify', 'Twilio', 'sender ID', 'credit']),
+                    $page($wide('church.manage'), 'Message settings & reminders', '/message-settings', ['SMS provider', 'Hubtel', 'Arkesel', 'mNotify', 'Twilio', 'sender ID', 'credit', 'reminders', 'birthdays']),
                 ]),
             ]),
             $tab('Care', 'care', [
@@ -119,6 +122,7 @@ final class OfficeMenu
             $group('Messages', [
                 $page($any('messages.send'), 'SMS', '/messages/new?channel=sms'),
                 $page($any('messages.send'), 'E-mail', '/messages/new?channel=email'),
+                $page($any('announcements.manage'), 'Notice', '/announcements?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),

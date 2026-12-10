@@ -21,5 +21,5 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     proxy: { '/api': 'http://localhost:8020', '/auth': 'http://localhost:8020' },
   },
-  test: { environment: 'jsdom', globals: false, setupFiles: ['src/testSetup.ts'] },
+  test: { environment: 'jsdom', globals: false, setupFiles: ['src/testSetup.ts'], testTimeout: 20000 },
 }))

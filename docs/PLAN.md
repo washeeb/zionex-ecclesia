@@ -74,8 +74,11 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
    - 6a built 2026-12-11: SMS through Hubtel, Arkesel, mNotify or Twilio (the church picks one), and e-mail; to
      places, groups, ministries, journey stages, women or men, or chosen people; saved wordings with each person's
      name; now or at a set time; delivery reports from the provider; the stop list and the e-mail stop link.
-   - 6b next: announcements, WhatsApp, push, automatic reminders (rotas, events, birthdays), and more ways to choose
-     who (age, not seen at services for some weeks). By giving waits for part 7.
+   - 6b built 2026-12-11: notices (announcements) at a place, shown there and at the places under it, printed or sent
+     as a message; rota, event and birthday reminders written by themselves each day; choosing by age and by not being
+     seen at services.
+   - Still to come: push comes with the member app (part 11). WhatsApp waits for a church with a WhatsApp Business
+     account and approved message templates, the same as the check-in codes in part 2.
 7. **Giving and finance** (paid extra): tithes, offerings, special seeds, pledges and projects; cash counting and MoMo; receipts and
    annual giving statements; church accounts (income, expenses, budgets, bank), head-office remittances from
    assemblies.

@@ -34,6 +34,7 @@ import { ComposePage } from './pages/messages/Compose'
 import { MessageDetail } from './pages/messages/MessageDetail'
 import { MessagesPage } from './pages/messages/Messages'
 import { MessageSettingsPage } from './pages/messages/Settings'
+import { NoticesPage } from './pages/messages/Notices'
 import { StopsPage } from './pages/messages/Stops'
 import { TemplatesPage } from './pages/messages/Templates'
 import { FollowUpsPage } from './pages/members/FollowUps'
@@ -71,6 +72,7 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/message-templates': { render: () => <TemplatesPage /> },
   '/message-stops': { render: () => <StopsPage /> },
   '/message-settings': { render: () => <MessageSettingsPage />, narrow: true },
+  '/announcements': { render: () => <NoticesPage /> },
   '/groups': { render: () => <GroupsPage /> },
   '/ministries': { render: () => <MinistriesPage /> },
   '/leaders': { render: () => <LeadersPage /> },
