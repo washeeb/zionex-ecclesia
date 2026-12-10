@@ -22,8 +22,8 @@ final class LicenceController
 
         return response()->json($short + [
             'license_id' => $s['short'], 'customer' => $s['customer'], 'expires_at' => $s['expires_at'], 'limits' => $s['limits'],
-            'extras' => collect(config('ecclesia.paid_extras'))->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'on' => $licence->hasExtra($key)])->values(),
-            'installation_code' => Licence::installationCode(), 'vendor' => config('ecclesia.vendor'), 'vendor_contact' => config('ecclesia.vendor_contact'),
+            'extras' => collect(config('zoe.paid_extras'))->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'on' => $licence->hasExtra($key)])->values(),
+            'installation_code' => Licence::installationCode(), 'vendor' => config('zoe.vendor'), 'vendor_contact' => config('zoe.vendor_contact'),
         ]);
     }
 

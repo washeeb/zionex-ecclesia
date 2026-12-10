@@ -1,13 +1,13 @@
 <?php
 
 return [
-    'product' => 'ecclesia',
-    'name' => env('PRODUCT_NAME', 'ZionEX Ecclesia'),
+    'product' => 'zoe',
+    'name' => env('PRODUCT_NAME', 'ZionEX Zoe'),
     'vendor' => 'SyncLytics',
     'vendor_contact' => env('VENDOR_CONTACT', 'SyncLytics (info@synclyticsenterprisesystems.com, 024 563 6889)'),
 
     // Products a licence key can name, for the message when a key is for another one.
-    'products' => ['zionex' => 'ZionEX', 'ecclesia' => 'ZionEX Ecclesia'],
+    'products' => ['zionex' => 'ZionEX', 'zoe' => 'ZionEX Zoe'],
 
     // Base parts (every licence) and paid extras (owner decision 2026-12-08: only when the licence names them).
     'modules' => [

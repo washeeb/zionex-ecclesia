@@ -101,7 +101,7 @@ final class ChurchStructure
 
     private function levelName(string $level, bool $withArticle = false): string
     {
-        $n = strtolower(config("ecclesia.levels.{$level}", $level));
+        $n = strtolower(config("zoe.levels.{$level}", $level));
 
         return $withArticle ? ($level === 'head_office' ? $n : (in_array($n[0], ['a', 'e', 'i', 'o', 'u'], true) ? "an {$n}" : "a {$n}")) : $n;
     }

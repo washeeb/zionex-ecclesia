@@ -1,4 +1,4 @@
-# ZionEX Ecclesia — plan (2026-12-08)
+# ZionEX Zoe — plan (2026-12-08)
 
 Church management for a single church or a whole denomination, with its own live stream and podcast. Step 4 of the
 ZionEX product-line plan (Suite repo `docs/decisions/2026-12-06-zionex-product-line.md`).
@@ -11,7 +11,7 @@ ZionEX product-line plan (Suite repo `docs/decisions/2026-12-06-zionex-product-l
 - **Live stream:** through a stream provider by default (YouTube Live, Cloudflare Stream or Mux), shown in the
   church's own branded player. **Self-hosted streaming is an option** (RTMP in, HLS out) for churches with the server
   and upload bandwidth for it.
-- **Podcast:** hosted by Ecclesia itself by default (audio files kept on the church's server or its own storage,
+- **Podcast:** hosted by Zoe itself by default (audio files kept on the church's server or its own storage,
   served with the RSS feed), or through a podcast host. Added by the owner 2026-12-08.
 - **Members** get an installable web app (PWA). Phone-store apps come later.
 - **Scope** of the first release (owner's list, "include but don't limit to"): members and attendance; giving and
@@ -30,8 +30,8 @@ ZionEX product-line plan (Suite repo `docs/decisions/2026-12-06-zionex-product-l
   access (pastoral notes and prayer requests are visible only to the people assigned), export and erase on request,
   names masked before any cloud AI, an audit trail on every read of pastoral records.
 - **Shared code:** what the Suite already has (sign-in and passkeys, roles, audit and outbox, notifications, finance,
-  inventory, projects, installer and updates) moves into ZionEX Platform when Ecclesia needs it, one piece per PR, so
-  the two apps never hold two copies for long. Licensing is already there (platform 0.1.0, product `ecclesia`).
+  inventory, projects, installer and updates) moves into ZionEX Platform when Zoe needs it, one piece per PR, so
+  the two apps never hold two copies for long. Licensing is already there (platform 0.1.0, product `zoe`).
 
 ## Parts (one PR each, in order)
 
@@ -39,13 +39,13 @@ ZionEX product-line plan (Suite repo `docs/decisions/2026-12-06-zionex-product-l
 licence option: giving and finance, projects and tasks, inventory, live stream and podcast, member app.
 
 1. **Foundation**
-   - 1a. App skeleton: Laravel + Postgres, the platform licensing package (product `ecclesia`), the church hierarchy
+   - 1a. App skeleton: Laravel + Postgres, the platform licensing package (product `zoe`), the church hierarchy
      (denomination, areas, districts, assemblies), audit and outbox, CI.
    - 1b. Staff, sign-in (passkeys and two-step) and roles with scopes (head office, area, district, assembly, and
      one department or group there): SyncLytics support, super admin and owner at the top, leadership, office,
      department and group roles, and the church's own roles. Departments and groups as places a role can be held.
      (Owner, 2026-12-08.)
-   - 1c. Staff back office shell (Fluent v9), Ecclesia name and colours, first-run wizard.
+   - 1c. Staff back office shell (Fluent v9), Zoe name and colours, first-run wizard.
 2. **Members and attendance:** members, families and households, visitors and first-timers with follow-up, member
    journey (visitor → member → baptised → worker), consent records, services and attendance with check-in (QR and
    by name), children's check-in with pick-up codes.
@@ -67,10 +67,10 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
     church's own server or storage, for Apple and Spotify) or through a podcast host.
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
-12. **Release:** installer, signed updates, licences from SES Licensing (product `ecclesia`), installation guide.
+12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
 
 ## Still to settle
 
 - **SMS and WhatsApp costs:** whether message credit is sold in bundles or the church uses its own provider account.
-- **Name checks** before launch: domains, social handles and a trademark search for "ZionEX Ecclesia".
-- **Ecclesia's colours** (it is not a Suite edition, so it needs its own).
+- **Name checks** before launch: domains, social handles and a trademark search for "ZionEX Zoe".
+- **Zoe's colours** (it is not a Suite edition, so it needs its own).

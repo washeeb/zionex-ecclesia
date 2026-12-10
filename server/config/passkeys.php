@@ -22,7 +22,7 @@ return [
     ],
 
     'relying_party' => [
-        'name' => env('PRODUCT_NAME', 'ZionEX Ecclesia'),
+        'name' => env('PRODUCT_NAME', 'ZionEX Zoe'),
         'id' => parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST),
         'icon' => null,
     ],

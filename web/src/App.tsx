@@ -1,0 +1,74 @@
+import '@washeeb/zionex-office-ui/styles.css'
+import { Loader, PageBody, ZionexProvider, trackInput, useDark } from '@washeeb/zionex-office-ui'
+import { type ReactNode } from 'react'
+import { ZOE } from './brand'
+import { Shell } from './components/Shell'
+import { Account } from './pages/Account'
+import { Audit } from './pages/Audit'
+import { ChurchDetailsPage } from './pages/ChurchDetails'
+import { DepartmentsPage } from './pages/Departments'
+import { Home } from './pages/Home'
+import { LicencePage } from './pages/Licence'
+import { RolesPage } from './pages/Roles'
+import { SetUpTwoStep, ChangePassword } from './pages/SetUpTwoStep'
+import { Setup } from './pages/Setup'
+import { SignIn } from './pages/SignIn'
+import { StaffPage } from './pages/Staff'
+import { StructurePage } from './pages/Structure'
+import { Todo } from './pages/Todo'
+import { usePath } from './router'
+import { SessionProvider, useSession } from './session'
+
+trackInput()
+
+const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
+  '/': { render: () => <Home /> },
+  '/todo': { render: () => <Todo />, narrow: true },
+  '/setup': { render: () => <Setup />, narrow: true },
+  '/church': { render: () => <ChurchDetailsPage />, narrow: true },
+  '/structure': { render: () => <StructurePage /> },
+  '/departments': { render: () => <DepartmentsPage /> },
+  '/staff': { render: () => <StaffPage /> },
+  '/roles': { render: () => <RolesPage /> },
+  '/licence': { render: () => <LicencePage />, narrow: true },
+  '/audit': { render: () => <Audit /> },
+  '/account': { render: () => <Account />, narrow: true },
+}
+
+const centred = { display: 'grid', placeItems: 'center', height: '100%' }
+
+function Screens({ dark }: { dark: boolean }) {
+  const { loading, me, shell } = useSession()
+  const path = usePath()
+  if (loading) return <div style={centred}><Loader variation={ZOE} /></div>
+  if (!me) return <SignIn />
+  if (me.must_set_up_two_step) return <SetUpTwoStep />
+  if (me.must_change_password) return <ChangePassword />
+  if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
+  const page = PAGES[path] ?? PAGES['/']
+
+  return (
+    <Shell dark={dark}>
+      <PageBody key={path} narrow={page.narrow} label={path === '/' ? ZOE.portal : undefined}>{page.render()}</PageBody>
+    </Shell>
+  )
+}
+
+/** The person's own light or dark choice (kept on the server once signed in; the computer's setting before). */
+function Themed() {
+  const { shell } = useSession()
+  const dark = useDark(shell?.prefs.appearance ?? 'system')
+  return (
+    <ZionexProvider variation={ZOE} dark={dark}>
+      <Screens dark={dark} />
+    </ZionexProvider>
+  )
+}
+
+export function App() {
+  return (
+    <SessionProvider>
+      <Themed />
+    </SessionProvider>
+  )
+}

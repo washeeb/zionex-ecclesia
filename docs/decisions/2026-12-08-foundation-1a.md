@@ -14,7 +14,7 @@ commands.
 - **Paid extras are licence features** (`giving`, `projects`, `inventory`, `media`, `member_app`), opened only when
   the key names them, as the Suite's paid add-ons are. "All features" (`features: null`) does not include them.
 - **Licence = platform rules + this app's records.** `App\Domain\Licensing\Licence` reads the key and the
-  installation from the database and passes them to `LicenceRules`; product `ecclesia`. A ZionEX (Suite) key, or a
+  installation from the database and passes them to `LicenceRules`; product `zoe`. A ZionEX (Suite) key, or a
   key from before products were named, is refused with a plain message.
 - **Every change goes through the platform Recorder**, whose guard is the licence: nothing changes while the
   installation is unlicensed or read-only. Installing and activating run outside the guard.

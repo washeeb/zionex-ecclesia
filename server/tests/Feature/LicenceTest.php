@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Licensing\LicenseException;
 
-// Licences per product (owner decision 2026-12-06): an Ecclesia copy opens only an Ecclesia key, and paid extras
+// Licences per product (owner decision 2026-12-06): a Zoe copy opens only a Zoe key, and paid extras
 // (owner decision 2026-12-08: giving, projects, inventory, media, member app) only when the key names them.
 
 beforeEach(function () {
@@ -14,17 +14,17 @@ beforeEach(function () {
     $this->actor = Actor::system($this->church->id, 'Test', 'cli');
 });
 
-it('activates an Ecclesia key for this installation and audits it', function () {
+it('activates a Zoe key for this installation and audits it', function () {
     $p = app(Licence::class)->activate($this->actor, licenceKey(['customer' => 'Grace Chapel']));
 
-    expect(app(Licence::class)->status())->toMatchArray(['state' => 'active', 'read_only' => false, 'customer' => 'Grace Chapel', 'product' => 'ecclesia'])
+    expect(app(Licence::class)->status())->toMatchArray(['state' => 'active', 'read_only' => false, 'customer' => 'Grace Chapel', 'product' => 'zoe'])
         ->and(DB::table('audit_events')->where('action', 'licence.activated')->value('subject_id'))->toBe(DB::table('licenses')->value('id'))
         ->and($p['customer'])->toBe('Grace Chapel');
 });
 
 it('refuses a ZionEX key, a key for another installation and a key it did not sign', function () {
     $l = app(Licence::class);
-    expect(fn () => $l->activate($this->actor, licenceKey(['product' => 'zionex'])))->toThrow(LicenseException::class, 'This licence key is for ZionEX, not ZionEX Ecclesia.')
+    expect(fn () => $l->activate($this->actor, licenceKey(['product' => 'zionex'])))->toThrow(LicenseException::class, 'This licence key is for ZionEX, not ZionEX Zoe.')
         ->and(fn () => $l->activate($this->actor, licenceKey(['product' => null])))->toThrow(LicenseException::class, 'is for ZionEX, not')
         ->and(fn () => $l->activate($this->actor, licenceKey(['installation_id' => 'another'])))->toThrow(LicenseException::class, 'for a different installation')
         ->and(fn () => $l->activate($this->actor, 'SYN1-abc.def'))->toThrow(LicenseException::class);
@@ -52,6 +52,6 @@ it('goes read-only after expiry and grace, and the recorder then refuses changes
 it('the install command sets up the church and prints the installation code', function () {
     DB::table('church_units')->delete();
     DB::table('churches')->delete();
-    $this->artisan('ecclesia:install', ['name' => 'Living Waters'])->expectsOutputToContain('Living Waters is set up')->expectsOutputToContain('SYNREQ-')->assertSuccessful();
+    $this->artisan('zoe:install', ['name' => 'Living Waters'])->expectsOutputToContain('Living Waters is set up')->expectsOutputToContain('SYNREQ-')->assertSuccessful();
     $this->artisan('licence:status')->expectsOutputToContain('State: unlicensed')->assertSuccessful();
 });

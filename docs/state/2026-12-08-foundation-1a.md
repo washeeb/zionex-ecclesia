@@ -3,7 +3,7 @@
 - `server/`: Laravel 13. Church (`churches`) and structure (`church_units`), `system_meta`, `licenses`; the platform's
   audit and outbox tables come from its migration.
 - `App\Domain\Church\ChurchStructure`: install, add, rename, close, reopen. `App\Domain\Licensing\Licence`: status,
-  activate, hasExtra, assertWithin, installation code. Commands: `ecclesia:install`, `licence:status`,
+  activate, hasExtra, assertWithin, installation code. Commands: `zoe:install`, `licence:status`,
   `licence:activate`.
 - Tests: `tests/Feature/ChurchStructureTest.php`, `LicenceTest.php` (10). Helpers in `tests/Pest.php` sign keys with
   a per-run development key.

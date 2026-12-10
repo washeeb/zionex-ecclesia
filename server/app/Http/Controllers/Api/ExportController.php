@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Support\Spreadsheet;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
+use ZionEX\Platform\Audit\AuditLog;
+
+/**
+ * Export, as on every ZionEX list: what the list shows, as Excel (.xlsx) or CSV. Each list is read through its own
+ * screen's controller, so an export never shows more than the screen would; exporting is written to the audit trail.
+ */
+final class ExportController
+{
+    use Concerns;
+
+    private const AUDIT_ROWS = 10000;
+
+    public function __invoke(Request $request, string $list): Response
+    {
+        $format = $request->validate(['format' => 'required|in:xlsx,csv'])['format'];
+        [$title, $headers, $rows] = match ($list) {
+            'staff' => $this->staff($request),
+            'places' => $this->places($request),
+            'departments' => $this->departments($request),
+            'groups' => $this->groups($request),
+            'roles' => $this->roles($request),
+            'audit' => $this->audit($request),
+            default => abort(404),
+        };
+        DB::transaction(fn () => app(AuditLog::class)->recordRef($this->me($request)->actor(), 'export.made', 'list', null,
+            ['list' => [null, $list], 'format' => [null, $format], 'rows' => [null, count($rows)]]));
+
+        $name = str($title)->slug().'-'.now()->format('Y-m-d');
+        $body = $format === 'csv' ? Spreadsheet::csv($headers, $rows) : Spreadsheet::xlsx($title, $headers, $rows);
+
+        return response($body, 200, [
+            'Content-Type' => $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$name}.{$format}\"",
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    /** The JSON a screen's own controller gives this person. */
+    private function read(string $controller, string $method, Request $request): array
+    {
+        return App::call([app($controller), $method], ['request' => $request])->getData(true);
+    }
+
+    private function staff(Request $request): array
+    {
+        $rows = collect($this->read(StaffController::class, 'index', $request))
+            ->map(fn ($u) => [$u['name'], $u['email'], $u['phone'] ?? '', collect($u['roles'])->map(fn ($r) => $r['name'].' · '.$r['unit']['name']
+                .($r['department'] ? ' · '.$r['department']['name'] : '').($r['group'] ? ' · '.$r['group']['name'] : ''))->implode('; '),
+                $u['is_active'] ? 'Open' : 'Closed', $u['two_step'] ? implode(', ', $u['two_step']) : ($u['passkeys'] ? 'Passkey' : 'None'),
+                $u['last_signed_in_at'] ?? ''])->all();
+
+        return ['Staff', ['Name', 'E-mail', 'Phone', 'Roles', 'Account', 'Second step', 'Last signed in'], $rows];
+    }
+
+    private function places(Request $request): array
+    {
+        $units = collect($this->read(StructureController::class, 'index', $request))->filter(fn ($u) => $u['can_view']);
+        $byId = $units->keyBy('id');
+        $levels = config('zoe.levels');
+        $rows = $units->map(fn ($u) => [$u['name'], $u['code'], $levels[$u['level']] ?? $u['level'], $u['parent_id'] ? ($byId[$u['parent_id']]['name'] ?? '') : '',
+            $u['is_active'] ? 'Open' : 'Closed'])->values()->all();
+
+        return ['Places', ['Name', 'Code', 'Level', 'Under', 'Status'], $rows];
+    }
+
+    private function departments(Request $request): array
+    {
+        $rows = collect($this->read(DepartmentController::class, 'index', $request)['departments'])
+            ->map(fn ($d) => [$d['name'], $d['code'], $d['is_active'] ? 'Open' : 'Closed'])->all();
+
+        return ['Departments', ['Name', 'Code', 'Status'], $rows];
+    }
+
+    private function groups(Request $request): array
+    {
+        $rows = collect($this->read(DepartmentController::class, 'groups', $request))
+            ->map(fn ($g) => [$g['name'], ucfirst($g['kind']), $g['unit']['name'], $g['department']['name'] ?? '', $g['is_active'] ? 'Open' : 'Closed'])->all();
+
+        return ['Groups', ['Name', 'Kind', 'Meets at', 'Department', 'Status'], $rows];
+    }
+
+    private function roles(Request $request): array
+    {
+        $data = $this->read(RoleController::class, 'index', $request);
+        $labels = collect($data['permissions'])->pluck('label', 'key');
+        $rows = collect($data['roles'])->map(fn ($r) => [$r['name'], $data['scopes'][$r['scope']] ?? $r['scope'],
+            $r['permissions'] === ['*'] ? 'Everything' : collect($r['permissions'])->map(fn ($p) => $labels[$p] ?? $p)->implode('; '),
+            $r['two_step_required'] ? 'Yes' : 'No', $r['is_system'] ? 'Standard' : 'Church\'s own', $r['is_active'] ? 'Open' : 'Closed'])->all();
+
+        return ['Roles', ['Role', 'Held for', 'May', 'Second step', 'Kind', 'Status'], $rows];
+    }
+
+    private function audit(Request $request): array
+    {
+        $this->must($request, 'audit.view');
+        $f = $request->validate(['action' => 'nullable|string|max:100', 'from' => 'nullable|date', 'to' => 'nullable|date']);
+        $rows = DB::table('audit_events')->where('tenant_id', $this->me($request)->church_id)
+            ->when($f['action'] ?? null, fn ($q, $v) => $q->where('action', 'like', str_replace(['%', '_'], ['\%', '\_'], $v).'%'))
+            ->when($f['from'] ?? null, fn ($q, $v) => $q->where('occurred_at', '>=', $v))
+            ->when($f['to'] ?? null, fn ($q, $v) => $q->where('occurred_at', '<', date('Y-m-d', strtotime($v.' +1 day'))))
+            ->orderByDesc('seq')->limit(self::AUDIT_ROWS)
+            ->get(['seq', 'occurred_at', 'actor_name', 'source', 'ip', 'action', 'subject_type', 'changes', 'reason'])
+            ->map(fn ($r) => [(int) $r->seq, $r->occurred_at.' UTC', $r->actor_name, $r->source, $r->ip ?? '', $r->action, class_basename($r->subject_type ?? ''),
+                collect(json_decode($r->changes ?? '[]', true))->reject(fn ($v, $k) => $k === 'id' || str_ends_with($k, '_id'))
+                    ->map(fn ($v, $k) => is_array($v) && count($v) === 2 && array_is_list($v) ? "{$k}: ".json_encode($v[0]).' → '.json_encode($v[1]) : "{$k}: ".json_encode($v))
+                    ->implode('; '), $r->reason ?? ''])->all();
+
+        return ['Audit trail', ['No.', 'When', 'Who', 'From', 'IP address', 'What', 'Record', 'Details', 'Reason'], $rows];
+    }
+}

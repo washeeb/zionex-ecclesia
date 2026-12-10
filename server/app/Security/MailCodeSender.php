@@ -15,7 +15,7 @@ final class MailCodeSender implements CodeSender
     public function send(TwoStepUser $user, #[SensitiveParameter] string $code, int $minutes): ?string
     {
         $to = $user->getAppAuthenticationHolderName();
-        $app = (string) config('ecclesia.name');
+        $app = (string) config('zoe.name');
         try {
             Mail::raw("Your {$app} sign-in code is {$code}. It works once, for {$minutes} minutes. If you did not try to sign in, tell your administrator.",
                 fn ($m) => $m->to($to)->subject("Your {$app} sign-in code"));

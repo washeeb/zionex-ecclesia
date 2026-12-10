@@ -17,7 +17,7 @@ use ZionEX\Platform\Licensing\MachineFingerprint;
 use ZionEX\Platform\Licensing\Signer;
 
 /**
- * This installation's licence: the platform's rules with Ecclesia's product, names and records. States as in the
+ * This installation's licence: the platform's rules with Zoe's product, names and records. States as in the
  * Suite: unlicensed, active, warning, grace, read_only (view only, nothing changed; nothing is ever deleted).
  *
  * Paid extras (giving, projects, inventory, media, member_app) open only when the licence names them.
@@ -67,7 +67,7 @@ final class Licence
     {
         $max = $this->status()['limits'][$limit] ?? null;
         if ($max !== null && $current >= (int) $max) {
-            throw new LicenseException("Your licence allows {$max} {$what}. Contact ".config('ecclesia.vendor_contact').' to add more.', 'license_limit');
+            throw new LicenseException("Your licence allows {$max} {$what}. Contact ".config('zoe.vendor_contact').' to add more.', 'license_limit');
         }
     }
 
@@ -84,9 +84,9 @@ final class Licence
     /** @return array<string, string> */
     public static function trustedKeys(): array
     {
-        $keys = (array) config('ecclesia.license.public_keys');
-        if (! app()->isProduction() && config('ecclesia.license.dev_public_key')) {
-            $keys['dev'] = config('ecclesia.license.dev_public_key');
+        $keys = (array) config('zoe.license.public_keys');
+        if (! app()->isProduction() && config('zoe.license.dev_public_key')) {
+            $keys['dev'] = config('zoe.license.dev_public_key');
         }
 
         return Signer::keys($keys);
@@ -95,13 +95,13 @@ final class Licence
     /** Enter a key: checked, tied to this installation, then it replaces the current one. */
     public function activate(Actor $actor, string $key): array
     {
-        $p = LicenseKey::verify($key, self::trustedKeys(), config('ecclesia.vendor'));
+        $p = LicenseKey::verify($key, self::trustedKeys(), config('zoe.vendor'));
         if (($p['installation_id'] ?? null) !== self::installationId()) {
-            throw new LicenseException('This licence key is for a different installation. Send '.config('ecclesia.vendor').' this installation\'s code (licence:status shows it).');
+            throw new LicenseException('This licence key is for a different installation. Send '.config('zoe.vendor').' this installation\'s code (licence:status shows it).');
         }
-        if (($p['product'] ?? 'zionex') !== config('ecclesia.product')) {
-            $name = config('ecclesia.products.'.($p['product'] ?? 'zionex')) ?? $p['product'];
-            throw new LicenseException("This licence key is for {$name}, not ".config('ecclesia.name').'. Ask '.config('ecclesia.vendor_contact').' for the key for this software.');
+        if (($p['product'] ?? 'zionex') !== config('zoe.product')) {
+            $name = config('zoe.products.'.($p['product'] ?? 'zionex')) ?? $p['product'];
+            throw new LicenseException("This licence key is for {$name}, not ".config('zoe.name').'. Ask '.config('zoe.vendor_contact').' for the key for this software.');
         }
 
         return self::bypass(fn () => DB::transaction(function () use ($actor, $key, $p) {
@@ -136,7 +136,7 @@ final class Licence
     {
         $base = ['license_id' => null, 'short' => null, 'customer' => null, 'expires_at' => null, 'days_left' => null, 'limits' => [], 'features' => null,
             'modules' => null, 'checkin_url' => null, 'product' => null, 'edition' => null];
-        $contact = config('ecclesia.vendor_contact');
+        $contact = config('zoe.vendor_contact');
         try {
             $row = DB::table('licenses')->where('is_current', true)->orderByDesc('activated_at')->first();
         } catch (Throwable) {
@@ -146,7 +146,7 @@ final class Licence
             return ['state' => 'unlicensed', 'read_only' => true, 'message' => "This installation is not activated. Enter the licence key from {$contact}."] + $base;
         }
         try {
-            $p = LicenseKey::verify($row->license_key, self::trustedKeys(), config('ecclesia.vendor'));
+            $p = LicenseKey::verify($row->license_key, self::trustedKeys(), config('zoe.vendor'));
         } catch (LicenseException $e) {
             return ['state' => 'read_only', 'read_only' => true, 'message' => $e->getMessage()] + $base;
         }
@@ -154,13 +154,13 @@ final class Licence
         $meta = fn (string $k) => DB::table('system_meta')->where('key', $k)->value('value');
         $at = fn (?string $v) => $v ? Carbon::parse($v)->toDateTimeImmutable() : null;
         $s = LicenceRules::evaluate($p, new LicenceContext(
-            now: now()->toDateTimeImmutable(), product: config('ecclesia.product'), appName: config('ecclesia.name'),
-            vendor: config('ecclesia.vendor'), vendorContact: $contact, productNames: config('ecclesia.products'),
-            moduleNames: config('ecclesia.modules') + config('ecclesia.paid_extras'),
+            now: now()->toDateTimeImmutable(), product: config('zoe.product'), appName: config('zoe.name'),
+            vendor: config('zoe.vendor'), vendorContact: $contact, productNames: config('zoe.products'),
+            moduleNames: config('zoe.modules') + config('zoe.paid_extras'),
             installationId: self::installationId(), fingerprint: MachineFingerprint::get(),
             movedSince: $at($meta('moved_detected_at')), lastCheckin: $at($row->last_checkin_at ?? $row->activated_at),
             revoked: $row->revoked_at !== null || $row->checkin_status === 'revoked', revokedMessage: $row->checkin_message,
-            warnDays: (int) config('ecclesia.license.warn_days', 30),
+            warnDays: (int) config('zoe.license.warn_days', 30),
         ));
         if ($s['moved_since'] !== null && $meta('moved_detected_at') === null) {
             DB::table('system_meta')->updateOrInsert(['key' => 'moved_detected_at'], ['value' => $s['moved_since']->format(DATE_ATOM), 'updated_at' => now()]);

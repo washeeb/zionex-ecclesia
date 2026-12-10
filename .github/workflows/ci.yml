@@ -18,16 +18,16 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_USER: ecclesia
-          POSTGRES_PASSWORD: ecclesia
-          POSTGRES_DB: ecclesia_test
+          POSTGRES_USER: zoe
+          POSTGRES_PASSWORD: zoe
+          POSTGRES_DB: zoe_test
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DB_HOST: 127.0.0.1
-      DB_USERNAME: ecclesia
-      DB_PASSWORD: ecclesia
+      DB_USERNAME: zoe
+      DB_PASSWORD: zoe
       # Read access to the private ZionEX Platform repo (a fine-grained token, repository secret).
       COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.PLATFORM_READ_TOKEN }}"}}'
     steps:
@@ -35,10 +35,35 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: sodium, pdo_pgsql
+          extensions: sodium, pdo_pgsql, zip
           coverage: none
       - run: composer install --no-interaction --no-progress
       - run: cp .env.example .env && php artisan key:generate
       - run: vendor/bin/pint --test
       - run: php artisan test
       - run: composer audit
+
+  web:
+    runs-on: ubuntu-latest
+    # The ZionEX look comes from GitHub Packages (@washeeb/zionex-office-ui, @washeeb/zionex-tokens): this repo has
+    # read access to both, given on each package's settings page.
+    permissions:
+      contents: read
+      packages: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev

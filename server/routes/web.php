@@ -6,10 +6,19 @@ use App\Http\Controllers\PasskeySignInController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\TwoStepSetupController;
 use App\Http\Middleware\EnsureTwoStep;
+use App\Http\Middleware\SignOutWhenIdle;
 use Illuminate\Support\Facades\Route;
 use Spatie\LaravelPasskeys\Http\Controllers\GeneratePasskeyAuthenticationOptionsController;
 
-Route::get('/', fn () => view('welcome'));
+// The back office (web/, built into public/app-build, a folder apart from the /app/ paths so no web server mistakes a
+// page path for it): every /app/ path answers with its index.html; the app routes itself.
+Route::redirect('/', '/app/');
+Route::get('/app/{path?}', function () {
+    $index = public_path('app-build/index.html');
+    abort_unless(is_file($index), 503, 'The back-office screens are not built yet: run "npm run build" in the web folder.');
+
+    return response()->file($index, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=UTF-8']);
+})->where('path', '.*');
 
 // Staff sign-in (JSON, session cookie). The back office (part 1c) calls these.
 Route::prefix('auth')->group(function () {
@@ -43,7 +52,8 @@ Route::prefix('api')->group(function () {
     Route::get('public', [Api\ChurchController::class, 'publicInfo']);
     Route::get('church/logo', [Api\ChurchController::class, 'logoFile']);
 
-    Route::middleware('auth')->group(function () {
+    // Support and IT accounts are signed out after a quiet spell (SignOutWhenIdle).
+    Route::middleware(['auth', SignOutWhenIdle::class])->group(function () {
         Route::put('account/password', [Api\AccountController::class, 'password'])->middleware('throttle:10,1');
 
         Route::middleware(EnsureTwoStep::class)->group(function () {
@@ -94,6 +104,15 @@ Route::prefix('api')->group(function () {
 
             Route::get('audit', [Api\AuditController::class, 'index']);
             Route::get('audit/verify', [Api\AuditController::class, 'verify']);
+
+            // The ZionEX office frame: menu, own settings, Church Portal, search, Report a problem, Export.
+            Route::get('shell', [Api\OfficeController::class, 'shell']);
+            Route::put('prefs', [Api\OfficeController::class, 'prefs']);
+            Route::post('favourites', [Api\OfficeController::class, 'favourite']);
+            Route::get('portal', [Api\OfficeController::class, 'portal']);
+            Route::get('search', [Api\OfficeController::class, 'search'])->middleware('throttle:60,1');
+            Route::post('problem-reports', [Api\OfficeController::class, 'reportProblem'])->middleware('throttle:5,1');
+            Route::get('export/{list}', Api\ExportController::class)->whereAlpha('list')->middleware('throttle:20,1');
         });
     });
 });
