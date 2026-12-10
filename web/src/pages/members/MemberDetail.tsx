@@ -1,14 +1,15 @@
 import {
-  Badge, Button, Field, Input, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Radio, RadioGroup, Select, Table,
+  Badge, Button, Checkbox, Field, Input, Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Radio, RadioGroup, Select, Table,
   TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Textarea,
 } from '@fluentui/react-components'
 import { ArrowLeftRegular, MoreHorizontalRegular } from '@fluentui/react-icons'
 import { Card, download, rememberPage } from '@washeeb/zionex-office-ui'
-import { useCallback, useEffect, useState } from 'react'
-import { get, patch, post } from '../../api'
+import { MemberCard, PrintSheet, type CardData } from '../../components/Print'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { del, get, patch, post } from '../../api'
 import { ErrorBar, FormDialog, Loading, PageHeader, ReasonDialog, useUi } from '../../components/ui'
 import { go } from '../../router'
-import type { FollowUpBrief, MemberChoices, MemberFull } from '../../types'
+import type { Collector, FollowUpBrief, MemberChoices, MemberFull } from '../../types'
 import { PersonFields, detailsBody, type Details } from './PersonFields'
 
 type Dialog = 'edit' | 'stage' | 'status' | 'transfer' | 'consent' | 'follow' | 'erase' | 'household' | { done: FollowUpBrief } | { cancel: FollowUpBrief }
@@ -66,9 +67,21 @@ export function MemberDetail({ id }: { id: string }) {
           {([['Stage', <Badge key="s" appearance="tint" color="brand">{m.stage.name}</Badge>], ['Phone', m.phone], ['E-mail', m.email],
             ['Gender', m.gender ? c.genders[m.gender] : null], ['Date of birth', day(m.date_of_birth)], ['Marital status', m.marital_status ? c.marital[m.marital_status] : null],
             ['Occupation', m.occupation], ['Address', m.address], ['First visit', day(m.first_visit_on)], ['Invited by', m.invited_by], ['Other names', m.other_names],
+            ['Allergies', m.allergies], ['Care notes', m.care_notes],
           ] as const).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className={ui.muted}>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       </Card>
+
+      <PhotoAndCard m={m} onChanged={setM} />
+      {m.is_child && !erased && <Collectors m={m} onChanged={load} />}
+      {m.attendance.length > 0 && (
+        <Card title="Recent attendance">
+          {m.attendance.map((a) => (
+            <div key={a.service_id}><a href={`/app/services/${a.service_id}`} onClick={(e) => { e.preventDefault(); go(`/services/${a.service_id}`) }}>{a.name}</a>
+              <span className={ui.muted}> · {day(a.held_on)}</span></div>
+          ))}
+        </Card>
+      )}
 
       <Card title="Household" actions={m.can.change && m.household_detail && <Button size="small" onClick={() => setDialog('household')}>Change household</Button>}>
         {m.household_detail ? (
@@ -146,7 +159,7 @@ function EditDetails({ m, c, onClose, onSaved }: { m: MemberFull; c: MemberChoic
   const [d, setD] = useState<Details>({
     first_name: m.first_name, last_name: m.last_name, other_names: pick(m.other_names), gender: pick(m.gender), date_of_birth: pick(m.date_of_birth),
     phone: pick(m.phone), email: pick(m.email), address: pick(m.address), occupation: pick(m.occupation), marital_status: pick(m.marital_status),
-    first_visit_on: pick(m.first_visit_on), invited_by: pick(m.invited_by),
+    first_visit_on: pick(m.first_visit_on), invited_by: pick(m.invited_by), allergies: pick(m.allergies), care_notes: pick(m.care_notes),
   })
   const [home, setHome] = useState<'keep' | 'join' | 'new' | 'leave'>('keep')
   const [households, setHouseholds] = useState<{ id: string; name: string; members: number }[]>([])
@@ -321,6 +334,122 @@ function EraseDialog({ m, onClose, onSubmit }: { m: MemberFull; onClose: () => v
       </MessageBarBody></MessageBar>
       <Field label="Reason (kept in the audit trail; do not write their name)" required><Textarea value={reason} onChange={(_, x) => setReason(x.value)} /></Field>
       <Field label={`Type ${m.reference} to confirm`} required><Input value={confirm} onChange={(_, x) => setConfirm(x.value)} /></Field>
+    </FormDialog>
+  )
+}
+
+/** Their photo (only with consent for photos) and the member card scanned at check-in. */
+function PhotoAndCard({ m, onChanged }: { m: MemberFull; onChanged: (m: MemberFull) => void }) {
+  const ui = useUi()
+  const [error, setError] = useState<unknown>(null)
+  const [card, setCard] = useState<CardData | null>(null)
+  const [stamp, setStamp] = useState(0) // a new photo under the same address shows at once
+  const picker = useRef<HTMLInputElement>(null)
+  const photoConsent = m.consents.find((x) => x.purpose === 'photos')?.granted === true
+  if (!m.can.change && !m.can.card && !m.photo) return null
+  const upload = async (file: File | undefined) => {
+    if (!file) return
+    setError(null)
+    const body = new FormData()
+    body.append('photo', file)
+    try { onChanged(await post<MemberFull>(`/api/members/${m.id}/photo`, body)); setStamp(Date.now()) } catch (e) { setError(e) }
+  }
+  const print = async (replace: boolean) => {
+    setError(null)
+    try { setCard(await get<CardData>(`/api/members/${m.id}/card${replace ? '?replace=1' : ''}`)) } catch (e) { setError(e) }
+  }
+  return (
+    <Card title="Photo and member card">
+      <ErrorBar error={error} />
+      <div className={ui.row} style={{ alignItems: 'flex-start', gap: 24 }}>
+        {m.photo ? <img src={`${m.photo}?v=${stamp}`} alt={`Photo of ${m.name}`} style={{ width: 120, height: 140, objectFit: 'cover', borderRadius: 8 }} />
+          : <div className={ui.muted} style={{ width: 120 }}>{photoConsent ? 'No photo yet.' : 'No photo. Record consent for photos first.'}</div>}
+        <div className={ui.form}>
+          {m.can.change && photoConsent && (
+            <div className={ui.row}>
+              <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label="Choose a photo"
+                onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = '' }} />
+              <Button onClick={() => picker.current?.click()}>{m.photo ? 'Change photo' : 'Add photo'}</Button>
+              {m.photo && <Button appearance="subtle" onClick={() => void del<MemberFull>(`/api/members/${m.id}/photo`).then(onChanged).catch(setError)}>Remove photo</Button>}
+            </div>
+          )}
+          {m.can.card && (
+            <div className={ui.row}>
+              <Button onClick={() => void print(false)}>Print member card</Button>
+              {m.has_card && <Button appearance="subtle" onClick={() => { if (window.confirm('The old card will stop working at check-in. Make a new one?')) void print(true) }}>
+                Replace a lost card</Button>}
+            </div>
+          )}
+          <span className={ui.muted}>The card's QR code is scanned at the check-in desk.</span>
+        </div>
+      </div>
+      {card && <PrintSheet onDone={() => setCard(null)}><MemberCard card={card} /></PrintSheet>}
+    </Card>
+  )
+}
+
+/** Who may collect the child from the children's room: their photos are shown at pick-up. */
+function Collectors({ m, onChanged }: { m: MemberFull; onChanged: () => Promise<unknown> }) {
+  const ui = useUi()
+  const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<Collector | null>(null)
+  return (
+    <Card title={`Who may collect ${m.first_name}`} actions={m.can.collectors && <Button size="small" onClick={() => setAdding(true)}>Add someone</Button>}>
+      {m.collectors.length === 0 && <p className={ui.muted}>Nobody listed yet. Whoever brings the child may collect them with the code.</p>}
+      <div className={ui.row} style={{ alignItems: 'flex-start', gap: 16 }}>
+        {m.collectors.map((c) => (
+          <div key={c.id} style={{ width: 140 }}>
+            {c.photo ? <img src={c.photo} alt={`Photo of ${c.name}`} style={{ width: 96, height: 112, objectFit: 'cover', borderRadius: 8 }} /> : <div className={ui.muted}>No photo</div>}
+            <div><strong>{c.name}</strong></div>
+            <div className={ui.muted}>{c.relationship}{c.phone ? ` · ${c.phone}` : ''}</div>
+            {m.can.collectors && <Button size="small" appearance="subtle" onClick={() => setRemoving(c)}>Take off</Button>}
+          </div>
+        ))}
+      </div>
+      {adding && <AddCollector m={m} onClose={() => setAdding(false)} onSaved={onChanged} />}
+      {removing && <ReasonDialog open title={`Take ${removing.name} off the list`} what="Their photo is deleted." submit="Take off" onClose={() => setRemoving(null)}
+        onSubmit={async (reason) => { await post(`/api/child-collectors/${removing.id}/remove`, { reason }); await onChanged() }} />}
+    </Card>
+  )
+}
+
+function AddCollector({ m, onClose, onSaved }: { m: MemberFull; onClose: () => void; onSaved: () => Promise<unknown> }) {
+  const adults = m.housemates.filter((h) => h.household?.role !== 'child' && !m.collectors.some((c) => c.member_id === h.id))
+  const [who, setWho] = useState(adults[0]?.id ?? 'other')
+  const [v, setV] = useState({ name: '', phone: '', relationship: '' })
+  const [photo, setPhoto] = useState<File | null>(null)
+  const [agreed, setAgreed] = useState(false)
+  return (
+    <FormDialog open title={`Who else may collect ${m.first_name}?`} submit="Add" onClose={onClose}
+      onSubmit={async () => {
+        const body = new FormData()
+        if (who !== 'other') body.append('member_id', who)
+        else {
+          body.append('name', v.name)
+          if (v.phone) body.append('phone', v.phone)
+          if (photo) { body.append('photo', photo); body.append('photo_agreed', agreed ? '1' : '0') }
+        }
+        body.append('relationship', v.relationship)
+        await post(`/api/members/${m.id}/collectors`, body)
+        await onSaved()
+      }}>
+      <RadioGroup value={who} onChange={(_, x) => setWho(x.value)}>
+        {adults.map((a) => <Radio key={a.id} value={a.id} label={`${a.name} (of the household; their own photo is used)`} />)}
+        <Radio value="other" label="Someone else" />
+      </RadioGroup>
+      {who === 'other' && (
+        <>
+          <Field label="Name" required><Input value={v.name} onChange={(_, x) => setV({ ...v, name: x.value })} /></Field>
+          <Field label="Phone"><Input type="tel" value={v.phone} onChange={(_, x) => setV({ ...v, phone: x.value })} /></Field>
+          <Field label="Photo" hint="PNG, JPEG or WebP up to 2 MB. Shown at pick-up.">
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+          </Field>
+          {photo && <Checkbox checked={agreed} onChange={(_, x) => setAgreed(!!x.checked)} label="They agreed to their photo being kept for this" />}
+        </>
+      )}
+      <Field label="How are they related to the child?" required hint="Mother, uncle, neighbour, driver…">
+        <Input value={v.relationship} onChange={(_, x) => setV({ ...v, relationship: x.value })} />
+      </Field>
     </FormDialog>
   )
 }

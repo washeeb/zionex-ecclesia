@@ -4,12 +4,12 @@ import type { MemberChoices } from '../../types'
 /** A person's own details, as typed: the same fields when adding someone and when changing their record. */
 export type Details = {
   first_name: string; last_name: string; other_names: string; gender: string; date_of_birth: string; phone: string; email: string
-  address: string; occupation: string; marital_status: string; first_visit_on: string; invited_by: string
+  address: string; occupation: string; marital_status: string; first_visit_on: string; invited_by: string; allergies: string; care_notes: string
 }
 
 export const emptyDetails: Details = {
   first_name: '', last_name: '', other_names: '', gender: '', date_of_birth: '', phone: '', email: '', address: '', occupation: '',
-  marital_status: '', first_visit_on: '', invited_by: '',
+  marital_status: '', first_visit_on: '', invited_by: '', allergies: '', care_notes: '',
 }
 
 /** Empty boxes go to the server as "nothing", so a cleared field is cleared. */
@@ -54,6 +54,12 @@ export function PersonFields({ value, onChange, choices, visitor }: {
           <Field label="Invited by"><Input value={value.invited_by} onChange={set('invited_by')} /></Field>
         </>
       )}
+      <Field label="Allergies" hint="Printed on a child's label at children's check-in.">
+        <Input value={value.allergies} onChange={set('allergies')} maxLength={255} />
+      </Field>
+      <Field label="Care notes" hint="For the children's room: needs, medicine, who to call. Seen by those who check children in.">
+        <Textarea value={value.care_notes} onChange={set('care_notes')} maxLength={1000} />
+      </Field>
     </>
   )
 }

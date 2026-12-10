@@ -12,13 +12,17 @@ type Household = { id: string; name: string; members: number }
  * Add a member, or a first-timer (a visitor at the first stage, who can be given a follow-up in the same step).
  * Before adding, it looks for someone already recorded with the same name or phone: pressing Add again adds anyway.
  */
-export function AddMember({ kind, choices, onClose }: { kind: 'member' | 'visitor'; choices: MemberChoices; onClose: () => void }) {
+export function AddMember({ kind, choices, onClose, onAdded, unitId }: {
+  kind: 'member' | 'visitor'; choices: MemberChoices; onClose: () => void
+  /** Instead of opening the new record (check-in adds a first-timer and checks them in). */
+  onAdded?: (m: MemberFull) => Promise<void> | void; unitId?: string
+}) {
   const ui = useUi()
   const visitor = kind === 'visitor'
   const assemblies = choices.assemblies.filter((a) => a.can_add)
   const stageFor = (key: string) => choices.stages.find((s) => s.key === key && s.is_active)?.id ?? choices.stages.find((s) => s.is_active)?.id ?? ''
   const [d, setD] = useState<Details>({ ...emptyDetails, first_visit_on: visitor ? new Date().toISOString().slice(0, 10) : '' })
-  const [unit, setUnit] = useState(assemblies.length === 1 ? assemblies[0].id : '')
+  const [unit, setUnit] = useState(unitId && assemblies.some((a) => a.id === unitId) ? unitId : assemblies.length === 1 ? assemblies[0].id : '')
   const [stage, setStage] = useState(stageFor(visitor ? 'first_timer' : 'member'))
   const [home, setHome] = useState<'none' | 'join' | 'new'>('none')
   const [households, setHouseholds] = useState<Household[]>([])
@@ -51,7 +55,8 @@ export function AddMember({ kind, choices, onClose }: { kind: 'member' | 'visito
       ...detailsBody(d), unit_id: unit, stage_id: stage, household,
       follow_up: follow ? { kind: followKind, assigned_to: assignee || null } : null,
     })
-    go(`/members/${made.id}`)
+    if (onAdded) await onAdded(made)
+    else go(`/members/${made.id}`)
   }
 
   return (

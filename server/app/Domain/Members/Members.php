@@ -2,6 +2,8 @@
 
 namespace App\Domain\Members;
 
+use App\Models\ChildCheckin;
+use App\Models\ChildCollector;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\FollowUp;
@@ -14,6 +16,7 @@ use App\Models\User;
 use App\Security\Authorizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use ZionEX\Platform\Audit\Recorder;
@@ -138,9 +141,56 @@ final class Members
             throw new MemberException('Choose what the consent is for and how it was given.');
         }
 
-        return $this->recorder->save($by->actor(), new MemberConsent(['church_id' => $member->church_id, 'member_id' => $member->id, 'purpose' => $purpose,
-            'granted' => $granted, 'how' => $how, 'note' => $this->optional($note, 500), 'recorded_by' => $by->id, 'recorded_at' => now()]),
-            $granted ? 'member.consent_given' : 'member.consent_withdrawn');
+        return $this->recorder->transaction(function () use ($by, $member, $purpose, $granted, $how, $note) {
+            $consent = $this->recorder->save($by->actor(), new MemberConsent(['church_id' => $member->church_id, 'member_id' => $member->id, 'purpose' => $purpose,
+                'granted' => $granted, 'how' => $how, 'note' => $this->optional($note, 500), 'recorded_by' => $by->id, 'recorded_at' => now()]),
+                $granted ? 'member.consent_given' : 'member.consent_withdrawn');
+            // Without consent for photos, their photo goes.
+            if ($purpose === 'photos' && ! $granted && $member->photo_path) {
+                $this->dropPhoto($by, $member, 'member.photo_removed');
+            }
+
+            return $consent;
+        });
+    }
+
+    /** Their photo (identification, and the photo check when a child is collected): only with consent for photos. */
+    public function setPhoto(User $by, Member $member, UploadedFile $file): Member
+    {
+        $this->mustChange($by, $member);
+        if (! (self::currentConsents($member)['photos']?->granted)) {
+            throw new MemberException('Record their consent for photos first (for a child, the parent or guardian gives it).');
+        }
+        $old = $member->photo_path;
+        $member->photo_path = Photos::store($file, 'members');
+        try {
+            $this->recorder->save($by->actor(), $member, 'member.photo_changed');
+        } catch (\Throwable $e) {
+            Photos::delete($member->photo_path);
+            throw $e;
+        }
+        Photos::delete($old);
+
+        return $member;
+    }
+
+    public function removePhoto(User $by, Member $member): Member
+    {
+        $this->mustChange($by, $member);
+        if (! $member->photo_path) {
+            throw new MemberException('There is no photo to remove.');
+        }
+        $this->dropPhoto($by, $member, 'member.photo_removed');
+
+        return $member;
+    }
+
+    private function dropPhoto(User $by, Member $member, string $action): void
+    {
+        $old = $member->photo_path;
+        $member->photo_path = null;
+        $this->recorder->save($by->actor(), $member, $action);
+        Photos::delete($old);
     }
 
     /** The consent that holds now, per purpose (null = never asked). @return array<string, MemberConsent|null> */
@@ -169,6 +219,9 @@ final class Members
             foreach (Member::PERSONAL as $field) {
                 $member->{$field} = null;
             }
+            $photo = $member->photo_path;
+            $member->photo_path = null;
+            $member->card_code = null;
             $member->first_name = 'Erased';
             $member->last_name = 'record';
             $member->household_id = null;
@@ -184,9 +237,20 @@ final class Members
                 $this->recorder->save($by->actor(), $f, 'follow_up.erased');
             }
             MemberConsent::query()->where('member_id', $member->id)->update(['note' => null]);
+            // Those who could collect them as a child: off the list, with names, phones and photos gone. Names on their
+            // children's check-ins go too.
+            $collectors = ChildCollector::query()->where('child_id', $member->id)->get();
+            foreach ($collectors as $c) {
+                $photos[] = $c->photo_path;
+                $c->fill(['is_active' => false, 'name' => $c->name ? 'Erased' : null, 'phone' => null, 'photo_path' => null, 'photo_agreed_at' => null]);
+                $this->recorder->save($by->actor(), $c, 'child_collector.erased');
+            }
+            $checkins = ChildCheckin::query()->where('child_id', $member->id)->get();
+            ChildCheckin::query()->where('child_id', $member->id)->update(['brought_by_name' => null, 'collector_name' => null]);
             // Bell messages about them (follow-ups) name them: they go.
             DB::table('notifications')->where('data->member_id', $member->id)->delete();
-            $blank = [$member->id => $member, ...$followUps->keyBy('id')->all(), ...MemberConsent::query()->where('member_id', $member->id)->get()->keyBy('id')->all()];
+            $blank = [$member->id => $member, ...$followUps->keyBy('id')->all(), ...MemberConsent::query()->where('member_id', $member->id)->get()->keyBy('id')->all(),
+                ...$collectors->keyBy('id')->all(), ...ChildCheckin::query()->whereIn('id', $checkins->pluck('id'))->get()->keyBy('id')->all()];
 
             if ($household && ! $household->members()->where('status', '!=', 'erased')->exists()) {
                 $household->name = 'Erased household';
@@ -199,6 +263,8 @@ final class Members
                 DB::table('outbox_events')->where('aggregate_id', $id)->update(['payload' => json_encode(
                     ['snapshot' => $model->attributesToArray(), 'meta' => ['erased' => true]], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
             }
+
+            DB::afterCommit(fn () => array_map([Photos::class, 'delete'], [$photo, ...($photos ?? [])]));
 
             return $member;
         });
@@ -298,6 +364,9 @@ final class Members
         }
         if (isset($out['marital_status']) && ! isset(self::MARITAL[$out['marital_status']])) {
             throw new MemberException('Choose a marital status from the list, or leave it empty.');
+        }
+        if (mb_strlen((string) ($out['allergies'] ?? '')) > 255 || mb_strlen((string) ($out['care_notes'] ?? '')) > 1000) {
+            throw new MemberException('Keep allergies to 255 characters and care notes to 1,000.');
         }
         if (isset($out['email']) && ! filter_var($out['email'], FILTER_VALIDATE_EMAIL)) {
             throw new MemberException('That e-mail address does not look right.');

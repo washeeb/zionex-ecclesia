@@ -16,7 +16,8 @@
 - Deny by default; missing scope ≠ global scope. Pastoral notes and prayer requests: need-to-know, reads audited.
 - Personal data (members, households, consent notes, follow-up outcomes) is listed in the model's `auditRedacted()`,
   so it never reaches the audit trail; erasing a person (`Members::erase`) also blanks their outbox snapshots and bell
-  messages. A new personal field goes in both places.
+  messages. A new personal field goes in both places. Card codes, pick-up codes and photo paths stay out of the audit
+  trail too; photos are only kept with consent and are served privately.
 - Church data includes religious belief (Act 843 special category): consent, export and erase on request, masked
   names before any cloud AI.
 - Paid extras (owner 2026-12-08): giving and finance, projects and tasks, inventory, live stream and podcast, member

@@ -131,6 +131,45 @@ Route::prefix('api')->group(function () {
             Route::post('journey-stages/{id}/close', [Api\JourneyStageController::class, 'close'])->whereUuid('id');
             Route::post('journey-stages/{id}/reopen', [Api\JourneyStageController::class, 'reopen'])->whereUuid('id');
 
+            Route::get('members/{id}/photo', [Api\MemberController::class, 'photo'])->whereUuid('id');
+            Route::post('members/{id}/photo', [Api\MemberController::class, 'setPhoto'])->whereUuid('id');
+            Route::delete('members/{id}/photo', [Api\MemberController::class, 'removePhoto'])->whereUuid('id');
+            Route::get('members/{id}/card', [Api\MemberController::class, 'card'])->whereUuid('id');
+            Route::get('members/{id}/collectors', [Api\ChildrenController::class, 'collectors'])->whereUuid('id');
+            Route::post('members/{id}/collectors', [Api\ChildrenController::class, 'addCollector'])->whereUuid('id');
+            Route::post('child-collectors/{id}/remove', [Api\ChildrenController::class, 'removeCollector'])->whereUuid('id');
+            Route::get('child-collectors/{id}/photo', [Api\ChildrenController::class, 'collectorPhoto'])->whereUuid('id');
+
+            // Services, attendance and children's check-in (part 2b).
+            Route::get('service-times', [Api\ServiceController::class, 'times']);
+            Route::post('service-times', [Api\ServiceController::class, 'storeTime']);
+            Route::patch('service-times/{id}', [Api\ServiceController::class, 'updateTime'])->whereUuid('id');
+            Route::post('service-times/{id}/close', [Api\ServiceController::class, 'closeTime'])->whereUuid('id');
+            Route::post('service-times/{id}/reopen', [Api\ServiceController::class, 'reopenTime'])->whereUuid('id');
+            Route::get('services', [Api\ServiceController::class, 'index']);
+            Route::get('services/today', [Api\ServiceController::class, 'today']);
+            Route::post('services', [Api\ServiceController::class, 'store']);
+            Route::get('services/{id}', [Api\ServiceController::class, 'show'])->whereUuid('id');
+            Route::put('services/{id}/headcount', [Api\ServiceController::class, 'headcount'])->whereUuid('id');
+            Route::post('services/{id}/close', [Api\ServiceController::class, 'close'])->whereUuid('id');
+            Route::post('services/{id}/reopen', [Api\ServiceController::class, 'reopen'])->whereUuid('id');
+            Route::get('services/{id}/people', [Api\ServiceController::class, 'people'])->whereUuid('id');
+            Route::post('services/{id}/check-in', [Api\ServiceController::class, 'checkIn'])->whereUuid('id')->middleware('throttle:240,1');
+            Route::post('attendances/{id}/remove', [Api\ServiceController::class, 'removeAttendance'])->whereUuid('id');
+            Route::get('attendance/absent', [Api\ServiceController::class, 'absent']);
+            Route::get('child-rooms', [Api\ChildrenController::class, 'rooms']);
+            Route::post('child-rooms', [Api\ChildrenController::class, 'storeRoom']);
+            Route::patch('child-rooms/{id}', [Api\ChildrenController::class, 'updateRoom'])->whereUuid('id');
+            Route::post('child-rooms/{id}/close', [Api\ChildrenController::class, 'closeRoom'])->whereUuid('id');
+            Route::post('child-rooms/{id}/reopen', [Api\ChildrenController::class, 'reopenRoom'])->whereUuid('id');
+            Route::get('services/{id}/families', [Api\ChildrenController::class, 'families'])->whereUuid('id');
+            Route::post('services/{id}/children', [Api\ChildrenController::class, 'checkIn'])->whereUuid('id');
+            Route::get('services/{id}/labels', [Api\ChildrenController::class, 'labelsFor'])->whereUuid('id');
+            // Codes are short: looking them up and collecting are limited, so nobody can try them all.
+            Route::get('services/{id}/pickup', [Api\ChildrenController::class, 'pickup'])->whereUuid('id')->middleware('throttle:30,1');
+            Route::post('child-checkins/{id}/collect', [Api\ChildrenController::class, 'collect'])->whereUuid('id')->middleware('throttle:30,1');
+            Route::get('children/still-in', [Api\ChildrenController::class, 'stillIn']);
+
             Route::get('audit', [Api\AuditController::class, 'index']);
             Route::get('audit/verify', [Api\AuditController::class, 'verify']);
 

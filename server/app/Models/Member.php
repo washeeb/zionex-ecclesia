@@ -20,9 +20,9 @@ class Member extends Model
     public const HOUSEHOLD_ROLES = ['head' => 'Head', 'spouse' => 'Spouse', 'child' => 'Child', 'relative' => 'Relative', 'other' => 'Other'];
 
     public const PERSONAL = ['first_name', 'last_name', 'other_names', 'gender', 'date_of_birth', 'phone', 'email', 'address', 'occupation',
-        'marital_status', 'invited_by', 'first_visit_on'];
+        'marital_status', 'invited_by', 'first_visit_on', 'allergies', 'care_notes'];
 
-    protected $guarded = ['id', 'version', 'number'];
+    protected $guarded = ['id', 'version', 'number', 'card_code', 'photo_path'];
 
     protected $attributes = ['version' => 1, 'status' => 'active'];
 
@@ -34,7 +34,13 @@ class Member extends Model
     /** Never written to the audit trail, only that they changed. */
     public function auditRedacted(): array
     {
-        return self::PERSONAL;
+        return [...self::PERSONAL, 'card_code', 'photo_path'];
+    }
+
+    /** Age in whole years today, or null without a date of birth. */
+    public function age(): ?int
+    {
+        return $this->date_of_birth?->age;
     }
 
     public function name(): string
@@ -76,5 +82,15 @@ class Member extends Model
     public function followUps(): HasMany
     {
         return $this->hasMany(FollowUp::class);
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
+    public function collectors(): HasMany
+    {
+        return $this->hasMany(ChildCollector::class, 'child_id');
     }
 }

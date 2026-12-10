@@ -27,6 +27,8 @@ final class ExportController
         [$title, $headers, $rows] = match ($list) {
             'members' => $this->members($request),
             'followups' => $this->followUps($request),
+            'services' => $this->services($request),
+            'absent' => $this->absent($request),
             'staff' => $this->staff($request),
             'places' => $this->places($request),
             'departments' => $this->departments($request),
@@ -66,6 +68,26 @@ final class ExportController
 
         return ['Members', ['No.', 'Last name', 'First name', 'Other names', 'Gender', 'Date of birth', 'Phone', 'E-mail', 'Assembly', 'Stage', 'Household', 'Status',
             'First visit'], $rows];
+    }
+
+    /** Services with their figures, with the list's filters. */
+    private function services(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $rows = collect($this->read(ServiceController::class, 'index', $request)['rows'])
+            ->map(fn ($s) => [$s['held_on'], $s['starts_at'] ?? '', $s['name'], $s['unit']['name'], $s['checked_in'], $s['first_timers'], $s['children'],
+                $s['headcount_adults'] ?? '', $s['headcount_children'] ?? '', $s['status'] === 'open' ? 'Open' : 'Closed'])->all();
+
+        return ['Services', ['Date', 'Time', 'Service', 'Assembly', 'Checked in', 'First-timers', 'Children', 'Headcount adults', 'Headcount children', 'Status'], $rows];
+    }
+
+    /** Members not seen for some weeks. */
+    private function absent(Request $request): array
+    {
+        $data = $this->read(ServiceController::class, 'absent', $request);
+        $rows = collect($data['rows'])->map(fn ($m) => [$m['reference'], $m['name'], $m['phone'] ?? '', $m['unit'], $m['stage'], $m['last_seen']])->all();
+
+        return ["Not seen for {$data['weeks']} weeks", ['No.', 'Name', 'Phone', 'Assembly', 'Stage', 'Last seen'], $rows];
     }
 
     private function followUps(Request $request): array

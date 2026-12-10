@@ -4,6 +4,12 @@ import { type ReactNode } from 'react'
 import { ZOE } from './brand'
 import { Shell } from './components/Shell'
 import { Account } from './pages/Account'
+import { AttendanceReportPage } from './pages/attendance/AttendanceReport'
+import { AttendanceSetupPage } from './pages/attendance/AttendanceSetup'
+import { CheckInPage } from './pages/attendance/CheckIn'
+import { ChildrenPage } from './pages/attendance/Children'
+import { ServiceDetail } from './pages/attendance/ServiceDetail'
+import { ServicesPage } from './pages/attendance/Services'
 import { Audit } from './pages/Audit'
 import { ChurchDetailsPage } from './pages/ChurchDetails'
 import { DepartmentsPage } from './pages/Departments'
@@ -35,6 +41,11 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/members': { render: () => <MembersPage /> },
   '/follow-ups': { render: () => <FollowUpsPage /> },
   '/journey': { render: () => <JourneyPage />, narrow: true },
+  '/check-in': { render: () => <CheckInPage /> },
+  '/children': { render: () => <ChildrenPage /> },
+  '/services': { render: () => <ServicesPage /> },
+  '/attendance-report': { render: () => <AttendanceReportPage /> },
+  '/attendance-setup': { render: () => <AttendanceSetupPage /> },
   '/staff': { render: () => <StaffPage /> },
   '/roles': { render: () => <RolesPage /> },
   '/licence': { render: () => <LicencePage />, narrow: true },
@@ -52,9 +63,11 @@ function Screens({ dark }: { dark: boolean }) {
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
   if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
-  // One record's own page: /members/<id>.
+  // One record's own page: /members/<id>, /services/<id>.
   const member = path.match(/^\/members\/([0-9a-f-]{36})$/)
-  const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
+  const service = path.match(/^\/services\/([0-9a-f-]{36})$/)
+  const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false }
+    : service ? { render: () => <ServiceDetail id={service[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
 
   return (
     <Shell dark={dark}>

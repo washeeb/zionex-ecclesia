@@ -4,6 +4,8 @@ use App\Domain\Church\ChurchStructure;
 use App\Domain\Licensing\Licence;
 use App\Domain\Staff\StaffService;
 use App\Models\Church;
+use App\Models\JourneyStage;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -53,6 +55,30 @@ function withOwner(array $licence = []): array
     $owner = app(StaffService::class)->firstSuperAdmin($church, 'Rev. Owner', 'owner@example.test', 'Owner-password-1');
 
     return [$church, $owner];
+}
+
+// Shared by the members and attendance tests.
+
+/** Head office > Tamale district > Lamashegu assembly; Bolgatanga assembly beside it under head office. */
+function churchWithAssemblies(): array
+{
+    [$church, $owner] = withOwner();
+    $s = app(ChurchStructure::class);
+    $district = $s->add($owner->actor(), $church->headOffice(), 'district', 'Tamale District');
+    $lamashegu = $s->add($owner->actor(), $district, 'assembly', 'Lamashegu Assembly');
+    $bolga = $s->add($owner->actor(), $church->headOffice(), 'assembly', 'Bolgatanga Assembly');
+
+    return [$church, $owner, $district, $lamashegu, $bolga];
+}
+
+function stage(string $key): JourneyStage
+{
+    return JourneyStage::query()->where('key', $key)->firstOrFail();
+}
+
+function staffWith(User $owner, string $role, $at, string $email): User
+{
+    return app(StaffService::class)->add($owner, ucfirst(strtok($email, '@')), $email, 'Staff-password-1', $role, $at);
 }
 
 /** Codes "sent" by message in a test, newest last. */

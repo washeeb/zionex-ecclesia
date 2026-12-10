@@ -53,7 +53,45 @@ export type MemberFull = MemberRow & {
   housemates: MemberRow[]; milestones: { stage: string; on: string; by: string | null }[]
   consents: { purpose: string; label: string; granted: boolean | null; how: string | null; on: string | null }[]
   consent_history: { purpose: string; granted: boolean; how: string; note: string | null; on: string; by: string | null }[]
-  follow_ups: FollowUpBrief[]; can: { change: boolean; erase: boolean }
+  follow_ups: FollowUpBrief[]
+  allergies: string | null; care_notes: string | null; photo: string | null; has_card: boolean; is_child: boolean; collectors: Collector[]
+  attendance: { service_id: string; name: string; held_on: string; how: string }[]
+  can: { change: boolean; erase: boolean; card: boolean; collectors: boolean }
+}
+export type Collector = { id: string; name: string; relationship: string; phone: string | null; member_id: string | null; photo: string | null }
+
+// Part 2b: services, check-in and children's check-in.
+export type ServiceRow = {
+  id: string; name: string; held_on: string; starts_at: string | null; status: 'open' | 'closed'; unit: { id: string; name: string }; has_children: boolean
+  checked_in: number; children: number; first_timers: number; headcount_adults: number | null; headcount_children: number | null; headcount: number | null
+}
+export type ChildIn = {
+  id: string; status: 'in' | 'collected'; at: string; collected_at: string | null
+  child: { id: string; name: string; first_name: string; age: number | null; allergies: string | null; care_notes: string | null; photo: string | null }
+  room: string; brought_by: string | null; brought_by_photo: string | null; collected_by_name: string | null; code_matched: boolean | null; wrong_codes: number
+  service: { id: string; label: string } | null; collectors?: Collector[]
+}
+export type ServiceFull = ServiceRow & {
+  closed_at: string | null; closed_by: string | null
+  attendees: { id: string; member: { id: string; name: string; reference: string; stage: string; first_visit: boolean }; how: string; at: string; by: string | null; removed: boolean }[]
+  children_in: ChildIn[]; can: { record: boolean; children: boolean }
+}
+export type Today = {
+  open: ServiceRow[]; to_start: { id: string; name: string; starts_at: string; has_children: boolean; unit: { id: string; name: string } }[]
+  assemblies: { id: string; name: string }[]
+}
+export type Person = { id: string; name: string; reference: string; phone: string | null; unit: string; stage: string; household: string | null; age: number | null; checked_in: boolean }
+export type FamilyChild = {
+  id: string; name: string; first_name: string; reference: string; age: number | null; unit: string; allergies: string | null; care_notes: string | null
+  has_photo: boolean; checked_in: boolean; household: string | null; suggested_room: string | null; adults: { id: string; name: string; email: boolean }[]
+}
+export type Room = { id: string; name: string; min_age: number | null; max_age: number | null; capacity: number | null; is_active: boolean; unit: { id: string; name: string }; can_change: boolean }
+export type ServiceTimeRow = {
+  id: string; name: string; weekday: number; day: string; starts_at: string; has_children: boolean; is_active: boolean; unit: { id: string; name: string }; can_change: boolean
+}
+export type Labels = {
+  service: string; assembly: string; children: { name: string; room: string; code: string; allergies: string | null; at: string }[]
+  parent: { code: string | null; brought_by: string | null; children: string[] }
 }
 export type MemberChoices = {
   assemblies: { id: string; name: string; is_active: boolean; can_add: boolean }[]; places: { id: string; name: string; level: string }[]
