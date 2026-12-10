@@ -18,6 +18,11 @@ import { PrayerChainsPage } from './pages/care/PrayerChains'
 import { ChurchDetailsPage } from './pages/ChurchDetails'
 import { DepartmentsPage } from './pages/Departments'
 import { EventDetail } from './pages/events/EventDetail'
+import { RotaDetail } from './pages/planning/RotaDetail'
+import { RotasPage } from './pages/planning/Rotas'
+import { ServicePlanDetail } from './pages/planning/ServicePlanDetail'
+import { ServicePlansPage } from './pages/planning/ServicePlans'
+import { SongsPage } from './pages/planning/Songs'
 import { EventsPage } from './pages/events/Events'
 import { GroupDetail } from './pages/groups/GroupDetail'
 import { GroupsPage } from './pages/groups/Groups'
@@ -52,6 +57,9 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/follow-ups': { render: () => <FollowUpsPage /> },
   '/journey': { render: () => <JourneyPage />, narrow: true },
   '/events': { render: () => <EventsPage /> },
+  '/service-plans': { render: () => <ServicePlansPage /> },
+  '/rotas': { render: () => <RotasPage /> },
+  '/songs': { render: () => <SongsPage /> },
   '/groups': { render: () => <GroupsPage /> },
   '/ministries': { render: () => <MinistriesPage /> },
   '/leaders': { render: () => <LeadersPage /> },
@@ -80,17 +88,21 @@ function Screens({ dark }: { dark: boolean }) {
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
   if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
-  // One record's own page: /members/<id>, /services/<id>, /care/<id>, /groups/<id>, /events/<id>.
+  // One record's own page: /members/<id>, /services/<id>, /care/<id>, /groups/<id>, /events/<id>, /service-plans/<id>, /rotas/<id>.
   const member = path.match(/^\/members\/([0-9a-f-]{36})$/)
   const service = path.match(/^\/services\/([0-9a-f-]{36})$/)
   const care = path.match(/^\/care\/([0-9a-f-]{36})$/)
   const group = path.match(/^\/groups\/([0-9a-f-]{36})$/)
   const event = path.match(/^\/events\/([0-9a-f-]{36})$/)
+  const plan = path.match(/^\/service-plans\/([0-9a-f-]{36})$/)
+  const rota = path.match(/^\/rotas\/([0-9a-f-]{36})$/)
   const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false }
     : service ? { render: () => <ServiceDetail id={service[1]} />, narrow: false }
     : care ? { render: () => <CareDetail id={care[1]} />, narrow: true }
     : group ? { render: () => <GroupDetail id={group[1]} />, narrow: false }
-    : event ? { render: () => <EventDetail id={event[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
+    : event ? { render: () => <EventDetail id={event[1]} />, narrow: false }
+    : plan ? { render: () => <ServicePlanDetail id={plan[1]} />, narrow: false }
+    : rota ? { render: () => <RotaDetail id={rota[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
 
   return (
     <Shell dark={dark}>
