@@ -4,9 +4,11 @@ use App\Http\Controllers\Api;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PasskeySignInController;
 use App\Http\Controllers\SignInController;
+use App\Http\Controllers\StopLinkController;
 use App\Http\Controllers\TwoStepSetupController;
 use App\Http\Middleware\EnsureTwoStep;
 use App\Http\Middleware\SignOutWhenIdle;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 use Spatie\LaravelPasskeys\Http\Controllers\GeneratePasskeyAuthenticationOptionsController;
 
@@ -19,6 +21,11 @@ Route::get('/app/{path?}', function () {
 
     return response()->file($index, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=UTF-8']);
 })->where('path', '.*');
+
+// The link at the foot of e-mails to members (part 6a): signed, so it needs no sign-in and no form token.
+Route::get('m/stop/{recipient}', [StopLinkController::class, 'show'])->whereUuid('recipient')->middleware(['signed', 'throttle:30,1'])->name('messages.stop');
+Route::post('m/stop/{recipient}', [StopLinkController::class, 'stop'])->whereUuid('recipient')->middleware(['signed', 'throttle:30,1'])
+    ->withoutMiddleware(ValidateCsrfToken::class);
 
 // Staff sign-in (JSON, session cookie). The back office (part 1c) calls these.
 Route::prefix('auth')->group(function () {
@@ -218,6 +225,27 @@ Route::prefix('api')->group(function () {
             Route::post('rotas/{id}/fill', [Api\PlanningController::class, 'fill'])->whereUuid('id');
             Route::put('rota-slots/{id}/status', [Api\PlanningController::class, 'slotStatus'])->whereUuid('id');
             Route::post('rota-slots/{id}/remove', [Api\PlanningController::class, 'removeSlot'])->whereUuid('id');
+
+            // Messages to members (part 6a).
+            Route::get('messages', [Api\MessageController::class, 'index']);
+            Route::get('messages/options', [Api\MessageController::class, 'options']);
+            Route::get('messages/people', [Api\MessageController::class, 'people']);
+            Route::post('messages/preview', [Api\MessageController::class, 'preview']);
+            Route::post('messages', [Api\MessageController::class, 'store'])->middleware('throttle:30,1');
+            Route::get('messages/{id}', [Api\MessageController::class, 'show'])->whereUuid('id');
+            Route::get('messages/{id}/recipients', [Api\MessageController::class, 'recipients'])->whereUuid('id');
+            Route::post('messages/{id}/cancel', [Api\MessageController::class, 'cancel'])->whereUuid('id');
+            Route::post('messages/{id}/retry', [Api\MessageController::class, 'retry'])->whereUuid('id');
+            Route::get('message-settings', [Api\MessageController::class, 'settings']);
+            Route::put('message-settings', [Api\MessageController::class, 'saveSettings']);
+            Route::post('message-settings/test', [Api\MessageController::class, 'testSms'])->middleware('throttle:5,1');
+            Route::get('message-settings/balance', [Api\MessageController::class, 'balance'])->middleware('throttle:10,1');
+            Route::get('message-templates', [Api\MessageController::class, 'templates']);
+            Route::post('message-templates', [Api\MessageController::class, 'saveTemplate']);
+            Route::patch('message-templates/{id}', [Api\MessageController::class, 'saveTemplate'])->whereUuid('id');
+            Route::get('message-stops', [Api\MessageController::class, 'stopped']);
+            Route::post('message-stops', [Api\MessageController::class, 'stop']);
+            Route::post('message-stops/{id}/remove', [Api\MessageController::class, 'unstop'])->whereUuid('id');
 
             // Groups and ministries (part 4).
             Route::get('groups/{id}', [Api\GroupController::class, 'show'])->whereUuid('id');

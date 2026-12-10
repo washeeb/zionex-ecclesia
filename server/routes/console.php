@@ -2,10 +2,12 @@
 
 use App\Domain\Church\ChurchStructure;
 use App\Domain\Licensing\Licence;
+use App\Domain\Messages\Messaging;
 use App\Domain\Staff\StaffException;
 use App\Domain\Staff\StaffService;
 use App\Models\Church;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Licensing\LicenseException;
 
@@ -83,3 +85,15 @@ Artisan::command('licence:activate {key}', function (Licence $licence) {
     }
     $this->info("Licence for {$p['customer']} activated, until {$p['expires_at']}.");
 })->purpose('Enter the licence key from SyncLytics');
+
+// Messages (part 6a): send those that are due, and ask the SMS provider what became of those sent. The server's
+// scheduler runs it every minute (cron: * * * * * php artisan schedule:run).
+Artisan::command('zoe:messages', function (Messaging $messaging) {
+    $sent = $messaging->sendDue();
+    $settled = $messaging->checkDeliveries();
+    if ($sent || $settled) {
+        $this->line("Messages sent: {$sent}; delivery reports: {$settled}.");
+    }
+})->purpose('Send messages that are due and collect delivery reports');
+
+Schedule::command('zoe:messages')->everyMinute()->withoutOverlapping(10);
