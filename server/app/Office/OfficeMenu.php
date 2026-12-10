@@ -3,6 +3,8 @@
 namespace App\Office;
 
 use App\Models\PrayerChain;
+use App\Models\Project;
+use App\Models\ProjectTask;
 use App\Models\User;
 use App\Security\Authorizer;
 
@@ -22,6 +24,10 @@ final class OfficeMenu
         $top = $this->authz->rank($me) >= 80;
         // Being on a prayer chain is what lets someone read its requests, whatever their roles.
         $onChain = PrayerChain::query()->where('is_active', true)->whereHas('users', fn ($u) => $u->where('users.id', $me->id))->exists();
+
+        // Leading a project or being given a task is what lets someone see it, whatever their roles (paid extra `projects`).
+        $projectsOn = Authorizer::licensed('projects.view');
+        $myTasks = $projectsOn && (ProjectTask::query()->where('assignee_id', $me->id)->exists() || Project::query()->where('lead_id', $me->id)->exists());
 
         $page = fn (bool $show, string $label, string $url, array $words = []) => $show ? ['label' => $label, 'url' => $url, 'words' => $words] : null;
         $group = fn (string $label, array $items) => ['label' => $label, 'items' => array_values(array_filter($items))];
@@ -110,6 +116,12 @@ final class OfficeMenu
                     $page($any('finance.view', 'finance.manage'), 'Money accounts and rules', '/money-accounts', ['bank', 'cash box', 'MoMo wallet', 'categories', 'approval limit', 'remittance share']),
                 ]),
             ]),
+            $tab('Projects', 'todo', [
+                $group('Projects', [
+                    $page($any('projects.view', 'projects.manage') || $myTasks, 'Projects', '/projects', ['building', 'programme', 'outreach', 'tasks', 'progress', 'committee']),
+                    $page($any('projects.view', 'projects.manage') || $myTasks, 'My tasks', '/my-tasks', ['to do', 'assigned', 'due', 'work']),
+                ]),
+            ]),
             $tab('Care', 'care', [
                 $group('Pastoral care', [
                     $page($any('care.view', 'care.manage'), 'Care cases', '/care', ['pastoral', 'visits', 'welfare', 'hospital', 'bereavement', 'counselling']),
@@ -154,6 +166,9 @@ final class OfficeMenu
                 $page($any('giving.record'), 'Pledge', '/pledges?new=1'),
                 $page($any('finance.manage'), 'Income or expense', '/cash-book?new=1'),
                 $page($any('finance.manage'), 'Remittance', '/remittances?new=1'),
+            ]),
+            $group('Projects', [
+                $page($any('projects.manage'), 'Project', '/projects?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),

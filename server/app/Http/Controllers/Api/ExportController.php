@@ -6,6 +6,7 @@ use App\Models\FinanceEntry;
 use App\Models\FollowUp;
 use App\Models\Gift;
 use App\Models\Member;
+use App\Models\ProjectTask;
 use App\Support\Spreadsheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -48,6 +49,8 @@ final class ExportController
             'cashbook' => $this->cashBook($request),
             'onlinepayments' => $this->onlinePayments($request),
             'receipts' => $this->receipts($request),
+            'projects' => $this->projects($request),
+            'tasks' => $this->projectTasks($request),
             default => abort(404),
         };
         DB::transaction(fn () => app(AuditLog::class)->recordRef($this->me($request)->actor(), 'export.made', 'list', null,
@@ -189,6 +192,31 @@ final class ExportController
     }
 
     /** The JSON a screen's own controller gives this person. */
+    private function projects(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $data = $this->read(ProjectController::class, 'index', $request);
+        $rows = collect($data['rows'])->map(fn ($p) => [$p['number'], $p['name'], $data['kinds'][$p['kind']] ?? $p['kind'], $data['statuses'][$p['status']] ?? $p['status'],
+            $p['unit']['name'], $p['department']['name'] ?? '', $p['lead']['name'] ?? '', $p['starts_on'] ?? '', $p['due_on'] ?? '',
+            $p['budget_minor'] !== null ? round($p['budget_minor'] / 100, 2) : '', $p['currency'], $p['progress']['done'], $p['progress']['total']])->all();
+
+        return ['Projects', ['No.', 'Project', 'Kind', 'Status', 'Place', 'Department', 'Lead', 'Starts', 'Due', 'Budget', 'Currency', 'Tasks done', 'Tasks'], $rows];
+    }
+
+    /** One project's tasks (project_id), or the person's own (no project_id). */
+    private function projectTasks(Request $request): array
+    {
+        $id = $request->validate(['project_id' => 'nullable|uuid'])['project_id'] ?? null;
+        $request->merge(['all' => true, 'status' => $id ? null : 'all']);
+        $data = $id ? App::call([app(ProjectController::class), 'tasks'], ['request' => $request, 'id' => $id])->getData(true)
+            : $this->read(ProjectController::class, 'mine', $request);
+        $labels = ProjectTask::STATUSES;
+        $rows = collect($data['rows'])->map(fn ($t) => [$t['project']['number'] ?? $data['project']['number'], $t['project']['name'] ?? $data['project']['name'], $t['title'],
+            $t['assignee']['name'] ?? '', $t['due_on'] ?? '', $labels[$t['status']] ?? $t['status'], $t['done_by'] ?? '', $t['notes'] ?? ''])->all();
+
+        return [$id ? 'Project tasks' : 'My tasks', ['Project no.', 'Project', 'Task', 'Given to', 'Due', 'Status', 'Done by', 'Notes'], $rows];
+    }
+
     private function read(string $controller, string $method, Request $request): array
     {
         return App::call([app($controller), $method], ['request' => $request])->getData(true);
