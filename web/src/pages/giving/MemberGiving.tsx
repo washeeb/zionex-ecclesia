@@ -2,12 +2,12 @@ import { Button, Select } from '@fluentui/react-components'
 import { PrintRegular } from '@fluentui/react-icons'
 import { Card, useLoad } from '@washeeb/zionex-office-ui'
 import { useState } from 'react'
-import { get } from '../../api'
+import { get, post } from '../../api'
 import { printSheet } from '../../components/sheet'
 import { ErrorBar, useUi } from '../../components/ui'
 import { money } from '../events/Events'
 import type { Named } from '../messages/types'
-import { RecordGift, useGivingOptions } from './Gifts'
+import { RecordGift, SendDialog, useGivingOptions } from './Gifts'
 import { TakePledge } from './Pledges'
 
 type Statement = { member: string; number: number | null; year: number; currency: string; total_minor: number; church: string
@@ -21,7 +21,8 @@ export function MemberGiving({ member, record }: { member: Named; record: boolea
   const now = new Date().getFullYear()
   const [year, setYear] = useState(now)
   const [tick, setTick] = useState(0)
-  const [adding, setAdding] = useState<'gift' | 'pledge' | null>(null)
+  const [adding, setAdding] = useState<'gift' | 'pledge' | 'send' | null>(null)
+  const [sent, setSent] = useState(false)
   const { data: o } = useGivingOptions()
   const { data: s, error } = useLoad(() => get<Statement>(`/api/members/${member.id}/statement?year=${year}`), [member.id, year, tick])
   const print = () => s && printSheet(`Giving statement ${s.year}`, [s.church, `${s.member}`, `Total: ${money(s.total_minor, s.currency)}`],
@@ -34,10 +35,14 @@ export function MemberGiving({ member, record }: { member: Named; record: boolea
         {[now, now - 1, now - 2, now - 3].map((y) => <option key={y} value={y}>{y}</option>)}
       </Select>
       {s && s.gifts.length > 0 && <Button size="small" icon={<PrintRegular />} onClick={print}>Statement</Button>}
+      {record && s && s.gifts.length > 0 && <Button size="small" onClick={() => { setSent(false); setAdding('send') }}>Send statement…</Button>}
       {record && o && o.funds.some((f) => f.is_active) && <Button size="small" onClick={() => setAdding('gift')}>Record a gift</Button>}
       {record && o && o.funds.some((f) => f.is_active) && <Button size="small" onClick={() => setAdding('pledge')}>Pledge</Button>}
     </div>}>
       <ErrorBar error={error} />
+      {sent && <p role="status" style={{ marginTop: 0 }}>The {year} statement is on its way.</p>}
+      {adding === 'send' && <SendDialog title={`Send the ${year} statement`} typed={false} onClose={() => setAdding(null)}
+        onSend={async (channel) => { await post(`/api/members/${member.id}/send-statement`, { channel, year }); setSent(true) }} />}
       {s && (s.gifts.length === 0 ? <p className={ui.muted} style={{ margin: 0 }}>No giving recorded in {year}.</p> : (
         <div className={ui.form}>
           <strong>{money(s.total_minor, s.currency)} in {year}</strong>

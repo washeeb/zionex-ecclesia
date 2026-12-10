@@ -311,6 +311,15 @@ Route::prefix('api')->group(function () {
             Route::post('online-payments/{id}/check', [Api\PaymentController::class, 'check'])->whereUuid('id');
             Route::post('event-registrations/{id}/pay-link', [Api\EventController::class, 'payLink'])->whereUuid('id');
 
+            // Receipts and statements by SMS or e-mail (part 7d).
+            Route::get('receipt-settings', [Api\ReceiptController::class, 'settings']);
+            Route::put('receipt-settings', [Api\ReceiptController::class, 'saveSettings']);
+            Route::get('receipts', [Api\ReceiptController::class, 'index']);
+            Route::post('receipts/{id}/again', [Api\ReceiptController::class, 'again'])->whereUuid('id');
+            Route::post('giving/{id}/send-receipt', [Api\ReceiptController::class, 'sendGift'])->whereUuid('id')->middleware('throttle:30,1');
+            Route::post('members/{member}/send-statement', [Api\ReceiptController::class, 'sendStatement'])->whereUuid('member')->middleware('throttle:30,1');
+            Route::post('statements/send', [Api\ReceiptController::class, 'sendStatements'])->middleware('throttle:5,1');
+
             // Notices and automatic reminders (part 6b).
             Route::get('message-reminders', [Api\MessageController::class, 'reminders']);
             Route::put('message-reminders/{kind}', [Api\MessageController::class, 'saveReminder'])->whereIn('kind', ['rota', 'event', 'birthday']);

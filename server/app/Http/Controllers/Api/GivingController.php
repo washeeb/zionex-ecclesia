@@ -58,12 +58,12 @@ final class GivingController
         $me = $this->me($request);
         $f = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date', 'fund_id' => 'nullable|uuid', 'unit_id' => 'nullable|uuid',
             'method' => 'nullable|string|max:8', 'member_id' => 'nullable|uuid', 'q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1',
-            'per_page' => 'nullable|integer|min:1|max:200']);
+            'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean']);
         $query = $this->filtered($giving->visible($me), $f);
         $total = (clone $query)->count();
         $sum = (int) (clone $query)->sum('amount_minor');
-        $per = $f['per_page'] ?? 50;
-        $page = $f['page'] ?? 1;
+        $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
+        $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $manage = app(Authorizer::class)->reach($me, 'giving.record');
         $rows = $query->with('fund:id,name', 'unit:id,name', 'member:id,first_name,last_name,number', 'recorder:id,name')->withExists('reversal')
             ->orderByDesc('given_on')->orderByDesc('created_at')->offset(($page - 1) * $per)->limit($per)->get();
@@ -109,8 +109,8 @@ final class GivingController
         $places = array_unique([...$authz->reach($me, 'giving.view'), ...$authz->reach($me, 'giving.record')]);
         $query = OfferingCount::query()->where('church_id', $me->church_id)->whereIn('unit_id', $places)->where('status', $f['status'] ?? 'open');
         $total = (clone $query)->count();
-        $per = $f['per_page'] ?? 50;
-        $page = $f['page'] ?? 1;
+        $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
+        $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $rows = $query->with('unit:id,name', 'counter:id,name', 'confirmer:id,name')->orderByDesc('counted_on')->orderByDesc('created_at')
             ->offset(($page - 1) * $per)->limit($per)->get();
 
@@ -151,13 +151,13 @@ final class GivingController
     {
         $me = $this->me($request);
         $f = $request->validate(['status' => 'nullable|in:open,cancelled', 'member_id' => 'nullable|uuid', 'q' => 'nullable|string|max:100',
-            'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200']);
+            'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean']);
         $query = Pledge::query()->where('church_id', $me->church_id)->whereIn('unit_id', $authz->reach($me, 'giving.view'))->where('status', $f['status'] ?? 'open')
             ->when($f['member_id'] ?? null, fn ($q, $v) => $q->where('member_id', $v))
             ->when($f['q'] ?? null, fn ($q, $v) => $q->whereHas('member', fn ($m) => $m->whereRaw("concat(first_name, ' ', last_name) ilike ?", ['%'.addcslashes($v, '%_\\').'%'])));
         $total = (clone $query)->count();
-        $per = $f['per_page'] ?? 50;
-        $page = $f['page'] ?? 1;
+        $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
+        $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $manage = $authz->reach($me, 'giving.record');
         $rows = $query->with('member:id,first_name,last_name,number', 'fund:id,name')->withSum('gifts', 'amount_minor')
             ->orderBy('due_on')->orderByDesc('pledged_on')->offset(($page - 1) * $per)->limit($per)->get();

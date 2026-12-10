@@ -2,7 +2,7 @@ import { Badge, Button, Checkbox, Field, Input, Select, Tab, TabList } from '@fl
 import { DataTable, Pager, useLoad, type Column } from '@washeeb/zionex-office-ui'
 import { useEffect, useState } from 'react'
 import { get, post, put } from '../../api'
-import { ErrorBar, Loading, PageHeader, useUi } from '../../components/ui'
+import { ErrorBar, ListBar, Loading, PageHeader, useUi } from '../../components/ui'
 import { useQuery } from '../../router'
 import { money } from '../events/Events'
 
@@ -45,6 +45,7 @@ export function OnlinePaymentsPage() {
       <TabList selectedValue={status} onTabSelect={(_, d) => { setStatus(String(d.value)); setPage(1) }}>
         <Tab value="">All</Tab><Tab value="paid">Paid</Tab><Tab value="pending">Waiting</Tab><Tab value="mismatch">Amount differs</Tab><Tab value="failed">Not paid</Tab>
       </TabList>
+      <ListBar name="online-payments" total={data?.total ?? null} exportList="onlinepayments" exportQuery={params.toString()} />
       <div className={ui.card}>
         <DataTable label="Online payments" columns={columns} rows={data?.rows ?? []} loading={loading} minWidth={760} empty="No online payments here." />
         {data && data.total > 0 && <Pager page={page} per={per} total={data.total} options={[25, 50, 100]} onPage={setPage} onPer={(n) => { setPer(n); setPage(1) }} />}

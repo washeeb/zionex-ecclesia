@@ -61,6 +61,25 @@ describe('giving', () => {
     expect(await screen.findByText(/Reverse/)).toBeTruthy()
   })
 
+  it('does not let a gift "from a member" go in as anonymous when no member is chosen', async () => {
+    window.history.replaceState({}, '', '/app/giving')
+    sessionStorage.clear()
+    const sent = server({ ...base, 'GET /api/giving': [200, { rows: [], total: 0, sum_minor: 0 }], 'POST /api/giving': [201, { id: 'g1' }],
+      'GET /api/giving/people': [200, { rows: [{ id: 'm1', name: 'Ama Mensah', number: 'M00001', unit: 'Lamashegu Assembly' }] }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Record a gift' }))
+    // A name typed in the search but never chosen from the list.
+    const search = await screen.findByPlaceholderText('Name, number or phone')
+    search.focus()
+    fireEvent.change(search, { target: { value: 'Ama' } })
+    const amount = screen.getByLabelText(/^Amount/)
+    amount.focus()
+    fireEvent.change(amount, { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Record it' }))
+    expect(await screen.findByText('Choose the member, or pick "Anonymous".')).toBeTruthy()
+    expect(sent.some((s) => s.method === 'POST')).toBe(false)
+  })
+
   it('adds up the notes and coins and says when they differ from the funds', async () => {
     window.history.replaceState({}, '', `/app/offering-counts/${CID}`)
     sessionStorage.clear()

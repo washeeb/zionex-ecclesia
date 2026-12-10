@@ -96,7 +96,7 @@ export function CashBookPage() {
       <TabList selectedValue={status} onTabSelect={(_, d) => { setStatus(d.value as Entry['status']); setPage(1) }}>
         <Tab value="posted">Posted</Tab><Tab value="waiting">Waiting for approval</Tab><Tab value="rejected">Turned down</Tab>
       </TabList>
-      <ListBar q={q} onQ={(v) => { setQ(v); setPage(1) }} label="Find who, reference or note" name="cash-book" total={data?.total ?? null}>
+      <ListBar q={q} onQ={(v) => { setQ(v); setPage(1) }} label="Find who, reference or note" name="cash-book" total={data?.total ?? null} exportList="cashbook" exportQuery={params.toString()}>
         <Field label="Account"><Select value={account} onChange={(_, x) => { setAccount(x.value); setPage(1) }}>
           <option value="">All accounts</option>{(o?.accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.unit.name}</option>)}
         </Select></Field>

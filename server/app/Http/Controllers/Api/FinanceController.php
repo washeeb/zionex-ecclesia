@@ -51,7 +51,7 @@ final class FinanceController
         $me = $this->me($request);
         $f = $request->validate(['status' => 'nullable|in:posted,waiting,rejected', 'account_id' => 'nullable|uuid', 'kind' => 'nullable|string|max:12',
             'category_id' => 'nullable|uuid', 'from' => 'nullable|date', 'to' => 'nullable|date', 'q' => 'nullable|string|max:100',
-            'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200']);
+            'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean']);
         $query = $finance->visible($me)->where('status', $f['status'] ?? 'posted')
             ->when($f['account_id'] ?? null, fn ($q, $v) => $q->where('money_account_id', $v))->when($f['kind'] ?? null, fn ($q, $v) => $q->where('kind', $v))
             ->when($f['category_id'] ?? null, fn ($q, $v) => $q->where('category_id', $v))
@@ -62,8 +62,8 @@ final class FinanceController
             });
         $total = (clone $query)->count();
         $sum = (int) (clone $query)->sum('amount_minor');
-        $per = $f['per_page'] ?? 50;
-        $page = $f['page'] ?? 1;
+        $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
+        $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $manage = $authz->reach($me, 'finance.manage');
         $approve = $authz->reach($me, 'finance.approve');
         $reversed = FinanceEntry::query()->whereNotNull('reverses_id')->pluck('reverses_id')->flip();

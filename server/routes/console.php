@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Church\ChurchStructure;
+use App\Domain\Giving\Receipts;
 use App\Domain\Licensing\Licence;
 use App\Domain\Messages\Messaging;
 use App\Domain\Messages\Reminders;
@@ -111,3 +112,13 @@ Artisan::command('zoe:payments', function (OnlinePayments $payments) {
 })->purpose('Check online payments still waiting with the provider');
 
 Schedule::command('zoe:payments')->everyFiveMinutes()->withoutOverlapping(10);
+
+// Receipts and giving statements by SMS or e-mail (part 7d).
+Artisan::command('zoe:receipts', function (Receipts $receipts) {
+    $n = $receipts->sendDue();
+    if ($n) {
+        $this->line("Receipts and statements sent: {$n}.");
+    }
+})->purpose('Send receipts and giving statements waiting to go');
+
+Schedule::command('zoe:receipts')->everyMinute()->withoutOverlapping(10);
