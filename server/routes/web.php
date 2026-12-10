@@ -170,6 +170,33 @@ Route::prefix('api')->group(function () {
             Route::post('child-checkins/{id}/collect', [Api\ChildrenController::class, 'collect'])->whereUuid('id')->middleware('throttle:30,1');
             Route::get('children/still-in', [Api\ChildrenController::class, 'stillIn']);
 
+            // Pastoral care and prayer requests (part 3).
+            Route::get('care-cases', [Api\CareController::class, 'index']);
+            Route::get('care-cases/options', [Api\CareController::class, 'options']);
+            Route::get('care-cases/carers', [Api\CareController::class, 'carers']);
+            Route::post('care-cases', [Api\CareController::class, 'store']);
+            Route::get('care-cases/{id}', [Api\CareController::class, 'show'])->whereUuid('id');
+            Route::patch('care-cases/{id}', [Api\CareController::class, 'update'])->whereUuid('id');
+            Route::post('care-cases/{id}/carers', [Api\CareController::class, 'give'])->whereUuid('id');
+            Route::post('care-carers/{id}/remove', [Api\CareController::class, 'takeOff'])->whereUuid('id');
+            Route::post('care-cases/{id}/notes', [Api\CareController::class, 'note'])->whereUuid('id');
+            Route::post('care-cases/{id}/close', [Api\CareController::class, 'close'])->whereUuid('id');
+            Route::post('care-cases/{id}/reopen', [Api\CareController::class, 'reopen'])->whereUuid('id');
+            Route::get('prayer-requests', [Api\PrayerController::class, 'index']);
+            Route::get('prayer-requests/options', [Api\PrayerController::class, 'options']);
+            Route::post('prayer-requests', [Api\PrayerController::class, 'store']);
+            Route::post('prayer-requests/{id}/prayed', [Api\PrayerController::class, 'prayed'])->whereUuid('id');
+            Route::post('prayer-requests/{id}/answered', [Api\PrayerController::class, 'answered'])->whereUuid('id');
+            Route::post('prayer-requests/{id}/close', [Api\PrayerController::class, 'close'])->whereUuid('id');
+            Route::post('prayer-requests/{id}/care-case', [Api\PrayerController::class, 'toCase'])->whereUuid('id');
+            Route::get('prayer-chains', [Api\PrayerController::class, 'chains']);
+            Route::get('prayer-chains/people', [Api\PrayerController::class, 'people']);
+            Route::post('prayer-chains', [Api\PrayerController::class, 'storeChain']);
+            Route::patch('prayer-chains/{id}', [Api\PrayerController::class, 'renameChain'])->whereUuid('id');
+            Route::post('prayer-chains/{id}/close', [Api\PrayerController::class, 'closeChain'])->whereUuid('id');
+            Route::post('prayer-chains/{id}/reopen', [Api\PrayerController::class, 'reopenChain'])->whereUuid('id');
+            Route::put('prayer-chains/{id}/members', [Api\PrayerController::class, 'chainMembers'])->whereUuid('id');
+
             Route::get('audit', [Api\AuditController::class, 'index']);
             Route::get('audit/verify', [Api\AuditController::class, 'verify']);
 

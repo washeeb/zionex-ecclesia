@@ -216,5 +216,5 @@ it('puts members on the menu, in Create, and exports the list as the person sees
 
     $csv = $this->actingAs($pastor)->get('/api/export/members?format=csv')->assertOk()->getContent();
     expect($csv)->toContain('Mensah')->not->toContain('Atia');
-    $this->actingAs($pastor)->getJson('/api/roles')->assertJsonFragment(['key' => 'members.erase'])->assertJsonMissing(['key' => 'care.view']);
+    $this->actingAs($pastor)->getJson('/api/roles')->assertJsonFragment(['key' => 'members.erase'])->assertJsonMissing(['key' => 'events.view']);
 });

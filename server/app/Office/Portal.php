@@ -2,8 +2,10 @@
 
 namespace App\Office;
 
+use App\Domain\Care\Cases;
 use App\Domain\Licensing\Licence;
 use App\Models\Attendance;
+use App\Models\CareCase;
 use App\Models\ChildCheckin;
 use App\Models\ChurchGroup;
 use App\Models\ChurchUnit;
@@ -20,7 +22,7 @@ use App\Security\Authorizer;
  */
 final class Portal
 {
-    public function __construct(private readonly Authorizer $authz, private readonly Licence $licence) {}
+    public function __construct(private readonly Authorizer $authz, private readonly Licence $licence, private readonly Cases $cases) {}
 
     /** @return list<array{label: string, count: int, url: string, urgent: bool}> */
     public function reminders(User $me): array
@@ -64,6 +66,18 @@ final class Portal
                 ->where('status', 'open')->whereDate('held_on', '<', today())->count();
             $out[] = ['label' => 'Services from earlier days still open', 'count' => $open, 'url' => '/services?status=open', 'urgent' => false];
         }
+        $due = CareCase::query()->where('status', 'open')->whereDate('next_contact_on', '<=', today())
+            ->whereHas('carers', fn ($c) => $c->whereNull('removed_at')->where('user_id', $me->id))->count();
+        if ($due > 0 || $this->authz->holdsAnywhere($me, 'care.view')) {
+            $out[] = ['label' => 'Your care visits and calls due', 'count' => $due, 'url' => '/care?due=1', 'urgent' => $due > 0];
+        }
+        if ($this->authz->holdsAnywhere($me, 'care.manage')) {
+            $nobody = CareCase::query()->where('church_id', $me->church_id)->where('status', 'open')->where('confidential', false)
+                ->whereIn('unit_id', $this->authz->reach($me, 'care.manage'))->whereDoesntHave('carers', fn ($c) => $c->whereNull('removed_at'));
+            $count = (clone $nobody)->count();
+            $out[] = ['label' => 'Care cases nobody is caring for', 'count' => $count, 'url' => '/care?scope=all&unassigned=1',
+                'urgent' => (clone $nobody)->where('urgent', true)->exists()];
+        }
         $unread = $me->unreadNotifications()->count();
         $out[] = ['label' => 'Unread notifications', 'count' => $unread, 'url' => '/', 'urgent' => false];
 
@@ -100,6 +114,9 @@ final class Portal
             $services = Service::query()->where('church_id', $church)->whereIn('unit_id', $this->authz->reach($me, 'attendance.view'))->whereDate('held_on', '>=', $since);
             $out[] = ['label' => 'Checked in, last 7 days', 'url' => '/services?from='.$since,
                 'value' => Attendance::query()->whereNull('removed_at')->whereIn('service_id', (clone $services)->select('id'))->count()];
+        }
+        if ($this->authz->holdsAnywhere($me, 'care.view') || $this->authz->holdsAnywhere($me, 'care.manage')) {
+            $out[] = ['label' => 'Open care cases', 'url' => '/care?scope=all', 'value' => $this->cases->visible($me)->where('status', 'open')->count()];
         }
         if ($this->authz->holdsAnywhere($me, 'staff.view')) {
             $out[] = ['label' => 'Staff', 'value' => $this->staffWhere($me, fn ($q) => $q->where('is_active', true)), 'url' => '/staff'];

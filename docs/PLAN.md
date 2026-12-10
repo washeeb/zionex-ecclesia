@@ -59,6 +59,7 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
      follow with messaging (part 6).
 3. **Pastoral care and prayer requests:** requests from members and staff, assigned carers, follow-ups and visits,
    confidential notes (need-to-know, read audit), prayer chains, answered prayers.
+   - Built 2026-12-11. Requests from members themselves come with the member app (part 11).
 4. **Groups and ministries:** members of departments, cells and home groups (the departments and groups themselves
    come in 1b); leaders' lists; group attendance.
 5. **Events and registration:** calendar, sign-ups and RSVPs, tickets (free or paid), capacity and waiting lists,

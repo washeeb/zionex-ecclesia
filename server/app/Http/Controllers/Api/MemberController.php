@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Attendance\CheckIns;
 use App\Domain\Attendance\Children;
+use App\Domain\Care\Cases;
 use App\Domain\Members\Households;
 use App\Domain\Members\Members;
+use App\Models\CareCase;
 use App\Models\ChurchUnit;
 use App\Models\FollowUp;
 use App\Models\Household;
@@ -319,6 +321,7 @@ final class MemberController
             ->with('unit', 'stage', 'household')->orderBy('first_name')->get()->map(fn ($x) => $this->row($x)) : [];
         $byId = fn (?string $id) => $id ? User::query()->whereKey($id)->value('name') : null;
         $mayChange = $members->mayChange($me, $m);
+        $mayCare = app(Authorizer::class)->holdsAnywhere($me, 'care.view') || app(Authorizer::class)->holdsAnywhere($me, 'care.manage');
 
         return $this->row($m) + [
             'address' => $m->address, 'occupation' => $m->occupation, 'marital_status' => $m->marital_status, 'invited_by' => $m->invited_by,
@@ -342,7 +345,11 @@ final class MemberController
             'attendance' => $m->attendances()->whereNull('removed_at')->join('services', 'services.id', '=', 'attendances.service_id')
                 ->orderByDesc('services.held_on')->limit(10)->get(['services.id as service_id', 'services.name', 'services.held_on', 'attendances.how'])
                 ->map(fn ($a) => ['service_id' => $a->service_id, 'name' => $a->name, 'held_on' => substr((string) $a->held_on, 0, 10), 'how' => $a->how]),
+            // Pastoral care about them, only for those with the need to know (the cases they may see), never more.
+            'care' => $mayCare ? app(Cases::class)->visible($me)->where('member_id', $m->id)->with('unit', 'carers.user')->orderByDesc('number')->limit(20)->get()
+                ->map(fn (CareCase $c) => CareController::row($c)) : null,
             'can' => ['card' => $m->status !== 'erased' && ($mayChange || app(Authorizer::class)->allows($me, 'attendance.record', $m->unit)),
+                'care' => $m->status !== 'erased' && collect(['care.view', 'care.manage'])->contains(fn ($p) => app(Authorizer::class)->allows($me, $p, $m->unit)),
                 'collectors' => app(Children::class)->mayKeepCollectors($me, $m),
                 'change' => $mayChange, 'erase' => $m->status !== 'erased' && app(Authorizer::class)->allows($me, 'members.erase', $m->unit)],
         ];

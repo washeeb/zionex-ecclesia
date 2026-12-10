@@ -83,6 +83,17 @@ export function MemberDetail({ id }: { id: string }) {
         </Card>
       )}
 
+      {(m.care !== null || m.can.care) && !erased && (
+        <Card title="Pastoral care" actions={<div className={ui.row}>
+          {m.can.care && <Button size="small" onClick={() => go(`/care?new=1&member_id=${m.id}`)}>Raise a care case</Button>}
+          {(m.can.care || m.can.change) && <Button size="small" onClick={() => go(`/prayer?new=1&member_id=${m.id}`)}>Prayer request</Button>}</div>}>
+          {(m.care ?? []).length === 0 ? <p className={ui.muted}>No care cases you may see.</p> : (m.care ?? []).map((x) => (
+            <div key={x.id}><a href={`/app/care/${x.id}`} onClick={(e) => { e.preventDefault(); go(`/care/${x.id}`) }}>{x.reference}</a>
+              <span className={ui.muted}> · {x.kind_label} · {x.status === 'open' ? 'open' : 'closed'} · {day(x.opened_on)}</span></div>
+          ))}
+        </Card>
+      )}
+
       <Card title="Household" actions={m.can.change && m.household_detail && <Button size="small" onClick={() => setDialog('household')}>Change household</Button>}>
         {m.household_detail ? (
           <>

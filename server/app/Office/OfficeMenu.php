@@ -2,6 +2,7 @@
 
 namespace App\Office;
 
+use App\Models\PrayerChain;
 use App\Models\User;
 use App\Security\Authorizer;
 
@@ -19,6 +20,8 @@ final class OfficeMenu
         $any = fn (string ...$p) => collect($p)->contains(fn ($x) => $this->authz->holdsAnywhere($me, $x));
         $wide = fn (string $p) => $this->authz->allows($me, $p);
         $top = $this->authz->rank($me) >= 80;
+        // Being on a prayer chain is what lets someone read its requests, whatever their roles.
+        $onChain = PrayerChain::query()->where('is_active', true)->whereHas('users', fn ($u) => $u->where('users.id', $me->id))->exists();
 
         $page = fn (bool $show, string $label, string $url, array $words = []) => $show ? ['label' => $label, 'url' => $url, 'words' => $words] : null;
         $group = fn (string $label, array $items) => ['label' => $label, 'items' => array_values(array_filter($items))];
@@ -57,6 +60,15 @@ final class OfficeMenu
                     $page($any('attendance.record'), 'Service times & rooms', '/attendance-setup', ['schedule', 'children\'s rooms', 'classes', 'weekly']),
                 ]),
             ]),
+            $tab('Care', 'care', [
+                $group('Pastoral care', [
+                    $page($any('care.view', 'care.manage'), 'Care cases', '/care', ['pastoral', 'visits', 'welfare', 'hospital', 'bereavement', 'counselling']),
+                ]),
+                $group('Prayer', [
+                    $page($any('care.view', 'care.manage', 'members.manage', 'members.view') || $onChain, 'Prayer requests', '/prayer', ['intercession', 'testimonies', 'answered']),
+                    $page($any('care.manage'), 'Prayer chains', '/prayer-chains', ['intercessors', 'prayer team', 'prayer warriors']),
+                ]),
+            ]),
             $tab('Church', 'church', [
                 $group('The church', [
                     $page($wide('church.manage'), 'Church details', '/church', ['name', 'logo', 'address', 'contact']),
@@ -78,6 +90,10 @@ final class OfficeMenu
             ]),
             $group('Services', [
                 $page($any('attendance.record'), 'Service', '/services?new=1'),
+            ]),
+            $group('Care', [
+                $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),
+                $page($any('care.view', 'care.manage', 'members.manage'), 'Prayer request', '/prayer?new=1'),
             ]),
             $group('Structure', [
                 $page($any('structure.manage'), 'Place', '/structure?new=1'),
