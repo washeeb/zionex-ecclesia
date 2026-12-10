@@ -35,3 +35,35 @@ export type StaffRow = {
   roles: { id: string; role: string; name: string; unit: { id: string; name: string; level: string }; department: { id: string; name: string } | null
     group: { id: string; name: string } | null; can_take_away: boolean }[]
 }
+
+// Members and visitors (part 2a)
+export type Stage = { id: string; key: string | null; name: string; is_active?: boolean }
+export type MemberRow = {
+  id: string; reference: string; name: string; first_name: string; last_name: string; other_names: string | null; gender: string | null
+  date_of_birth: string | null; phone: string | null; email: string | null; unit: { id: string; name: string }; stage: Stage
+  household: { id: string; name: string; role: string | null } | null; status: string; status_on: string | null; first_visit_on: string | null
+}
+export type FollowUpBrief = {
+  id: string; kind: string; due_on: string; status: string; assignee: { id: string; name: string } | null; outcome: string | null
+  done_at: string | null; done_by: string | null; can_close: boolean
+}
+export type MemberFull = MemberRow & {
+  address: string | null; occupation: string | null; marital_status: string | null; invited_by: string | null; erased_at: string | null
+  created_at: string | null; household_detail: { id: string; name: string; address: string | null; phone: string | null } | null
+  housemates: MemberRow[]; milestones: { stage: string; on: string; by: string | null }[]
+  consents: { purpose: string; label: string; granted: boolean | null; how: string | null; on: string | null }[]
+  consent_history: { purpose: string; granted: boolean; how: string; note: string | null; on: string; by: string | null }[]
+  follow_ups: FollowUpBrief[]; can: { change: boolean; erase: boolean }
+}
+export type MemberChoices = {
+  assemblies: { id: string; name: string; is_active: boolean; can_add: boolean }[]; places: { id: string; name: string; level: string }[]
+  stages: Stage[]; statuses: Record<string, string>; genders: Record<string, string>; marital: Record<string, string>
+  household_roles: Record<string, string>; consents: { key: string; label: string; what: string }[]; consent_how: Record<string, string>
+  follow_up_kinds: Record<string, string>; can_manage_stages: boolean
+}
+export type FollowUpRow = {
+  id: string; kind: string; due_on: string; status: string; overdue: boolean
+  member: { id: string; name: string; reference: string; phone: string | null; unit: string }
+  assignee: { id: string; name: string } | null; outcome: string | null; can_close: boolean; can_manage: boolean
+}
+export type StageRow = { id: string; key: string | null; name: string; position: number; is_active: boolean; is_starting: boolean; members: number }

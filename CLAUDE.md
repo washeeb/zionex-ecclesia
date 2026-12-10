@@ -14,6 +14,9 @@
   every change = domain service + the platform Recorder (one transaction, audit row, outbox event). Index every
   foreign key.
 - Deny by default; missing scope ≠ global scope. Pastoral notes and prayer requests: need-to-know, reads audited.
+- Personal data (members, households, consent notes, follow-up outcomes) is listed in the model's `auditRedacted()`,
+  so it never reaches the audit trail; erasing a person (`Members::erase`) also blanks their outbox snapshots and bell
+  messages. A new personal field goes in both places.
 - Church data includes religious belief (Act 843 special category): consent, export and erase on request, masked
   names before any cloud AI.
 - Paid extras (owner 2026-12-08): giving and finance, projects and tasks, inventory, live stream and podcast, member

@@ -102,6 +102,35 @@ Route::prefix('api')->group(function () {
             Route::patch('roles/{id}', [Api\RoleController::class, 'update'])->whereUuid('id');
             Route::post('roles/{id}/close', [Api\RoleController::class, 'close'])->whereUuid('id');
 
+            // Members and visitors (part 2a).
+            Route::get('members', [Api\MemberController::class, 'index']);
+            Route::get('members/choices', [Api\MemberController::class, 'choices']);
+            Route::get('members/similar', [Api\MemberController::class, 'similar']);
+            Route::post('members', [Api\MemberController::class, 'store']);
+            Route::get('members/{id}', [Api\MemberController::class, 'show'])->whereUuid('id');
+            Route::patch('members/{id}', [Api\MemberController::class, 'update'])->whereUuid('id');
+            Route::post('members/{id}/stage', [Api\MemberController::class, 'stage'])->whereUuid('id');
+            Route::post('members/{id}/status', [Api\MemberController::class, 'status'])->whereUuid('id');
+            Route::post('members/{id}/transfer', [Api\MemberController::class, 'transfer'])->whereUuid('id');
+            Route::post('members/{id}/consents', [Api\MemberController::class, 'consent'])->whereUuid('id');
+            Route::post('members/{id}/erase', [Api\MemberController::class, 'erase'])->whereUuid('id')->middleware('throttle:10,1');
+            Route::get('members/{id}/data', [Api\MemberController::class, 'data'])->whereUuid('id')->middleware('throttle:20,1');
+            Route::get('members/{id}/assignees', [Api\FollowUpController::class, 'assignees'])->whereUuid('id');
+            Route::post('members/{id}/follow-ups', [Api\FollowUpController::class, 'store'])->whereUuid('id');
+            Route::get('households', [Api\MemberController::class, 'households']);
+            Route::patch('households/{id}', [Api\MemberController::class, 'updateHousehold'])->whereUuid('id');
+            Route::get('follow-ups', [Api\FollowUpController::class, 'index']);
+            Route::get('follow-ups/assignees', [Api\FollowUpController::class, 'assigneesAt']);
+            Route::put('follow-ups/{id}/assignee', [Api\FollowUpController::class, 'reassign'])->whereUuid('id');
+            Route::post('follow-ups/{id}/done', [Api\FollowUpController::class, 'done'])->whereUuid('id');
+            Route::post('follow-ups/{id}/cancel', [Api\FollowUpController::class, 'cancel'])->whereUuid('id');
+            Route::get('journey-stages', [Api\JourneyStageController::class, 'index']);
+            Route::post('journey-stages', [Api\JourneyStageController::class, 'store']);
+            Route::put('journey-stages/order', [Api\JourneyStageController::class, 'order']);
+            Route::patch('journey-stages/{id}', [Api\JourneyStageController::class, 'update'])->whereUuid('id');
+            Route::post('journey-stages/{id}/close', [Api\JourneyStageController::class, 'close'])->whereUuid('id');
+            Route::post('journey-stages/{id}/reopen', [Api\JourneyStageController::class, 'reopen'])->whereUuid('id');
+
             Route::get('audit', [Api\AuditController::class, 'index']);
             Route::get('audit/verify', [Api\AuditController::class, 'verify']);
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\FollowUp;
+use App\Models\Member;
 use App\Support\Spreadsheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -23,6 +25,8 @@ final class ExportController
     {
         $format = $request->validate(['format' => 'required|in:xlsx,csv'])['format'];
         [$title, $headers, $rows] = match ($list) {
+            'members' => $this->members($request),
+            'followups' => $this->followUps($request),
             'staff' => $this->staff($request),
             'places' => $this->places($request),
             'departments' => $this->departments($request),
@@ -48,6 +52,30 @@ final class ExportController
     private function read(string $controller, string $method, Request $request): array
     {
         return App::call([app($controller), $method], ['request' => $request])->getData(true);
+    }
+
+    /** The members list with its filters, every page (up to the list's limit). */
+    private function members(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $statuses = Member::STATUSES;
+        $rows = collect($this->read(MemberController::class, 'index', $request)['rows'])
+            ->map(fn ($m) => [$m['reference'], $m['last_name'], $m['first_name'], $m['other_names'] ?? '', ucfirst($m['gender'] ?? ''), $m['date_of_birth'] ?? '',
+                $m['phone'] ?? '', $m['email'] ?? '', $m['unit']['name'], $m['stage']['name'], $m['household']['name'] ?? '', $statuses[$m['status']] ?? $m['status'],
+                $m['first_visit_on'] ?? ''])->all();
+
+        return ['Members', ['No.', 'Last name', 'First name', 'Other names', 'Gender', 'Date of birth', 'Phone', 'E-mail', 'Assembly', 'Stage', 'Household', 'Status',
+            'First visit'], $rows];
+    }
+
+    private function followUps(Request $request): array
+    {
+        $kinds = FollowUp::KINDS;
+        $rows = collect($this->read(FollowUpController::class, 'index', $request))
+            ->map(fn ($f) => [$f['due_on'], $kinds[$f['kind']] ?? $f['kind'], $f['member']['name'], $f['member']['reference'], $f['member']['phone'] ?? '',
+                $f['member']['unit'], $f['assignee']['name'] ?? '', ucfirst($f['status']), $f['outcome'] ?? ''])->all();
+
+        return ['Follow-ups', ['Due', 'What', 'Who', 'No.', 'Phone', 'Assembly', 'Given to', 'Status', 'What came of it'], $rows];
     }
 
     private function staff(Request $request): array

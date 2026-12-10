@@ -50,6 +50,7 @@ it('goes read-only after expiry and grace, and the recorder then refuses changes
 });
 
 it('the install command sets up the church and prints the installation code', function () {
+    DB::table('journey_stages')->delete();
     DB::table('church_units')->delete();
     DB::table('churches')->delete();
     $this->artisan('zoe:install', ['name' => 'Living Waters'])->expectsOutputToContain('Living Waters is set up')->expectsOutputToContain('SYNREQ-')->assertSuccessful();

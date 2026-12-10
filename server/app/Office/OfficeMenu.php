@@ -36,6 +36,11 @@ final class OfficeMenu
                 ]),
             ]),
             $tab('People', 'staff', [
+                $group('Members', [
+                    $page($any('members.view'), 'Members', '/members', ['people', 'visitors', 'first-timers', 'families', 'congregation']),
+                    $page($any('members.view'), 'Follow-ups', '/follow-ups', ['visitors', 'calls', 'visits', 'first-timers']),
+                    $page($any('members.view'), 'Member journey', '/journey', ['stages', 'baptised', 'workers', 'milestones']),
+                ]),
                 $group('Staff', [
                     $page($any('staff.view'), 'Staff', '/staff', ['users', 'accounts', 'leaders', 'sign-in']),
                     $page($any('staff.view', 'roles.manage'), 'Roles', '/roles', ['permissions', 'titles', 'access']),
@@ -55,6 +60,8 @@ final class OfficeMenu
 
         $create = array_values(array_filter([
             $group('People', [
+                $page($any('members.manage'), 'Member', '/members?new=member'),
+                $page($any('members.manage'), 'First-timer', '/members?new=visitor'),
                 $page($any('staff.manage'), 'Staff member', '/staff?new=1'),
                 $page($wide('roles.manage'), 'Church role', '/roles?new=1'),
             ]),

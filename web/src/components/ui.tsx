@@ -21,6 +21,9 @@ export const useUi = makeStyles({
     // A wide table scrolls inside its card on a phone instead of squeezing columns on top of each other.
     overflowX: 'auto',
   },
+  // A record's facts as label over value, in as many columns as fit.
+  facts: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: tokens.spacingVerticalM, margin: 0,
+    '& dd': { margin: 0 } },
   // Lists with several columns keep a readable width; the card scrolls sideways below it.
   wide: { minWidth: '600px' },
 })
@@ -32,10 +35,10 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: s
 
 /**
  * Above every list, as in the ZionEX Suite: a search box that narrows the list as you type, and Export (Excel, CSV,
- * Print). The export gives the whole list as you may see it.
+ * Print). The export gives the whole list as you may see it (with the list's search and filters, given as exportQuery).
  */
-export function ListBar({ q, onQ, label, exportList, name, total, children }: {
-  q: string; onQ: (q: string) => void; label: string; exportList?: string; name: string; total: number | null; children?: ReactNode
+export function ListBar({ q, onQ, label, exportList, exportQuery, name, total, children }: {
+  q: string; onQ: (q: string) => void; label: string; exportList?: string; exportQuery?: string; name: string; total: number | null; children?: ReactNode
 }) {
   const ui = useUi()
   return (
@@ -44,7 +47,7 @@ export function ListBar({ q, onQ, label, exportList, name, total, children }: {
         style={{ minWidth: 0, width: 'min(360px, 100%)' }} />
       <div className={ui.row}>
         {children}
-        {exportList && <ExportMenu url={`/api/export/${exportList}`} name={name} total={total} formats={['xlsx', 'csv']} />}
+        {exportList && <ExportMenu url={`/api/export/${exportList}`} name={name} query={exportQuery} total={total} formats={['xlsx', 'csv']} />}
       </div>
     </div>
   )
@@ -102,7 +105,9 @@ export function FormDialog(props: {
             </DialogContent>
             <DialogActions>
               <Button onClick={props.onClose} disabled={busy}>Cancel</Button>
-              <Button type="submit" appearance="primary" disabled={busy}>{busy ? 'Working…' : props.submit}</Button>
+              {/* disabledFocusable, not disabled: a disabled button drops focus out of the dialog, and the dialog's own
+                  buttons then end up hidden from screen readers. */}
+              <Button type="submit" appearance="primary" disabledFocusable={busy}>{busy ? 'Working…' : props.submit}</Button>
             </DialogActions>
           </DialogBody>
         </form>

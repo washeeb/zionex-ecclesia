@@ -5,12 +5,13 @@ namespace App\Office;
 use App\Models\ChurchGroup;
 use App\Models\ChurchUnit;
 use App\Models\Department;
+use App\Models\Member;
 use App\Models\Role;
 use App\Models\User;
 use App\Security\Authorizer;
 
 /**
- * The search box's records (Ctrl+K): staff, places, departments, groups and roles whose name (or e-mail, or code)
+ * The search box's records (Ctrl+K): members (by name, number, phone or e-mail), staff, places, departments, groups and roles whose name (or e-mail, or code)
  * holds what was typed, only where the person may look. A few of each, best first.
  */
 final class Search
@@ -42,6 +43,24 @@ final class Search
             foreach ($staff as $u) {
                 $roles = $u->roleAssignments->map(fn ($a) => $a->role?->name)->filter()->unique()->implode(', ');
                 $out[] = ['title' => $u->name, 'sub' => trim($u->email.($roles ? " · {$roles}" : '').($u->is_active ? '' : ' · closed')), 'url' => '/staff?q='.rawurlencode($u->email), 'group' => 'Staff'];
+            }
+        }
+
+        if ($this->authz->holdsAnywhere($me, 'members.view')) {
+            $digits = preg_replace('/\D/', '', $q);
+            $members = Member::query()->where('church_id', $church)->whereIn('unit_id', $this->authz->reach($me, 'members.view'))->where('status', '!=', 'erased')
+                ->where(function ($w) use ($like, $q, $digits) {
+                    $w->whereRaw("lower(first_name || ' ' || last_name) like ?", [$like])->orWhereRaw("lower(coalesce(email, '')) like ?", [$like]);
+                    if (preg_match('/^m?0*(\d+)$/i', $q, $n)) {
+                        $w->orWhere('number', (int) $n[1]);
+                    }
+                    if (strlen($digits) >= 6) {
+                        $w->orWhereRaw("regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') like ?", ['%'.substr($digits, -9).'%']);
+                    }
+                })->with('unit', 'stage')->orderBy('last_name')->orderBy('first_name')->limit(self::EACH)->get();
+            foreach ($members as $m) {
+                $out[] = ['title' => $m->name(), 'sub' => "{$m->reference()} · {$m->stage->name} · {$m->unit->name}".($m->status === 'active' ? '' : ' · '.Member::STATUSES[$m->status]),
+                    'url' => '/members/'.$m->id, 'group' => 'Members'];
             }
         }
 

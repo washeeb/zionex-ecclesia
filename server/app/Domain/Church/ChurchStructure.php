@@ -3,6 +3,7 @@
 namespace App\Domain\Church;
 
 use App\Domain\Licensing\Licence;
+use App\Domain\Members\JourneyStages;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ final class ChurchStructure
             $actor = Actor::system($church->id, 'Installer', 'cli');
             $this->recorder->save($actor, $church, 'church.created');
             $this->recorder->save($actor, new ChurchUnit(['church_id' => $church->id, 'level' => 'head_office', 'name' => 'Head office', 'code' => 'HQ']), 'church_unit.created');
+            app(JourneyStages::class)->seed($actor, $church);
 
             return $church;
         }));
