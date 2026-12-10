@@ -3,6 +3,7 @@
 use App\Domain\Church\ChurchStructure;
 use App\Domain\Licensing\Licence;
 use App\Domain\Messages\Messaging;
+use App\Domain\Messages\Reminders;
 use App\Domain\Staff\StaffException;
 use App\Domain\Staff\StaffService;
 use App\Models\Church;
@@ -86,13 +87,14 @@ Artisan::command('licence:activate {key}', function (Licence $licence) {
     $this->info("Licence for {$p['customer']} activated, until {$p['expires_at']}.");
 })->purpose('Enter the licence key from SyncLytics');
 
-// Messages (part 6a): send those that are due, and ask the SMS provider what became of those sent. The server's
+// Messages (parts 6a, 6b): write the day's automatic reminders, send the messages that are due, and ask the SMS provider what became of those sent. The server's
 // scheduler runs it every minute (cron: * * * * * php artisan schedule:run).
-Artisan::command('zoe:messages', function (Messaging $messaging) {
+Artisan::command('zoe:messages', function (Messaging $messaging, Reminders $reminders) {
+    $written = $reminders->run();
     $sent = $messaging->sendDue();
     $settled = $messaging->checkDeliveries();
-    if ($sent || $settled) {
-        $this->line("Messages sent: {$sent}; delivery reports: {$settled}.");
+    if ($written || $sent || $settled) {
+        $this->line("Reminders written: {$written}; messages sent: {$sent}; delivery reports: {$settled}.");
     }
 })->purpose('Send messages that are due and collect delivery reports');
 

@@ -18,7 +18,7 @@ class Message extends Model
 
     protected $guarded = ['id', 'version'];
 
-    protected $attributes = ['version' => 1, 'status' => 'scheduled'];
+    protected $attributes = ['version' => 1, 'status' => 'scheduled', 'made_by' => 'person'];
 
     protected function casts(): array
     {

@@ -25,6 +25,9 @@ export function ComposePage() {
   const [departments, setDepartments] = useState<string[]>([])
   const [stages, setStages] = useState<string[]>([])
   const [gender, setGender] = useState('')
+  const [ageMin, setAgeMin] = useState('')
+  const [ageMax, setAgeMax] = useState('')
+  const [absent, setAbsent] = useState('')
   const [people, setPeople] = useState<Named[]>([])
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
@@ -36,8 +39,15 @@ export function ComposePage() {
   useEffect(() => {
     get<ComposeOptions>('/api/messages/options').then((x) => { setO(x); setUnit(x.places[0]?.id ?? '') }).catch(setError)
   }, [])
-  const audience = useMemo(() => ({ places, groups, departments, stages, members: people.map((p) => p.id), ...(gender ? { gender } : {}) }),
-    [places, groups, departments, stages, people, gender])
+  // From a notice: its words become the message.
+  const notice = query.get('notice')
+  useEffect(() => {
+    if (!notice) return
+    void get<{ title: string; body: string }>(`/api/announcements/${notice}`).then((n) => { setSubject(n.title); setBody(channel === 'sms' ? `${n.title}: ${n.body}` : n.body) })
+  }, [notice, channel])
+  const audience = useMemo(() => ({ places, groups, departments, stages, members: people.map((p) => p.id), ...(gender ? { gender } : {}),
+    ...(ageMin ? { age_min: Number(ageMin) } : {}), ...(ageMax ? { age_max: Number(ageMax) } : {}), ...(absent ? { absent_weeks: Number(absent) } : {}) }),
+    [places, groups, departments, stages, people, gender, ageMin, ageMax, absent])
   const payload = { unit_id: unit, channel, subject, body, audience }
   const key = JSON.stringify(payload)
   useEffect(() => {
@@ -96,6 +106,18 @@ export function ComposePage() {
           <Field label="Only">
             <Select value={gender} onChange={(_, d) => setGender(d.value)}>
               <option value="">Women and men</option><option value="female">Women</option><option value="male">Men</option>
+            </Select>
+          </Field>
+          <div className={ui.row}>
+            <Field label="Aged from" hint="Members with no date of birth are left out when an age is given.">
+              <Input type="number" min={0} max={120} value={ageMin} onChange={(_, d) => setAgeMin(d.value)} style={{ maxWidth: '7rem' }} />
+            </Field>
+            <Field label="to"><Input type="number" min={0} max={120} value={ageMax} onChange={(_, d) => setAgeMax(d.value)} style={{ maxWidth: '7rem' }} /></Field>
+          </div>
+          <Field label="Only those not seen at a service for">
+            <Select value={absent} onChange={(_, d) => setAbsent(d.value)}>
+              <option value="">Anyone</option>
+              {[2, 4, 8, 12, 26].map((w) => <option key={w} value={String(w)}>{w} weeks or more</option>)}
             </Select>
           </Field>
         </div>

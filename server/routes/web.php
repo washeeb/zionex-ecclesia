@@ -247,6 +247,18 @@ Route::prefix('api')->group(function () {
             Route::post('message-stops', [Api\MessageController::class, 'stop']);
             Route::post('message-stops/{id}/remove', [Api\MessageController::class, 'unstop'])->whereUuid('id');
 
+            // Notices and automatic reminders (part 6b).
+            Route::get('message-reminders', [Api\MessageController::class, 'reminders']);
+            Route::put('message-reminders/{kind}', [Api\MessageController::class, 'saveReminder'])->whereIn('kind', ['rota', 'event', 'birthday']);
+            Route::get('announcements', [Api\AnnouncementController::class, 'index']);
+            Route::get('announcements/options', [Api\AnnouncementController::class, 'options']);
+            Route::get('announcements/sheet', [Api\AnnouncementController::class, 'sheet']);
+            Route::post('announcements', [Api\AnnouncementController::class, 'store']);
+            Route::get('announcements/{id}', [Api\AnnouncementController::class, 'show'])->whereUuid('id');
+            Route::patch('announcements/{id}', [Api\AnnouncementController::class, 'update'])->whereUuid('id');
+            Route::post('announcements/{id}/publish', [Api\AnnouncementController::class, 'publish'])->whereUuid('id');
+            Route::post('announcements/{id}/withdraw', [Api\AnnouncementController::class, 'withdraw'])->whereUuid('id');
+
             // Groups and ministries (part 4).
             Route::get('groups/{id}', [Api\GroupController::class, 'show'])->whereUuid('id');
             Route::get('groups/{id}/candidates', [Api\GroupController::class, 'candidates'])->whereUuid('id');

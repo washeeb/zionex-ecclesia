@@ -1,4 +1,4 @@
-import { Button, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Select } from '@fluentui/react-components'
+import { Button, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Select, Switch, Textarea } from '@fluentui/react-components'
 import { Card } from '@washeeb/zionex-office-ui'
 import { useEffect, useState } from 'react'
 import { get, put, post } from '../../api'
@@ -50,7 +50,7 @@ export function MessageSettingsPage() {
   }
   return (
     <div className={ui.page}>
-      <PageHeader title="Message settings" intro="The SMS provider the church pays for messages, and who gets them. The keys are kept encrypted and never shown again." />
+      <PageHeader title="Message settings" intro="The SMS provider the church pays for messages, who gets them, and the reminders sent by themselves. The keys are kept encrypted and never shown again." />
       <Card title="SMS provider">
         <div className={ui.form}>
           <Field label="Provider">
@@ -87,6 +87,7 @@ export function MessageSettingsPage() {
       {saved && <MessageBar intent="success"><MessageBarBody>Saved.</MessageBarBody></MessageBar>}
       <div className={ui.row}><Button appearance="primary" disabledFocusable={busy} onClick={() => void save()}>{busy ? 'Working…' : 'Save'}</Button></div>
       {s.ready && <Check provider={s.providers[s.sms_provider ?? ''] ?? 'The provider'} />}
+      <ReminderCards smsReady={s.ready} />
       <Card title="E-mail">
         <p style={{ margin: 0 }}>{s.email_ready
           ? `E-mails go out from ${s.mail_from ?? 'the server\'s address'}, with the church's name, and replies go to the church's e-mail address (Church details).`
@@ -116,6 +117,60 @@ function Check({ provider }: { provider: string }) {
         </div>
         <ErrorBar error={error} />
         {result && <MessageBar intent="success"><MessageBarBody>{result}</MessageBarBody></MessageBar>}
+      </div>
+    </Card>
+  )
+}
+
+type Reminder = { kind: string; name: string; about: string; is_on: boolean; channel: 'sms' | 'email'; days_before: number; send_time: string; body: string; last_run_on: string | null }
+
+/** Rota, event and birthday reminders: each switched on by itself, written by the system each day at the set time. */
+function ReminderCards({ smsReady }: { smsReady: boolean }) {
+  const [data, setData] = useState<{ rows: Reminder[]; marks: Record<string, string[]> } | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => { get<{ rows: Reminder[]; marks: Record<string, string[]> }>('/api/message-reminders').then(setData).catch(() => setData(null)) }, [tick])
+  if (!data) return null
+  return <>{data.rows.map((r) => <ReminderCard key={`${r.kind}-${tick}`} r={r} marks={data.marks[r.kind] ?? []} smsReady={smsReady} onSaved={() => setTick((x) => x + 1)} />)}</>
+}
+
+function ReminderCard({ r, marks, smsReady, onSaved }: { r: Reminder; marks: string[]; smsReady: boolean; onSaved: () => void }) {
+  const ui = useUi()
+  // Without an SMS provider, a reminder that is still off starts as an e-mail.
+  const [d, setD] = useState(() => (!smsReady && !r.is_on && r.channel === 'sms' ? { ...r, channel: 'email' as const } : r))
+  const [error, setError] = useState<unknown>(null)
+  const [saved, setSaved] = useState(false)
+  const save = async () => {
+    setError(null)
+    setSaved(false)
+    try {
+      await put(`/api/message-reminders/${r.kind}`, { is_on: d.is_on, channel: d.channel, days_before: d.days_before, send_time: d.send_time, body: d.body })
+      setSaved(true)
+      onSaved()
+    } catch (e) { setError(e) }
+  }
+  const fills = ['{first_name}', '{name}', '{assembly}', '{church}', ...marks].join(', ')
+  return (
+    <Card title={r.name}>
+      <div className={ui.form}>
+        <p className={ui.muted} style={{ margin: 0 }}>{r.about}{r.last_run_on ? ` Last written on ${r.last_run_on}.` : ''}</p>
+        <Switch label={d.is_on ? 'On' : 'Off'} checked={d.is_on} onChange={(_, x) => setD({ ...d, is_on: x.checked })} />
+        <div className={ui.row}>
+          <Field label="By">
+            <Select value={d.channel} onChange={(_, x) => setD({ ...d, channel: x.value as 'sms' | 'email' })}>
+              <option value="sms" disabled={!smsReady}>SMS</option><option value="email">E-mail</option>
+            </Select>
+          </Field>
+          {r.kind !== 'birthday' && (
+            <Field label="Days before"><Input type="number" min={0} max={14} value={String(d.days_before)} onChange={(_, x) => setD({ ...d, days_before: Number(x.value) })} style={{ maxWidth: '7rem' }} /></Field>
+          )}
+          <Field label="At"><Input type="time" value={d.send_time} onChange={(_, x) => setD({ ...d, send_time: x.value })} /></Field>
+        </div>
+        <Field label="Wording" hint={`Filled in for each person: ${fills}.`}>
+          <Textarea value={d.body} onChange={(_, x) => setD({ ...d, body: x.value })} rows={3} maxLength={640} />
+        </Field>
+        <ErrorBar error={error} />
+        {saved && <MessageBar intent="success"><MessageBarBody>Saved.</MessageBarBody></MessageBar>}
+        <div className={ui.row}><Button onClick={() => void save()}>Save</Button></div>
       </div>
     </Card>
   )

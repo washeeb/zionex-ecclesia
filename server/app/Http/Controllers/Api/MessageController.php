@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Messages\Messaging;
 use App\Domain\Messages\Phone;
+use App\Domain\Messages\Reminders;
 use App\Domain\Messages\SmsText;
 use App\Models\ChurchGroup;
 use App\Models\ChurchUnit;
@@ -13,6 +14,7 @@ use App\Models\Member;
 use App\Models\Message;
 use App\Models\MessageOptOut;
 use App\Models\MessageRecipient;
+use App\Models\MessageReminder;
 use App\Models\MessageSetting;
 use App\Models\MessageTemplate;
 use App\Security\Authorizer;
@@ -199,6 +201,29 @@ final class MessageController
         return response()->json(['balance' => $balance ?? 'This provider does not say the balance to other programs. Check it on their website.']);
     }
 
+    // ---- Automatic reminders (part 6b) ----------------------------------------------------------------------------------
+
+    public function reminders(Request $request, Messaging $messaging, Reminders $reminders): JsonResponse
+    {
+        $me = $this->me($request);
+        abort_unless($messaging->mayRun($me), 403, 'You may not change the reminders.');
+
+        return response()->json(['rows' => collect($reminders->all($me->church_id))->map(fn (MessageReminder $r, string $kind) => [
+            'kind' => $kind, 'name' => MessageReminder::KINDS[$kind][0], 'about' => MessageReminder::KINDS[$kind][1], 'is_on' => $r->is_on,
+            'channel' => $r->channel, 'days_before' => $r->days_before, 'send_time' => $r->send_time, 'body' => $r->body,
+            'last_run_on' => $r->last_run_on?->toDateString()])->values(),
+            'marks' => ['rota' => ['{rota}', '{date}'], 'event' => ['{event}', '{date}'], 'birthday' => []]]);
+    }
+
+    public function saveReminder(Request $request, Reminders $reminders, string $kind): JsonResponse
+    {
+        $d = $request->validate(['is_on' => 'required|boolean', 'channel' => 'required|in:sms,email', 'days_before' => 'nullable|integer|min:0|max:14',
+            'send_time' => 'required|string|max:5', 'body' => 'required|string|max:1000']);
+        $reminders->save($this->me($request), $kind, $d);
+
+        return response()->json(['ok' => true]);
+    }
+
     // ---- Saved wordings ------------------------------------------------------------------------------------------------
 
     public function templates(Request $request): JsonResponse
@@ -282,14 +307,16 @@ final class MessageController
         return $request->validate(['unit_id' => 'required|uuid', 'channel' => 'required|in:sms,email', 'subject' => 'nullable|string|max:150',
             'body' => 'nullable|string|max:20000', 'audience' => 'nullable|array', 'audience.places' => 'nullable|array', 'audience.groups' => 'nullable|array',
             'audience.departments' => 'nullable|array', 'audience.members' => 'nullable|array', 'audience.stages' => 'nullable|array',
-            'audience.gender' => 'nullable|in:female,male']);
+            'audience.gender' => 'nullable|in:female,male', 'audience.age_min' => 'nullable|integer|min:0|max:120',
+            'audience.age_max' => 'nullable|integer|min:0|max:120', 'audience.absent_weeks' => 'nullable|integer|min:1|max:104']);
     }
 
     /** @return array<string, mixed> */
     private static function row(Message $m): array
     {
         return ['id' => $m->id, 'channel' => $m->channel, 'subject' => $m->subject, 'preview' => mb_substr($m->body, 0, 120), 'audience' => $m->audience_label,
-            'status' => $m->status, 'send_at' => $m->send_at->toIso8601String(), 'by' => $m->creator?->name, 'unit_id' => $m->unit_id];
+            'status' => $m->status, 'send_at' => $m->send_at->toIso8601String(),
+            'by' => $m->creator?->name ?? ($m->made_by !== 'person' ? 'Automatic reminder' : null), 'unit_id' => $m->unit_id, 'made_by' => $m->made_by];
     }
 
     /** The settings, with the keys shown only as their last four characters. */

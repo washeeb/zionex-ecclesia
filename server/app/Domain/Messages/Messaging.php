@@ -194,8 +194,16 @@ final class Messaging
             });
         }
 
+        $today = CarbonImmutable::today();
+
         return $query->when($a['stages'], fn ($q, $v) => $q->whereIn('members.journey_stage_id', $v))
-            ->when($a['gender'], fn ($q, $v) => $q->where('members.gender', $v));
+            ->when($a['gender'], fn ($q, $v) => $q->where('members.gender', $v))
+            // Ages from the date of birth: those with none are left out when an age is asked for.
+            ->when($a['age_min'] !== null, fn ($q) => $q->where('members.date_of_birth', '<=', $today->subYears($a['age_min'])->toDateString()))
+            ->when($a['age_max'] !== null, fn ($q) => $q->where('members.date_of_birth', '>', $today->subYears($a['age_max'] + 1)->toDateString()))
+            // Not checked in at any service for so many weeks (or never).
+            ->when($a['absent_weeks'], fn ($q, $w) => $q->whereNotExists(fn ($x) => $x->from('attendances')->whereColumn('attendances.member_id', 'members.id')
+                ->whereNull('attendances.removed_at')->where('attendances.checked_in_at', '>=', now()->subWeeks($w))));
     }
 
     /** A short description of who a message is for, for lists. */
@@ -217,6 +225,16 @@ final class Messaging
         }
         if ($a['gender']) {
             $label .= $a['gender'] === 'female' ? ' · women' : ' · men';
+        }
+        if ($a['age_min'] !== null || $a['age_max'] !== null) {
+            $label .= ' · '.match (true) {
+                $a['age_max'] === null => "aged {$a['age_min']} and over",
+                $a['age_min'] === null => "aged up to {$a['age_max']}",
+                default => "aged {$a['age_min']} to {$a['age_max']}",
+            };
+        }
+        if ($a['absent_weeks']) {
+            $label .= " · not seen for {$a['absent_weeks']} weeks";
         }
 
         return Str::limit($label, 250);
@@ -396,7 +414,10 @@ final class Messaging
     private function resolve(Message $m): void
     {
         $church = Church::query()->findOrFail($m->church_id);
-        $members = $this->audience($m->creator, $m->unit, (array) $m->audience)->with('unit')->get();
+        // A reminder names its people itself (those on the rota, registered, or with a birthday): no writer's reach.
+        $members = $m->made_by === 'person'
+            ? $this->audience($m->creator, $m->unit, (array) $m->audience)->with('unit')->get()
+            : Member::query()->where('church_id', $m->church_id)->where('status', 'active')->whereIn('id', (array) ($m->audience['members'] ?? []))->with('unit')->get();
         $rows = [];
         foreach ($this->plan($m->church_id, $m->channel, $members) as $p) {
             $rows[] = ['id' => (string) Str::uuid7(), 'church_id' => $m->church_id, 'message_id' => $m->id, 'member_id' => $p['member']->id,
@@ -617,6 +638,7 @@ final class Messaging
     /** @return array{places: list<string>, groups: list<string>, departments: list<string>, members: list<string>, stages: list<string>, gender: ?string} */
     private function cleanAudience(User $me, array $a): array
     {
+        $num = fn ($v, int $lo, int $hi) => is_numeric($v) && (int) $v >= $lo && (int) $v <= $hi ? (int) $v : null;
         // Only ids of this church's own records count; anything else is dropped.
         $mine = function (string $key, string $model) use ($a, $me) {
             $list = array_values(array_unique(array_filter((array) ($a[$key] ?? []), fn ($v) => is_string($v) && Str::isUuid($v))));
@@ -631,6 +653,9 @@ final class Messaging
             'members' => $mine('members', Member::class),
             'stages' => $mine('stages', JourneyStage::class),
             'gender' => in_array($a['gender'] ?? null, ['female', 'male'], true) ? $a['gender'] : null,
+            'age_min' => $num($a['age_min'] ?? null, 0, 120),
+            'age_max' => $num($a['age_max'] ?? null, 0, 120),
+            'absent_weeks' => $num($a['absent_weeks'] ?? null, 1, 104),
         ];
     }
 
