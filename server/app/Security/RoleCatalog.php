@@ -2,6 +2,7 @@
 
 namespace App\Security;
 
+use App\Domain\Licensing\Licence;
 use App\Models\Church;
 use App\Models\Role;
 use ZionEX\Platform\Audit\Actor;
@@ -47,17 +48,32 @@ final class RoleCatalog
         'events.checkin' => ['Check people in at events', 5],
         'messages.send' => ['Send messages to members', 6],
         'announcements.manage' => ['Put up notices (announcements)', '6b'],
-        'giving.view' => ['See giving', 7],
-        'giving.record' => ['Record giving and count offerings', 7],
-        'finance.view' => ['See church accounts', 7],
-        'finance.manage' => ['Enter income and expenses, budgets and bank', 7],
-        'finance.approve' => ['Approve payments and remittances', 7],
+        'giving.view' => ['See giving', '7a'],
+        'giving.record' => ['Record giving and count offerings', '7a'],
+        'finance.view' => ['See church accounts', '7b'],
+        'finance.manage' => ['Enter income and expenses, budgets and bank', '7b'],
+        'finance.approve' => ['Approve payments and remittances', '7b'],
         'projects.view' => ['See projects and tasks', 8],
         'projects.manage' => ['Run projects and tasks', 8],
         'inventory.view' => ['See church property and supplies', 9],
         'inventory.manage' => ['Look after church property and supplies', 9],
         'media.manage' => ['Run live streams, sermons and the podcast', 10],
     ];
+
+    /** Permissions that belong to a paid extra (config zoe.paid_extras): nobody holds them unless the licence names it. */
+    private const EXTRA_OF = ['giving.' => 'giving', 'finance.' => 'giving', 'projects.' => 'projects', 'inventory.' => 'inventory', 'media.' => 'media'];
+
+    /** The paid extra a permission belongs to, or null for the base licence. */
+    public static function extraOf(string $permission): ?string
+    {
+        foreach (self::EXTRA_OF as $prefix => $extra) {
+            if (str_starts_with($permission, $prefix)) {
+                return $extra;
+            }
+        }
+
+        return null;
+    }
 
     /** A role holding any of these asks for a second step at sign-in: staff, licence, money, pastoral care, the audit trail. */
     private const SENSITIVE = ['*', 'members.erase', 'staff.manage', 'roles.manage', 'licence.manage', 'audit.view', 'care.view', 'care.manage',
@@ -103,7 +119,10 @@ final class RoleCatalog
     /** Permissions whose screens exist (config zoe.built_part), for the role editor. @return array<string, array{0: string, 1: int|string}> */
     public static function built(): array
     {
-        return array_filter(self::PERMISSIONS, fn (array $p) => strnatcmp((string) $p[1], (string) config('zoe.built_part', '1')) <= 0);
+        $licence = app(Licence::class);
+
+        return array_filter(self::PERMISSIONS, fn (array $p, string $key) => strnatcmp((string) $p[1], (string) config('zoe.built_part', '1')) <= 0
+            && (($extra = self::extraOf($key)) === null || $licence->hasExtra($extra)), ARRAY_FILTER_USE_BOTH);
     }
 
     public static function needsTwoStep(array $permissions): bool

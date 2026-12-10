@@ -2,6 +2,7 @@
 
 namespace App\Security;
 
+use App\Domain\Licensing\Licence;
 use App\Models\ChurchUnit;
 use App\Models\Role;
 use App\Models\RoleAssignment;
@@ -23,7 +24,7 @@ final class Authorizer
 {
     public function allows(User $user, string $permission, ChurchUnit|Scope|null $at = null): bool
     {
-        if (! $user->is_active) {
+        if (! $user->is_active || ! self::licensed($permission)) {
             return false;
         }
         $scope = $this->scope($user, $at);
@@ -58,7 +59,8 @@ final class Authorizer
             return $this->rank($user, $at) >= max($role->rank, 1);
         }
 
-        return collect($role->permissions)->every(fn (string $p) => $this->allows($user, $p, $at));
+        // A paid extra the licence does not name gives nothing to anyone, so it neither blocks nor counts here.
+        return collect($role->permissions)->filter(fn (string $p) => self::licensed($p))->every(fn (string $p) => $this->allows($user, $p, $at));
     }
 
     /**
@@ -68,7 +70,7 @@ final class Authorizer
      */
     public function reach(User $user, string $permission, bool $scoped = false): array
     {
-        if (! $user->is_active) {
+        if (! $user->is_active || ! self::licensed($permission)) {
             return [];
         }
         $roots = $user->roleAssignments()->when(! $scoped, fn ($q) => $q->whereNull('department_id')->whereNull('group_id'))->with('role')->get()
@@ -92,7 +94,15 @@ final class Authorizer
     /** Whether the person holds $permission anywhere at all (for showing a menu entry). */
     public function holdsAnywhere(User $user, string $permission): bool
     {
-        return $user->is_active && $user->roleAssignments()->with('role')->get()->contains(fn (RoleAssignment $a) => $a->role && self::grants($a->role, $permission));
+        return $user->is_active && self::licensed($permission) && $user->roleAssignments()->with('role')->get()->contains(fn (RoleAssignment $a) => $a->role && self::grants($a->role, $permission));
+    }
+
+    /** A paid extra's permission counts only while the licence names the extra (even for a role holding everything). */
+    public static function licensed(string $permission): bool
+    {
+        $extra = RoleCatalog::extraOf($permission);
+
+        return $extra === null || app(Licence::class)->hasExtra($extra);
     }
 
     /** The place and every place above it, up to head office. @return list<string> */

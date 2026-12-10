@@ -10,6 +10,7 @@ import { del, get, patch, post } from '../../api'
 import { ErrorBar, FormDialog, Loading, PageHeader, ReasonDialog, useUi } from '../../components/ui'
 import { go } from '../../router'
 import type { Collector, FollowUpBrief, MemberChoices, MemberFull } from '../../types'
+import { MemberGiving } from '../giving/MemberGiving'
 import { PersonFields, detailsBody, type Details } from './PersonFields'
 
 type Dialog = 'edit' | 'stage' | 'status' | 'transfer' | 'consent' | 'follow' | 'erase' | 'household' | { done: FollowUpBrief } | { cancel: FollowUpBrief }
@@ -93,6 +94,7 @@ export function MemberDetail({ id }: { id: string }) {
         </Card>
       )}
 
+      {m.can.giving && <MemberGiving member={{ id: m.id, name: m.name }} record={!!m.can.record_giving} />}
       {(m.care !== null || m.can.care) && !erased && (
         <Card title="Pastoral care" actions={<div className={ui.row}>
           {m.can.care && <Button size="small" onClick={() => go(`/care?new=1&member_id=${m.id}`)}>Raise a care case</Button>}

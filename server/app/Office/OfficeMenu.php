@@ -86,6 +86,19 @@ final class OfficeMenu
                     $page($wide('church.manage'), 'Message settings & reminders', '/message-settings', ['SMS provider', 'Hubtel', 'Arkesel', 'mNotify', 'Twilio', 'sender ID', 'credit', 'reminders', 'birthdays']),
                 ]),
             ]),
+            $tab('Giving', 'giving', [
+                $group('Giving', [
+                    $page($any('giving.view', 'giving.record'), 'Gifts', '/giving', ['tithes', 'offerings', 'seeds', 'donations', 'MoMo', 'receipts', 'contributions']),
+                    $page($any('giving.view', 'giving.record'), 'Offering counts', '/offering-counts', ['count', 'cash', 'collection', 'denominations', 'notes', 'coins']),
+                    $page($any('giving.view'), 'Pledges', '/pledges', ['promises', 'commitments', 'building fund', 'project']),
+                ]),
+                $group('Reports', [
+                    $page($any('giving.view'), 'Giving totals', '/giving-totals', ['report', 'by fund', 'monthly', 'summary']),
+                ]),
+                $group('Set-up', [
+                    $page($wide('giving.record'), 'Funds', '/giving-funds', ['tithe', 'offering', 'seed', 'project', 'accounts']),
+                ]),
+            ]),
             $tab('Care', 'care', [
                 $group('Pastoral care', [
                     $page($any('care.view', 'care.manage'), 'Care cases', '/care', ['pastoral', 'visits', 'welfare', 'hospital', 'bereavement', 'counselling']),
@@ -123,6 +136,11 @@ final class OfficeMenu
                 $page($any('messages.send'), 'SMS', '/messages/new?channel=sms'),
                 $page($any('messages.send'), 'E-mail', '/messages/new?channel=email'),
                 $page($any('announcements.manage'), 'Notice', '/announcements?new=1'),
+            ]),
+            $group('Giving', [
+                $page($any('giving.record'), 'Gift', '/giving?new=1'),
+                $page($any('giving.record'), 'Offering count', '/offering-counts?new=1'),
+                $page($any('giving.record'), 'Pledge', '/pledges?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),

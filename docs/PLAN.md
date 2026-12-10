@@ -82,6 +82,11 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
 7. **Giving and finance** (paid extra): tithes, offerings, special seeds, pledges and projects; cash counting and MoMo; receipts and
    annual giving statements; church accounts (income, expenses, budgets, bank), head-office remittances from
    assemblies.
+   - 7a built 2026-12-11: funds; gifts recorded by hand (cash, mobile money, cheque, bank, card), each named gift with
+     a receipt number; mistakes reversed, never changed; offering counts confirmed by a second person; pledges and
+     how far they have come; a member's giving and yearly statement; totals by fund and month. Opens only when the
+     licence names "giving".
+   - 7b next: church accounts (income, expenses, budgets, bank), head-office remittances, approvals.
 8. **Projects and tasks** (paid extra): building projects and church programmes, tasks, owners, due dates, progress.
 9. **Inventory** (paid extra): church property and equipment (assets register, custodians, loans), supplies and their stock.
 10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted

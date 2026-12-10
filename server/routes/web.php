@@ -247,6 +247,28 @@ Route::prefix('api')->group(function () {
             Route::post('message-stops', [Api\MessageController::class, 'stop']);
             Route::post('message-stops/{id}/remove', [Api\MessageController::class, 'unstop'])->whereUuid('id');
 
+            // Giving (part 7a, a paid extra: every permission here is off unless the licence names "giving").
+            Route::get('giving/options', [Api\GivingController::class, 'options']);
+            Route::get('giving/people', [Api\GivingController::class, 'people']);
+            Route::get('giving', [Api\GivingController::class, 'index']);
+            Route::post('giving', [Api\GivingController::class, 'store']);
+            Route::get('giving/totals', [Api\GivingController::class, 'totals']);
+            Route::get('giving/{id}', [Api\GivingController::class, 'show'])->whereUuid('id');
+            Route::post('giving/{id}/reverse', [Api\GivingController::class, 'reverse'])->whereUuid('id');
+            Route::get('offering-counts', [Api\GivingController::class, 'counts']);
+            Route::post('offering-counts', [Api\GivingController::class, 'saveCount']);
+            Route::get('offering-counts/{id}', [Api\GivingController::class, 'count'])->whereUuid('id');
+            Route::patch('offering-counts/{id}', [Api\GivingController::class, 'saveCount'])->whereUuid('id');
+            Route::post('offering-counts/{id}/confirm', [Api\GivingController::class, 'confirmCount'])->whereUuid('id');
+            Route::post('offering-counts/{id}/cancel', [Api\GivingController::class, 'cancelCount'])->whereUuid('id');
+            Route::get('pledges', [Api\GivingController::class, 'pledges']);
+            Route::post('pledges', [Api\GivingController::class, 'pledge']);
+            Route::post('pledges/{id}/cancel', [Api\GivingController::class, 'cancelPledge'])->whereUuid('id');
+            Route::post('giving-funds', [Api\GivingController::class, 'saveFund']);
+            Route::post('giving-funds/usual', [Api\GivingController::class, 'usualFunds']);
+            Route::patch('giving-funds/{id}', [Api\GivingController::class, 'saveFund'])->whereUuid('id');
+            Route::get('members/{member}/statement', [Api\GivingController::class, 'statement'])->whereUuid('member');
+
             // Notices and automatic reminders (part 6b).
             Route::get('message-reminders', [Api\MessageController::class, 'reminders']);
             Route::put('message-reminders/{kind}', [Api\MessageController::class, 'saveReminder'])->whereIn('kind', ['rota', 'event', 'birthday']);

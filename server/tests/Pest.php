@@ -60,9 +60,9 @@ function withOwner(array $licence = []): array
 // Shared by the members and attendance tests.
 
 /** Head office > Tamale district > Lamashegu assembly; Bolgatanga assembly beside it under head office. */
-function churchWithAssemblies(): array
+function churchWithAssemblies(array $licence = []): array
 {
-    [$church, $owner] = withOwner();
+    [$church, $owner] = withOwner($licence);
     $s = app(ChurchStructure::class);
     $district = $s->add($owner->actor(), $church->headOffice(), 'district', 'Tamale District');
     $lamashegu = $s->add($owner->actor(), $district, 'assembly', 'Lamashegu Assembly');

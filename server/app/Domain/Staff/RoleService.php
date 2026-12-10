@@ -89,6 +89,9 @@ final class RoleService
             if (! isset(RoleCatalog::PERMISSIONS[$p])) {
                 throw new StaffException("There is no permission \"{$p}\".");
             }
+            if (! Authorizer::licensed($p)) {
+                throw new StaffException(RoleCatalog::PERMISSIONS[$p][0].' is part of a paid option this licence does not include.');
+            }
             if (! $this->authz->allows($by, $p)) {
                 throw new StaffException('You may only give a role permissions you hold for the whole church: '.RoleCatalog::PERMISSIONS[$p][0].'.');
             }
