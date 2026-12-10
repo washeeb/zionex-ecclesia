@@ -31,7 +31,7 @@ it('raises a case, gives it to carers, and keeps notes only for those who need t
     $cases = app(Cases::class);
 
     $case = $cases->raise($pastor, $lamashegu, $ama, null, null, 'bereavement', 'Lost her father on Monday.', false, true, [$carer], now()->addDay()->toDateString());
-    expect($case->reference())->toBe('C00001')->and($case->personName())->toBe('Ama Mensah')
+    expect($case->reference())->toBe('GCI-C00001')->and($case->personName())->toBe('Ama Mensah')
         ->and($carer->unreadNotifications()->first()->data['body'])->not->toContain('father');
 
     // The secretary has no pastoral care; Bolgatanga's pastor is elsewhere: for them the case is not there.
@@ -45,7 +45,7 @@ it('raises a case, gives it to carers, and keeps notes only for those who need t
     expect(fn () => $cases->note($carer, $case, 'call', now()->addDay()->toDateString(), 'Too early'))->toThrow(CareException::class, 'today or earlier');
     $this->actingAs($officer)->getJson("/api/care-cases/{$case->id}")->assertOk()->assertJsonPath('notes.0.body', 'Prayed with the family; funeral on the 20th.')
         ->assertJsonPath('carers.0', 'Carer')->assertJsonPath('can.manage', true);
-    $this->actingAs($carer)->getJson('/api/care-cases')->assertOk()->assertJsonPath('rows.0.reference', 'C00001');
+    $this->actingAs($carer)->getJson('/api/care-cases')->assertOk()->assertJsonPath('rows.0.reference', 'GCI-C00001');
 
     // A carer cannot give the case out; they may take themselves off it.
     expect(fn () => $cases->give($carer, $case, $officer))->toThrow(CareException::class);

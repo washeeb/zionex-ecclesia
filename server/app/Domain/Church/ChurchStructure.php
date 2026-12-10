@@ -29,7 +29,7 @@ final class ChurchStructure
 
         return Licence::bypass(fn () => DB::transaction(function () use ($name, $currency, $timezone) {
             DB::table('system_meta')->insertOrIgnore(['key' => 'installation_id', 'value' => (string) Str::uuid7(), 'updated_at' => now()]);
-            $church = new Church(['name' => trim($name), 'currency' => strtoupper($currency), 'timezone' => $timezone]);
+            $church = new Church(['name' => trim($name), 'code' => Church::suggestCode($name), 'currency' => strtoupper($currency), 'timezone' => $timezone]);
             $church->id = (string) Str::uuid7();
             $actor = Actor::system($church->id, 'Installer', 'cli');
             $this->recorder->save($actor, $church, 'church.created');

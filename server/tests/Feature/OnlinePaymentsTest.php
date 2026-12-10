@@ -71,13 +71,13 @@ it('takes a gift through Paystack, records it once with a receipt, and believes 
     $state = 'success';
     $this->call('POST', '/payments/notice/paystack', [], [], [], ['CONTENT_TYPE' => 'application/json',
         'HTTP_X_PAYSTACK_SIGNATURE' => hash_hmac('sha512', $body, 'sk_test_secret1')], $body)->assertOk();
-    $this->get("/give/done?ref={$p->reference}")->assertOk()->assertSee('Thank you')->assertSee('GR000001');
+    $this->get("/give/done?ref={$p->reference}")->assertOk()->assertSee('Thank you')->assertSee('GCI-GR000001');
     app(OnlinePayments::class)->settle($p->fresh());
     $gift = Gift::query()->sole();
     expect($gift->only(['amount_minor', 'method', 'giver_name', 'unit_id', 'fund_id', 'receipt_no', 'recorded_by']))->toBe(['amount_minor' => 12550, 'method' => 'online',
-        'giver_name' => 'Kofi Online', 'unit_id' => $lamashegu->id, 'fund_id' => $tithe->id, 'receipt_no' => 'GR000001', 'recorded_by' => null])
+        'giver_name' => 'Kofi Online', 'unit_id' => $lamashegu->id, 'fund_id' => $tithe->id, 'receipt_no' => 'GCI-GR000001', 'recorded_by' => null])
         ->and($p->fresh()->only(['status', 'channel', 'provider_ref']))->toBe(['status' => 'paid', 'channel' => 'momo', 'provider_ref' => '991']);
-    $this->actingAs($owner)->getJson('/api/online-payments')->assertOk()->assertJsonPath('rows.0.receipt_no', 'GR000001')->assertJsonPath('rows.0.status', 'paid');
+    $this->actingAs($owner)->getJson('/api/online-payments')->assertOk()->assertJsonPath('rows.0.receipt_no', 'GCI-GR000001')->assertJsonPath('rows.0.status', 'paid');
     $this->actingAs($owner)->getJson('/api/giving?q=GR000001')->assertJsonPath('rows.0.method', 'online');
 });
 
@@ -137,7 +137,7 @@ it('pays an event ticket through a signed link and the church\'s own gateway', f
     $body = json_encode(['reference' => $p->reference]);
     $this->call('POST', '/payments/notice/custom', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ZOE_SIGNATURE' => hash_hmac('sha256', $body, 'whs')], $body)->assertOk();
     $r = EventRegistration::query()->findOrFail($r->id);
-    expect($r->only(['paid_by', 'payment_ref']))->toBe(['paid_by' => 'online', 'payment_ref' => 'P77'])->and($r->receipt_no)->toStartWith('ER')
+    expect($r->only(['paid_by', 'payment_ref']))->toBe(['paid_by' => 'online', 'payment_ref' => 'P77'])->and($r->receipt_no)->toStartWith('GCI-ER')
         ->and(Gift::query()->count())->toBe(0);
     $this->get($url)->assertSee('already paid');
 });

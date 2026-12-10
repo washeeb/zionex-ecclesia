@@ -1,25 +1,11 @@
 <?php
 
-use App\Domain\Giving\Finance;
 use App\Domain\Giving\GivingException;
-use App\Models\FinanceCategory;
 use App\Models\FinanceEntry;
 use App\Models\GivingFund;
 use App\Models\Remittance;
 
 // Part 7b: church accounts. Entries never change; expenses over the limit need a second person; remittances go up.
-
-function financeChurch(): array
-{
-    $g = givingChurch();
-    $finance = app(Finance::class);
-    $finance->addUsualCategories($g['owner']);
-    $cat = fn (string $name) => FinanceCategory::query()->where('name', $name)->firstOrFail();
-    $cash = $finance->saveAccount($g['owner'], null, $g['lamashegu'], ['name' => 'Cash box', 'kind' => 'cash']);
-    $bank = $finance->saveAccount($g['owner'], null, $g['lamashegu'], ['name' => 'GCB current', 'kind' => 'bank', 'provider' => 'GCB', 'number_end' => '00123456']);
-
-    return $g + compact('finance', 'cat', 'cash', 'bank');
-}
 
 it('waits for a second person on expenses over the limit, keeps cash from going below nothing, and reverses without changing', function () {
     ['owner' => $owner, 'lamashegu' => $lamashegu, 'finance' => $finance, 'cat' => $cat, 'cash' => $cash, 'bank' => $bank] = financeChurch();

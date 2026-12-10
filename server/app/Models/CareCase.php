@@ -41,7 +41,7 @@ class CareCase extends Model
 
     public function reference(): string
     {
-        return 'C'.str_pad((string) $this->number, 5, '0', STR_PAD_LEFT);
+        return Church::codeOf($this->church_id).'-C'.str_pad((string) $this->number, 5, '0', STR_PAD_LEFT);
     }
 
     /** Who the case is for: the member's name, or the person named on it. */

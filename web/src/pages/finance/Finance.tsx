@@ -19,10 +19,10 @@ export type FinanceOptions = {
   kinds: Record<string, string>; see_at: Place[]; manage_at: Place[]; can_keep_rules: boolean
   settings: { approval_over_minor: number; remit_percent: number | null; remit_to: string | null }; remit_to: Record<string, string>
 }
-export type Entry = { id: string; on: string; kind: string; account: Named; category: Named | null; unit: Named; amount_minor: number; currency: string
+export type Entry = { id: string; voucher_no: string | null; on: string; kind: string; account: Named; category: Named | null; unit: Named; amount_minor: number; currency: string
   party: string | null; reference: string | null; note: string | null; status: 'posted' | 'waiting' | 'rejected'; reverses_id: string | null
   by: string | null; decided_by: string | null; reject_reason: string | null; can_reverse?: boolean; can_decide?: boolean }
-type Remit = { id: string; from: Named; to: Named; period: string; amount_minor: number; currency: string; sent_on: string; method: string
+type Remit = { id: string; number: string | null; from: Named; to: Named; period: string; amount_minor: number; currency: string; sent_on: string; method: string
   reference: string | null; note: string | null; status: 'sent' | 'received' | 'withdrawn'; sent_by: string | null; received_by: string | null
   withdraw_reason: string | null; can_receive: boolean; can_withdraw: boolean }
 
@@ -65,7 +65,7 @@ export function CashBookPage() {
   const refresh = () => setTick((x) => x + 1)
   const mine = (o?.accounts ?? []).filter((a) => a.can_manage && a.is_active)
   const columns: Column<Entry>[] = [
-    { key: 'on', label: 'Date', render: (e) => day(e.on) },
+    { key: 'on', label: 'Date', render: (e) => <>{day(e.on)}{e.voucher_no && <div className={ui.muted}>{e.voucher_no}</div>}</> },
     { key: 'what', label: 'What', render: (e) => (
       <>{e.category?.name ?? o?.kinds[e.kind] ?? e.kind}{e.reverses_id && <> <Badge appearance="tint" color="warning">Reversal</Badge></>}
         {(e.party || e.reference) && <div className={ui.muted}>{[e.party, e.reference].filter(Boolean).join(' · ')}</div>}
@@ -199,7 +199,7 @@ export function RemittancesPage() {
   const { data, loading, error } = useLoad(() => get<{ rows: Remit[]; total: number }>(`/api/remittances?${params}`), [params.toString(), tick])
   const refresh = () => setTick((x) => x + 1)
   const columns: Column<Remit>[] = [
-    { key: 'period', label: 'For', render: (r) => monthLabel(r.period) },
+    { key: 'period', label: 'For', render: (r) => <>{monthLabel(r.period)}{r.number && <div className={ui.muted}>{r.number}</div>}</> },
     { key: 'from', label: 'From', render: (r) => r.from.name },
     { key: 'to', label: 'To', render: (r) => r.to.name },
     { key: 'amount', label: 'Amount', render: (r) => money(r.amount_minor, r.currency) },

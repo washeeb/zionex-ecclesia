@@ -38,6 +38,12 @@ class Member extends Model
     }
 
     /** Age in whole years today, or null without a date of birth. */
+    /** The number in a search: COP-M00042, M00042, m42 or 42. */
+    public static function numberFrom(string $q): ?int
+    {
+        return preg_match('/^(?:[A-Za-z0-9]{2,8}-)?m?0*(\d+)$/i', trim($q), $n) ? (int) $n[1] : null;
+    }
+
     public function age(): ?int
     {
         return $this->date_of_birth?->age;
@@ -48,10 +54,10 @@ class Member extends Model
         return trim("{$this->first_name} {$this->last_name}");
     }
 
-    /** The church's member number as shown: M00042. */
+    /** The church's member number as shown: COP-M00042 (the church's code first). */
     public function reference(): string
     {
-        return 'M'.str_pad((string) $this->number, 5, '0', STR_PAD_LEFT);
+        return Church::codeOf($this->church_id).'-M'.str_pad((string) $this->number, 5, '0', STR_PAD_LEFT);
     }
 
     public function unit(): BelongsTo

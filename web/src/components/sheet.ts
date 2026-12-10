@@ -1,7 +1,15 @@
 /**
  * Print a simple sheet (an order of service, a rota) from a hidden frame on the page: no pop-up window, which
- * browsers may block. Built from elements, so no text can turn into markup.
+ * browsers may block. Built from elements, so no text can turn into markup. Every sheet says which church it is from
+ * (its name and code) and when it was printed.
  */
+let church = { name: '', code: '' }
+
+/** The church whose sheets these are (set by the back office frame when it loads). */
+export function setSheetChurch(name: string, code: string) {
+  church = { name, code }
+}
+
 export function printSheet(title: string, lines: string[], head: string[], rows: string[][]) {
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
@@ -17,8 +25,10 @@ export function printSheet(title: string, lines: string[], head: string[], rows:
     + 'table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border-bottom:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}th{font-weight:600}'
   doc.head.append(style)
   const el = (tag: string, text: string, parent: HTMLElement) => { const e = doc.createElement(tag); e.textContent = text; parent.append(e); return e }
+  if (church.name) el('p', church.code ? `${church.name} · ${church.code}` : church.name, doc.body)
   el('h1', title, doc.body)
   for (const l of lines) if (l) el('p', l, doc.body)
+  el('p', `Printed ${new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`, doc.body)
   const table = doc.createElement('table')
   const tr = doc.createElement('tr')
   for (const h of head) el('th', h, tr)

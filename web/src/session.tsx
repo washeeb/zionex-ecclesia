@@ -5,7 +5,7 @@ import type { Access, LicenceState, Me, PublicInfo } from './types'
 
 export type Prefs = { look: Look; appearance: Appearance; favourites: Page[]; portal: Partial<PortalLayout> | null }
 export type ShellData = {
-  church: { name: string; short_name: string | null; has_logo: boolean }
+  church: { name: string; short_name: string | null; code: string; has_logo: boolean }
   menu: Menu
   prefs: Prefs
   todo: { count: number; url: string }

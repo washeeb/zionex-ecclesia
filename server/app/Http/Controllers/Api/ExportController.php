@@ -139,7 +139,7 @@ final class ExportController
         $request->merge(['all' => true]);
         $labels = Gift::LABELS;
         $rows = collect($this->read(GivingController::class, 'index', $request)['rows'])
-            ->map(fn ($g) => [$g['given_on'], $g['receipt_no'] ?? '', $g['giver'], isset($g['member']['number']) ? 'M'.str_pad((string) $g['member']['number'], 5, '0', STR_PAD_LEFT) : '', $g['fund']['name'], $g['unit']['name'],
+            ->map(fn ($g) => [$g['given_on'], $g['receipt_no'] ?? '', $g['giver'], $g['member']['number'] ?? '', $g['fund']['name'], $g['unit']['name'],
                 round($g['amount_minor'] / 100, 2), $g['currency'], $labels[$g['method']] ?? $g['method'], $g['reference'] ?? '', $g['reverses_id'] ? 'Reversal' : '',
                 $g['by'] ?? '', $g['note'] ?? ''])->all();
 
@@ -162,11 +162,11 @@ final class ExportController
         $request->merge(['all' => true]);
         $kinds = FinanceEntry::KINDS;
         $rows = collect($this->read(FinanceController::class, 'index', $request)['rows'])
-            ->map(fn ($e) => [$e['on'], $kinds[$e['kind']] ?? $e['kind'], $e['category']['name'] ?? '', $e['account']['name'], $e['unit']['name'], $e['party'] ?? '',
+            ->map(fn ($e) => [$e['voucher_no'] ?? '', $e['on'], $kinds[$e['kind']] ?? $e['kind'], $e['category']['name'] ?? '', $e['account']['name'], $e['unit']['name'], $e['party'] ?? '',
                 $e['reference'] ?? '', $e['amount_minor'] > 0 ? round($e['amount_minor'] / 100, 2) : '', $e['amount_minor'] < 0 ? round(-$e['amount_minor'] / 100, 2) : '',
                 $e['currency'], ucfirst($e['status']), $e['by'] ?? '', $e['note'] ?? ''])->all();
 
-        return ['Cash book', ['Date', 'Kind', 'Category', 'Account', 'Place', 'Who', 'Reference', 'In', 'Out', 'Currency', 'Status', 'Entered by', 'Note'], $rows];
+        return ['Cash book', ['Voucher', 'Date', 'Kind', 'Category', 'Account', 'Place', 'Who', 'Reference', 'In', 'Out', 'Currency', 'Status', 'Entered by', 'Note'], $rows];
     }
 
     private function onlinePayments(Request $request): array

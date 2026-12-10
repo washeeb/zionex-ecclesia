@@ -42,7 +42,7 @@ class EventRegistration extends Model
 
     public function reference(): string
     {
-        return 'E'.str_pad((string) $this->number, 4, '0', STR_PAD_LEFT);
+        return Church::codeOf($this->church_id).'-E'.str_pad((string) $this->number, 4, '0', STR_PAD_LEFT);
     }
 
     public function needsPayment(): bool

@@ -30,7 +30,7 @@ final class ChurchController
     public function update(Request $request, ChurchDetails $details): JsonResponse
     {
         $data = $request->validate([
-            'name' => 'sometimes|required|string|max:150', 'short_name' => 'nullable|string|max:40', 'address' => 'nullable|string|max:255',
+            'name' => 'sometimes|required|string|max:150', 'short_name' => 'nullable|string|max:40', 'code' => 'sometimes|required|string|max:8', 'address' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:30', 'email' => 'nullable|email|max:255', 'website' => 'nullable|url|max:255',
             'currency' => 'sometimes|required|string|size:3', 'timezone' => 'sometimes|required|timezone:all',
             'uses_areas' => 'sometimes|boolean', 'uses_districts' => 'sometimes|boolean',
@@ -111,7 +111,7 @@ final class ChurchController
 
     private function present(Church $church): array
     {
-        return $church->only(['id', 'name', 'short_name', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts',
+        return $church->only(['id', 'name', 'short_name', 'code', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts',
             'setup_completed_at']) + ['has_logo' => (bool) $church->logo_path, 'levels' => config('zoe.levels')];
     }
 }

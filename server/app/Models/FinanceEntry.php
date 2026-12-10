@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Numbers;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,14 @@ class FinanceEntry extends Model
     protected $guarded = ['id', 'version'];
 
     protected $attributes = ['version' => 1, 'status' => 'posted'];
+
+    /** Its number from the church's counter, taken inside the save's transaction (COP-PV/RV000001). */
+    protected static function booted(): void
+    {
+        static::creating(function (self $m) {
+            $m->voucher_no ??= Numbers::next($m->church_id, $m->amount_minor < 0 ? 'payment_voucher' : 'receipt_voucher', $m->amount_minor < 0 ? 'PV' : 'RV');
+        });
+    }
 
     protected function casts(): array
     {

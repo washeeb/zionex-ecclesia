@@ -61,9 +61,9 @@ it('sends each named gift\'s receipt by itself once switched on, never to those 
     expect(ReceiptSend::query()->pluck('channel')->sort()->values()->all())->toBe(['email', 'sms']);
 
     expect($receipts->sendDue())->toBe(2)->and($receipts->sendDue())->toBe(0);
-    expect(textsSent()['233241234567'])->toContain('Thank you, Ama')->toContain('GHS 125.50')->toContain('Tithe')->toContain('Receipt GR000002');
+    expect(textsSent()['233241234567'])->toContain('Thank you, Ama')->toContain('GHS 125.50')->toContain('Tithe')->toContain('Receipt GCI-GR000002');
     $mail = mailsSent();
-    expect($mail)->toHaveCount(1)->and($mail[0]->getOriginalMessage()->getSubject())->toContain('Receipt GR000002')
+    expect($mail)->toHaveCount(1)->and($mail[0]->getOriginalMessage()->getSubject())->toContain('Receipt GCI-GR000002')
         ->and($mail[0]->getOriginalMessage()->getTo()[0]->getAddress())->toBe('ama@example.test');
     $this->actingAs($owner)->getJson('/api/receipts')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('rows.0.status', 'sent')
         ->assertJsonMissing(['address' => 'ama@example.test']);
@@ -120,7 +120,7 @@ it('sends a ticket\'s receipt when it is paid', function () {
     $r = $events->register($owner, $ticket, null, 'Esi Camper', '0240000001', null, 1);
     $events->pay($owner, $r, 'cash', null);
     app(Receipts::class)->sendDue();
-    expect(textsSent()['233240000001'])->toContain('Youth camp')->toContain('GHS 50.00')->toContain('Receipt ER');
+    expect(textsSent()['233240000001'])->toContain('Youth camp')->toContain('GHS 50.00')->toContain('Receipt GCI-ER');
 });
 
 it('exports gifts and the cash book as the lists show them', function () {

@@ -3,6 +3,7 @@
 namespace App\Domain\Events;
 
 use App\Domain\Giving\Receipts;
+use App\Domain\Numbers;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\Event;
@@ -228,11 +229,8 @@ final class Events
 
     private function markPaid(Actor $actor, EventRegistration $r, string $paidBy, string $reference, ?string $byId): EventRegistration
     {
-        // Receipt numbers follow one after another for the whole church, taken under a lock.
-        Church::query()->whereKey($r->church_id)->lockForUpdate()->first();
-        $last = EventRegistration::query()->where('church_id', $r->church_id)->whereNotNull('receipt_no')->orderByDesc('paid_at')->orderByDesc('receipt_no')
-            ->pluck('receipt_no')->map(fn ($n) => (int) substr($n, 2))->max() ?? 0;
-        $r->forceFill(['receipt_no' => 'ER'.str_pad((string) ($last + 1), 5, '0', STR_PAD_LEFT)]);
+        // Receipt numbers follow one after another for the whole church, from its counter (COP-ER000001).
+        $r->forceFill(['receipt_no' => Numbers::next($r->church_id, 'ticket_receipt', 'ER')]);
         $r->fill(['paid_by' => $paidBy, 'payment_ref' => mb_substr($reference, 0, 100) ?: null, 'paid_at' => now(), 'paid_recorded_by' => $byId]);
 
         $r = $this->recorder->save($actor, $r, 'event_registration.paid');
