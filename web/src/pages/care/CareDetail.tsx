@@ -20,7 +20,12 @@ export function CareDetail({ id }: { id: string }) {
   const load = useCallback(() => get<CareFull>(`/api/care-cases/${id}`).then(setC).catch(setError), [id])
   useEffect(() => { void load(); void get<CareOptions>('/api/care-cases/options').then(setOptions).catch(() => undefined) }, [load])
   const ref = c?.reference
-  useEffect(() => { if (ref) rememberPage(`/care/${id}`, `Care case ${ref}`) }, [ref, id])
+  // The tab and Recent show the case number only: a tab title shows in history and task bars, so not the person's name.
+  useEffect(() => {
+    if (!ref) return
+    document.title = `Care case ${ref} · ${document.title.split(' · ').pop()}`
+    rememberPage(`/care/${id}`, `Care case ${ref}`)
+  }, [ref, id])
   if (!c) return error ? <ErrorBar error={error} /> : <Loading />
   const open = c.status === 'open'
   const act = async (fn: () => Promise<unknown>) => { setError(null); try { await fn(); await load() } catch (e) { setError(e) } }
