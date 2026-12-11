@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\MemberAccount;
 use App\Models\User;
 
 return [
@@ -42,6 +43,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // The member app (part 11a): members sign in apart from staff and never reach the back office.
+        'member' => [
+            'driver' => 'session',
+            'provider' => 'member_accounts',
+        ],
     ],
 
     /*
@@ -65,6 +72,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'member_accounts' => [
+            'driver' => 'eloquent',
+            'model' => MemberAccount::class,
         ],
 
         // 'users' => [
