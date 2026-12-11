@@ -43,5 +43,5 @@ was installed at 3.35.3 with the AWS SDK at 3.413.2, and `composer audit` found 
 - Web tests: choosing the cloud and checking it, and moving the files.
 - Browser (dark mode, temporary test church, wiped afterwards): the dialog, its hints, the secret not shown back,
   and the "could not reach" message for an address with nothing behind it.
-- **Not yet run:** a round trip against a real S3-compatible server. That needs MinIO, an S3-compatible server that
-  runs on this machine; downloading it needs the owner's OK.
+- **Not yet run:** a round trip against a real S3-compatible server. Done on 2026-12-11 with SeaweedFS (MinIO's free
+  server had been archived): see 2026-12-11-s3-live-test.md.
