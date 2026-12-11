@@ -9,15 +9,19 @@ type Towards = { id: string; number: string; name: string }
  * or of a place above it. Shows nothing when there are none, or when the licence does not have projects.
  */
 export function TowardsProject({ unitId, value, onChange, label = 'Towards a project' }: { unitId: string; value: string; onChange: (id: string) => void; label?: string }) {
-  const [list, setList] = useState<Towards[]>([])
+  // The list, with the place it was loaded for: until the current place's list has come, nothing is shown or forgotten.
+  const [loaded, setLoaded] = useState<{ unitId: string; list: Towards[] }>({ unitId: '', list: [] })
   useEffect(() => {
-    if (!unitId) { setList([]); return }
+    if (!unitId) return
     let live = true
-    void get<{ data: Towards[] }>(`/api/projects/towards?unit_id=${unitId}`).then((x) => { if (live) setList(x.data) }).catch(() => { if (live) setList([]) })
+    void get<{ data: Towards[] }>(`/api/projects/towards?unit_id=${unitId}`).then((x) => { if (live) setLoaded({ unitId, list: x.data }) })
+      .catch(() => { if (live) setLoaded({ unitId, list: [] }) })
     return () => { live = false }
   }, [unitId])
+  const ready = !unitId || loaded.unitId === unitId
+  const list = unitId && ready ? loaded.list : []
   // A project of another place is not offered here; forget a choice the new place does not have.
-  useEffect(() => { if (value && !list.some((p) => p.id === value)) onChange('') }, [list, value, onChange])
+  useEffect(() => { if (ready && value && !list.some((p) => p.id === value)) onChange('') }, [ready, list, value, onChange])
   if (list.length === 0) return null
   return (
     <Field label={label}>

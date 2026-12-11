@@ -104,7 +104,21 @@ describe('projects', () => {
     fireEvent.change(box, { target: { value: P } })
     expect(picked).toEqual([P])
     rerender(<TowardsProject unitId="a2" value={P} onChange={(v) => picked.push(v)} />)
-    await waitFor(() => expect(container.querySelector('select')).toBeNull())
-    expect(picked.at(-1)).toBe('') // a project of the other place is forgotten
+    // A project of the other place is forgotten. The forgetting happens in an effect after the box goes, so wait
+    // for it rather than for the box (checking right after the box went failed about one run in seven).
+    await waitFor(() => expect(picked.at(-1)).toBe(''))
+    expect(container.querySelector('select')).toBeNull()
+  })
+
+  it('keeps a project already chosen while the list is still on its way', async () => {
+    let answer: (r: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve })))
+    const picked: string[] = []
+    render(<TowardsProject unitId="a1" value={P} onChange={(v) => picked.push(v)} />)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(picked).toEqual([]) // not forgotten before the list has come
+    answer(new Response(JSON.stringify({ data: [{ id: P, number: 'GCI-PJ000001', name: 'New chapel roof' }] }), { status: 200 }))
+    expect(await screen.findByLabelText('Towards a project')).toBeTruthy()
+    expect(picked).toEqual([])
   })
 })
