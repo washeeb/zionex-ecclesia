@@ -33,10 +33,14 @@ const options = {
   places: [{ id: 'a1', name: 'Lamashegu Assembly' }], series: [{ id: 'r1', name: 'Romans', description: null, is_active: true }],
   providers: { youtube: 'YouTube', cloudflare: 'Cloudflare Stream', mux: 'Mux' }, statuses: { scheduled: 'Coming up', live: 'Live now', ended: 'Ended', cancelled: 'Called off' },
   settings: { public_pages: false, cloudflare_code: null, intro: null }, can_wide: true, public_url: 'http://zoe.test/watch',
+  stream: { provider: null, ready: false, youtube_privacy: 'public', channel: null, youtube_connected: false, youtube_redirect: 'http://zoe.test/api/media/youtube/callback', keys: {},
+    key_labels: { cloudflare: { account_id: 'Account ID', api_token: 'API token (with Stream: Edit)' }, mux: { token_id: 'Access token ID', token_secret: 'Secret key' },
+      youtube: { client_id: 'OAuth client ID', client_secret: 'OAuth client secret' } } },
 }
+const muxReady = { ...options, stream: { ...options.stream, provider: 'mux', ready: true, keys: { token_id: { set: true, value: 'tid' }, token_secret: { set: true, value: null } } } }
 const L = '0190a000-0000-7000-8000-0000000000c1'
 const stream = { id: L, title: 'Sunday service', starts_at: '2026-12-13T09:00:00+00:00', status: 'scheduled', provider: 'youtube', unit: { id: 'a1', name: 'Lamashegu Assembly' },
-  went_live_at: null, ended_at: null, sermon_id: null, link: 'https://www.youtube.com/watch?v=abcDEF12345', playable: true }
+  went_live_at: null, ended_at: null, sermon_id: null, link: 'https://www.youtube.com/watch?v=abcDEF12345', playable: true, made_by_zoe: false, ingest_url: null, provider_note: null }
 const SID = '0190a000-0000-7000-8000-0000000000d1'
 const sermon = { id: SID, title: 'Justified by faith', preached_on: '2026-12-06', speaker: 'Rev. Mensah', scripture: 'Romans 5:1-11', unit: { id: 'a1', name: 'Lamashegu Assembly' },
   series: { id: 'r1', name: 'Romans' }, video_provider: 'youtube', has_video: true, is_published: true, summary: 'Peace with God.', notes: 'One\nTwo', speaker_member_id: null,
@@ -80,6 +84,49 @@ describe('live services', () => {
     fireEvent.click(await screen.findByLabelText('Open the pages'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent.find((r) => r.method === 'PUT')?.body).toMatchObject({ public_pages: true }))
+  })
+})
+
+describe('Zoe setting streams up with the provider', () => {
+  it('schedules a live service that Zoe sets up, with no link to paste', async () => {
+    window.history.replaceState({}, '', '/app/live')
+    sessionStorage.clear()
+    const sent = server({ ...base, 'GET /api/media/options': [200, muxReady], 'GET /api/live': [200, { rows: [], can_make: true }], 'POST /api/live': [201, { id: L }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule a live service' }))
+    expect(await screen.findByLabelText('Zoe sets the stream up on Mux')).toBeTruthy()
+    expect(screen.queryByLabelText(/^Link/)).toBeNull()
+    fireEvent.change(screen.getByLabelText(/^Starts/), { target: { value: '2026-12-13T09:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule it' }))
+    await waitFor(() => expect(sent.find((r) => r.method === 'POST' && r.path === '/api/live')?.body).toMatchObject({ make: true, title: 'Sunday service' }))
+    expect(sent.find((r) => r.method === 'POST' && r.path === '/api/live')!.body).not.toHaveProperty('source')
+  })
+
+  it('saves the provider keys, sending an empty secret to keep the saved one', async () => {
+    window.history.replaceState({}, '', '/app/live')
+    sessionStorage.clear()
+    const sent = server({ ...base, 'GET /api/media/options': [200, muxReady], 'GET /api/live': [200, { rows: [], can_make: true }], 'PUT /api/media/stream-settings': [200, { ok: true }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Stream provider…' }))
+    expect((await screen.findByLabelText(/^Access token ID/) as HTMLInputElement).value).toBe('tid')
+    expect((screen.getByLabelText(/^Secret key/) as HTMLInputElement).value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent.find((r) => r.method === 'PUT')?.body).toMatchObject({ stream_provider: 'mux', keys: { token_id: 'tid' } }))
+  })
+
+  it('shows the server and key for the streaming software', async () => {
+    window.history.replaceState({}, '', '/app/live')
+    sessionStorage.clear()
+    const made = { ...stream, provider: 'mux', made_by_zoe: true, ingest_url: 'rtmps://global-live.mux.com:443/app' }
+    server({ ...base, 'GET /api/media/options': [200, muxReady], 'GET /api/live': [200, { rows: [made], can_make: true }],
+      [`GET /api/live/${L}/key`]: [200, { ingest_url: 'rtmps://global-live.mux.com:443/app', stream_key: 'mux-key-1' }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Server and key' }))
+    const key = await screen.findByLabelText('Stream key') as HTMLInputElement
+    await waitFor(() => expect(key.value).toBe('mux-key-1'))
+    expect(key.type).toBe('password')
+    fireEvent.click(screen.getByRole('button', { name: 'Show the key' }))
+    expect(key.type).toBe('text')
   })
 })
 

@@ -1,4 +1,4 @@
-import { Badge, Button, Checkbox, Field, Input, Select, Tab, TabList, Textarea } from '@fluentui/react-components'
+import { Badge, Button, Checkbox, Field, Input, MessageBar, MessageBarBody, Radio, RadioGroup, Select, Tab, TabList, Textarea } from '@fluentui/react-components'
 import { AddRegular, ArrowLeftRegular, OpenRegular } from '@fluentui/react-icons'
 import { Card, DataTable, rememberPage, useLoad, type Column } from '@washeeb/zionex-office-ui'
 import { useCallback, useEffect, useState } from 'react'
@@ -12,10 +12,16 @@ type Series = Named & { description: string | null; is_active: boolean }
 export type MediaOptions = {
   places: Named[]; series: Series[]; providers: Record<string, string>; statuses: Record<string, string>
   settings: { public_pages: boolean; cloudflare_code: string | null; intro: string | null }; can_wide: boolean; public_url: string
+  stream: StreamSettings
+}
+type StreamSettings = {
+  provider: 'cloudflare' | 'mux' | 'youtube' | null; ready: boolean; youtube_privacy: 'public' | 'unlisted'; key_labels: Record<string, Record<string, string>>
+  channel: string | null; youtube_connected: boolean; youtube_redirect: string; keys: Record<string, { set: boolean; value: string | null }>
 }
 type Stream = {
   id: string; title: string; starts_at: string; status: 'scheduled' | 'live' | 'ended' | 'cancelled'; provider: string; unit: Named
   went_live_at: string | null; ended_at: string | null; sermon_id: string | null; link: string | null; playable: boolean
+  made_by_zoe: boolean; ingest_url: string | null; provider_note: string | null
 }
 type SermonRow = {
   id: string; title: string; preached_on: string; speaker: string; scripture: string | null; unit: Named; series: Named | null
@@ -52,6 +58,85 @@ function SettingsDialog({ o, onClose, onSaved }: { o: MediaOptions; onClose: () 
   )
 }
 
+const PROVIDER_HELP: Record<string, string> = {
+  cloudflare: 'In Cloudflare: the Account ID is on the Stream page; make an API token with the Stream: Edit permission.',
+  mux: 'In Mux: Settings › Access tokens › Generate new token, with Mux Video read and write.',
+  youtube: 'In Google Cloud: turn on the YouTube Data API v3, make an OAuth client of the Web application kind, and add the address below as an authorised redirect address. Then save, and press Connect the channel.',
+}
+
+/** The provider Zoe sets live streams up with, and its keys (never shown back: an empty box keeps the saved key). */
+function StreamProviderDialog({ o, onClose, onSaved }: { o: MediaOptions; onClose: () => void; onSaved: () => void }) {
+  const ui = useUi()
+  const s = o.stream
+  const [provider, setProvider] = useState<string>(s.provider ?? '')
+  const [keys, setKeys] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(s.keys).map(([k, v]) => [k, v.value ?? ''])))
+  const [privacy, setPrivacy] = useState(s.youtube_privacy)
+  const [said, setSaid] = useState<string | null>(null)
+  const [failed, setFailed] = useState<unknown>(null)
+  const same = provider === (s.provider ?? '')
+  const save = () => put('/api/media/stream-settings', { stream_provider: provider || null, keys, youtube_privacy: privacy })
+  return (
+    <FormDialog open title="Stream provider" submit="Save" onClose={onClose} onSubmit={async () => { await save(); onSaved() }}>
+      <p className={ui.muted} style={{ marginTop: 0 }}>With a provider set up here, Zoe creates each live service's stream itself and gives the address and key
+        for the streaming software (such as OBS). Without one, set the stream up at the provider and paste its link.</p>
+      <ErrorBar error={failed} />
+      {said && <MessageBar intent="success"><MessageBarBody>{said}</MessageBarBody></MessageBar>}
+      <Field label="Provider">
+        <Select value={provider} onChange={(_, x) => { setProvider(x.value); setKeys({}); setSaid(null) }}>
+          <option value="">None: paste links</option><option value="cloudflare">Cloudflare Stream</option><option value="mux">Mux</option><option value="youtube">YouTube</option>
+        </Select>
+      </Field>
+      {provider && <p className={ui.muted} style={{ margin: 0 }}>{PROVIDER_HELP[provider]}</p>}
+      {provider === 'youtube' && <Field label="Redirect address for Google"><Input readOnly value={s.youtube_redirect} /></Field>}
+      {provider && Object.entries(s.key_labels[provider] ?? {}).map(([k, label]) => {
+        const saved = same && s.keys[k]?.set
+        return <Field key={k} label={label} hint={saved && s.keys[k]?.value === null ? 'Saved. Leave empty to keep it.' : undefined}>
+          <Input type={s.keys[k]?.value === null || !same ? 'password' : 'text'} value={keys[k] ?? ''} onChange={(_, x) => setKeys({ ...keys, [k]: x.value })}
+            autoComplete="off" maxLength={500} placeholder={saved && s.keys[k]?.value === null ? '••••••••' : undefined} />
+        </Field>
+      })}
+      {provider === 'youtube' && <Field label="Who can find the broadcasts on YouTube">
+        <RadioGroup value={privacy} onChange={(_, x) => setPrivacy(x.value as 'public' | 'unlisted')}>
+          <Radio value="public" label="Anyone (public)" /><Radio value="unlisted" label="Only people with the link, or the church's watch page (unlisted)" />
+        </RadioGroup>
+      </Field>}
+      {provider === 'youtube' && same && <p style={{ margin: 0 }}>{s.youtube_connected ? `Connected${s.channel ? ` to ${s.channel}` : ''}.` : 'The channel is not connected yet.'}</p>}
+      {provider && <div className={ui.row}>
+        {provider === 'youtube' && <Button onClick={async () => {
+          setFailed(null)
+          try { await save(); const r = await post<{ url: string }>('/api/media/youtube/connect', {}); window.location.assign(r.url) } catch (e) { setFailed(e) }
+        }}>{s.youtube_connected && same ? 'Connect again' : 'Connect the channel'}</Button>}
+        <Button appearance="subtle" onClick={async () => {
+          setFailed(null); setSaid(null)
+          try { await save(); setSaid((await post<{ message: string }>('/api/media/stream-settings/check', {})).message) } catch (e) { setFailed(e) }
+        }}>Save and check the keys</Button>
+      </div>}
+    </FormDialog>
+  )
+}
+
+/** Where the streaming software sends the video, and the key. */
+function KeyDialog({ stream, onClose }: { stream: Stream; onClose: () => void }) {
+  const ui = useUi()
+  const { data, error } = useLoad(() => get<{ ingest_url: string; stream_key: string }>(`/api/live/${stream.id}/key`), [stream.id])
+  const [shown, setShown] = useState(false)
+  return (
+    <FormDialog open title={`Streaming software settings: ${stream.title}`} submit="Close" cancel={false} onClose={onClose} onSubmit={async () => onClose()}>
+      <ErrorBar error={error} />
+      <p className={ui.muted} style={{ marginTop: 0 }}>In OBS: Settings › Stream › Service: Custom. Keep the key to yourself: anyone with it can stream to the church's page.</p>
+      {data && <>
+        <Field label="Server"><Input readOnly value={data.ingest_url} /></Field>
+        <Field label="Stream key"><Input readOnly type={shown ? 'text' : 'password'} value={data.stream_key} /></Field>
+        <div className={ui.row}>
+          <Button size="small" onClick={() => setShown(!shown)}>{shown ? 'Hide the key' : 'Show the key'}</Button>
+          <Button size="small" onClick={() => void navigator.clipboard?.writeText(data.ingest_url)}>Copy the server</Button>
+          <Button size="small" onClick={() => void navigator.clipboard?.writeText(data.stream_key)}>Copy the key</Button>
+        </div>
+      </>}
+    </FormDialog>
+  )
+}
+
 function VideoFields({ o, provider, video, onProvider, onVideo, required }: {
   o: MediaOptions; provider: string; video: string; onProvider: (v: string) => void; onVideo: (v: string) => void; required?: boolean
 }) {
@@ -71,26 +156,35 @@ function VideoFields({ o, provider, video, onProvider, onVideo, required }: {
 }
 
 /** Schedule a live service, or change one still to come. */
-function StreamDialog({ o, stream, onClose, onSaved }: { o: MediaOptions; stream?: Stream; onClose: () => void; onSaved: () => void }) {
+function StreamDialog({ o, stream, canMake, onClose, onSaved }: { o: MediaOptions; stream?: Stream; canMake: boolean; onClose: () => void; onSaved: () => void }) {
   const ui = useUi()
   const [d, setD] = useState({ unit_id: stream?.unit.id ?? o.places[0]?.id ?? '', title: stream?.title ?? 'Sunday service',
     starts_at: stream ? local(stream.starts_at) : '', provider: stream?.provider ?? 'youtube', source: stream?.link ?? '' })
+  const [make, setMake] = useState(!stream && canMake)
+  const providerName = o.stream.provider ? o.providers[o.stream.provider] : ''
   return (
     <FormDialog open title={stream ? `Change ${stream.title}` : 'Schedule a live service'} submit={stream ? 'Save' : 'Schedule it'} onClose={onClose}
       onSubmit={async () => {
         if (!d.starts_at) throw new Error('Say when it starts.')
-        const body = { ...d, starts_at: new Date(d.starts_at).toISOString() }
+        const body = stream?.made_by_zoe ? { unit_id: d.unit_id, title: d.title, starts_at: new Date(d.starts_at).toISOString() }
+          : make ? { unit_id: d.unit_id, title: d.title, starts_at: new Date(d.starts_at).toISOString(), make: true }
+          : { ...d, starts_at: new Date(d.starts_at).toISOString() }
         if (stream) await patch(`/api/live/${stream.id}`, body)
         else await post('/api/live', body)
         onSaved()
       }}>
-      <p className={ui.muted} style={{ marginTop: 0 }}>Set up the live stream with YouTube, Cloudflare Stream or Mux first, then paste its link here. It plays in the church's own watch page.</p>
+      {!stream && canMake && <RadioGroup value={make ? 'make' : 'paste'} onChange={(_, x) => setMake(x.value === 'make')}>
+        <Radio value="make" label={`Zoe sets the stream up on ${providerName}`} />
+        <Radio value="paste" label="I set it up myself: paste its link" />
+      </RadioGroup>}
+      {!make && !stream?.made_by_zoe && <p className={ui.muted} style={{ marginTop: 0 }}>Set up the live stream with YouTube, Cloudflare Stream or Mux first, then paste its link here. It plays in the church's own watch page.</p>}
+      {make && <p className={ui.muted} style={{ marginTop: 0 }}>Once it is scheduled, open its streaming software settings for the server and key.</p>}
       <Field label="At" required>
         <Select value={d.unit_id} onChange={(_, x) => setD({ ...d, unit_id: x.value })}>{o.places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
       </Field>
       <Field label="Title" required><Input value={d.title} onChange={(_, x) => setD({ ...d, title: x.value })} maxLength={200} /></Field>
       <Field label="Starts" required><Input type="datetime-local" value={d.starts_at} onChange={(_, x) => setD({ ...d, starts_at: x.value })} /></Field>
-      <VideoFields o={o} required provider={d.provider} video={d.source} onProvider={(v) => setD({ ...d, provider: v })} onVideo={(v) => setD({ ...d, source: v })} />
+      {!make && !stream?.made_by_zoe && <VideoFields o={o} required provider={d.provider} video={d.source} onProvider={(v) => setD({ ...d, provider: v })} onVideo={(v) => setD({ ...d, source: v })} />}
     </FormDialog>
   )
 }
@@ -125,24 +219,31 @@ export function LivePage() {
   const [tab, setTab] = useState<'coming' | 'past'>('coming')
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((x) => x + 1), [])
-  const [dialog, setDialog] = useState<null | 'new' | 'settings' | { edit: Stream } | { keep: Stream }>(null)
+  const [dialog, setDialog] = useState<null | 'new' | 'settings' | 'provider' | { edit: Stream } | { keep: Stream } | { key: Stream }>(null)
   const [failed, setFailed] = useState<unknown>(null)
-  useEffect(() => { if (query.get('new')) { setDialog('new'); clearQuery() } }, [query])
+  const [youtube, setYoutube] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => {
+    if (query.get('new')) { setDialog('new'); clearQuery() }
+    const ok = query.get('youtube_ok'), bad = query.get('youtube_error')
+    if (ok || bad) { setYoutube({ ok: !!ok, text: (ok ?? bad) as string }); clearQuery() }
+  }, [query])
   const { data: o, error: oError } = useMediaOptions(tick)
-  const { data, loading, error } = useLoad(() => get<{ rows: Stream[] }>(`/api/live?status=${tab}`), [tab, tick])
+  const { data, loading, error } = useLoad(() => get<{ rows: Stream[]; can_make: boolean }>(`/api/live?status=${tab}`), [tab, tick])
   const act = async (s: Stream, to: 'live' | 'ended' | 'cancelled') => {
     setFailed(null)
     try { await post(`/api/live/${s.id}/${to}`); refresh() } catch (e) { setFailed(e) }
   }
   const columns: Column<Stream>[] = [
     { key: 'title', label: 'Live service', render: (s) => <>{s.title}{s.link && <> <a href={s.link} target="_blank" rel="noreferrer" aria-label={`Open ${s.title} at the provider`}><OpenRegular /></a></>}
-      <div className={ui.muted}>{o?.providers[s.provider] ?? s.provider}{!s.playable && ' · add the Cloudflare address in the public pages settings'}</div></> },
+      <div className={ui.muted}>{o?.providers[s.provider] ?? s.provider}{s.made_by_zoe && ' · set up by Zoe'}{!s.playable && ' · add the Cloudflare address in the public pages settings'}</div>
+      {s.provider_note && <div style={{ color: 'var(--colorPaletteRedForeground1)', fontSize: 12 }}>{s.provider_note}</div>}</> },
     { key: 'when', label: 'Starts', render: (s) => when(s.starts_at) },
     { key: 'place', label: 'Place', render: (s) => s.unit.name },
     { key: 'status', label: 'Now', render: (s) => <Badge appearance={s.status === 'live' ? 'filled' : 'tint'} color={STATUS_COLOUR[s.status]}>{o?.statuses[s.status] ?? s.status}</Badge> },
     { key: 'act', label: '', render: (s) => <div className={ui.row}>
       {s.status === 'scheduled' && <Button size="small" appearance="primary" onClick={() => void act(s, 'live')}>Go live</Button>}
       {s.status === 'live' && <Button size="small" appearance="primary" onClick={() => void act(s, 'ended')}>End</Button>}
+      {s.made_by_zoe && (s.status === 'scheduled' || s.status === 'live') && <Button size="small" onClick={() => setDialog({ key: s })}>Server and key</Button>}
       {s.status === 'scheduled' && <Button size="small" appearance="subtle" onClick={() => setDialog({ edit: s })}>Change</Button>}
       {s.status === 'scheduled' && <Button size="small" appearance="subtle" onClick={() => void act(s, 'cancelled')}>Call off</Button>}
       {s.status === 'ended' && !s.sermon_id && <Button size="small" onClick={() => setDialog({ keep: s })}>Keep as a sermon…</Button>}
@@ -155,8 +256,10 @@ export function LivePage() {
         actions={o && <div className={ui.row}>
           <Button appearance="primary" icon={<AddRegular />} onClick={() => setDialog('new')}>Schedule a live service</Button>
           {o.can_wide && <Button onClick={() => setDialog('settings')}>Public pages…</Button>}
+          {o.can_wide && <Button onClick={() => setDialog('provider')}>Stream provider…</Button>}
         </div>} />
       <ErrorBar error={oError ?? error ?? failed} />
+      {youtube && <MessageBar intent={youtube.ok ? 'success' : 'error'}><MessageBarBody>{youtube.text}</MessageBarBody></MessageBar>}
       {o && <p className={ui.muted} style={{ margin: 0 }}>{o.settings.public_pages
         ? <>The watch page is open: <a href={o.public_url} target="_blank" rel="noreferrer">{o.public_url}</a></>
         : 'The public watch page is shut.'}</p>}
@@ -167,9 +270,11 @@ export function LivePage() {
         <DataTable label="Live services" columns={columns} rows={data?.rows ?? []} loading={loading} minWidth={640}
           empty={tab === 'coming' ? 'Nothing scheduled.' : 'No past live services.'} />
       </div>
-      {o && dialog === 'new' && <StreamDialog o={o} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {o && dialog === 'new' && <StreamDialog o={o} canMake={!!data?.can_make} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {o && dialog === 'provider' && <StreamProviderDialog o={o} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {dialog && typeof dialog === 'object' && 'key' in dialog && <KeyDialog stream={dialog.key} onClose={() => setDialog(null)} />}
       {o && dialog === 'settings' && <SettingsDialog o={o} onClose={() => setDialog(null)} onSaved={refresh} />}
-      {o && dialog && typeof dialog === 'object' && 'edit' in dialog && <StreamDialog o={o} stream={dialog.edit} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {o && dialog && typeof dialog === 'object' && 'edit' in dialog && <StreamDialog o={o} stream={dialog.edit} canMake={false} onClose={() => setDialog(null)} onSaved={refresh} />}
       {o && dialog && typeof dialog === 'object' && 'keep' in dialog && <KeepDialog o={o} stream={dialog.keep} onClose={() => setDialog(null)} onSaved={(id) => go(`/sermons/${id}`)} />}
     </div>
   )

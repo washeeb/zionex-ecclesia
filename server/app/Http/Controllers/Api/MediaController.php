@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Media\Media;
+use App\Domain\Media\MediaException;
 use App\Domain\Media\Player;
 use App\Models\ChurchUnit;
 use App\Models\LiveStream;
+use App\Models\MediaSetting;
 use App\Models\Sermon;
 use App\Models\SermonSeries;
 use App\Security\Authorizer;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /** Sermons, series, live services and the public pages' settings (part 10a, paid extra `media`). */
 final class MediaController
@@ -32,7 +36,72 @@ final class MediaController
             'providers' => Player::PROVIDERS, 'statuses' => LiveStream::STATUSES,
             'settings' => ['public_pages' => $s->public_pages, 'cloudflare_code' => $s->cloudflare_code, 'intro' => $s->intro],
             'can_wide' => $authz->allows($me, 'media.manage'), 'public_url' => url('/watch'),
+            'stream' => self::streamSettings($s, $authz->allows($me, 'media.manage')),
         ]);
+    }
+
+    /** The provider set-up, as the settings screen shows it: secret keys only say whether they are filled in. */
+    private static function streamSettings(MediaSetting $s, bool $wide): array
+    {
+        $keys = (array) ($s->credentials ?? []);
+
+        return ['provider' => $s->stream_provider, 'ready' => $s->streamReady(), 'youtube_privacy' => $s->youtube_privacy,
+            'key_labels' => MediaSetting::KEYS, 'channel' => $wide ? ($keys['channel'] ?? null) : null,
+            'youtube_connected' => filled($keys['refresh_token'] ?? null), 'youtube_redirect' => url('/api/media/youtube/callback'),
+            'keys' => $wide ? collect(MediaSetting::KEYS[$s->stream_provider] ?? [])->mapWithKeys(fn ($label, $k) => [$k => [
+                'set' => filled($keys[$k] ?? null), 'value' => in_array($k, MediaSetting::PLAIN, true) ? ($keys[$k] ?? null) : null]])->all() : []];
+    }
+
+    public function saveStreamSettings(Request $request, Media $media): JsonResponse
+    {
+        $media->saveStreamSettings($this->me($request), $request->validate(['stream_provider' => 'nullable|string|max:12', 'keys' => 'nullable|array',
+            'keys.*' => 'nullable|string|max:500', 'youtube_privacy' => 'nullable|in:public,unlisted']));
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function checkStream(Request $request, Media $media): JsonResponse
+    {
+        return response()->json(['message' => $media->checkProvider($this->me($request))]);
+    }
+
+    /** Start connecting the church's YouTube channel: the address to send the person to. */
+    public function youtubeConnect(Request $request, Media $media): JsonResponse
+    {
+        $state = Str::random(40);
+        $request->session()->put('youtube_state', $state);
+
+        return response()->json(['url' => $media->youtubeConnectUrl($this->me($request), url('/api/media/youtube/callback'), $state)]);
+    }
+
+    /** Google sends the person back here; the state must be the one this person's session started with. */
+    public function youtubeCallback(Request $request, Media $media): RedirectResponse
+    {
+        $state = (string) $request->session()->pull('youtube_state', '');
+        $back = fn (string $k, string $v) => redirect('/app/live?'.http_build_query([$k => $v]));
+        if ($state === '' || ! hash_equals($state, (string) $request->query('state', ''))) {
+            return $back('youtube_error', 'That answer from Google does not match: press Connect again.');
+        }
+        if ($request->filled('error') || ! $request->filled('code')) {
+            return $back('youtube_error', 'Google did not give access: '.mb_substr((string) $request->query('error', 'nothing came back'), 0, 80).'.');
+        }
+        try {
+            $media->youtubeConnected($this->me($request), (string) $request->query('code'), url('/api/media/youtube/callback'));
+            $said = $media->checkProvider($this->me($request));
+        } catch (MediaException $e) {
+            return $back('youtube_error', $e->getMessage());
+        }
+
+        return $back('youtube_ok', $said);
+    }
+
+    /** Where to send the video and the key, for the streaming software. Only for those who run this live service. */
+    public function key(Request $request, Media $media, string $id): JsonResponse
+    {
+        $l = $this->stream($request, $media, $id);
+        abort_unless($l->made_by_zoe && $media->mayManage($this->me($request), $l->unit), 404);
+
+        return response()->json(['ingest_url' => $l->ingest_url, 'stream_key' => $l->stream_key]);
     }
 
     public function saveSettings(Request $request, Media $media): JsonResponse
@@ -117,7 +186,7 @@ final class MediaController
             ->limit(500)->get();
         $code = $media->settings($me->church_id)->cloudflare_code;
 
-        return response()->json(['rows' => $rows->map(fn (LiveStream $l) => self::streamRow($l, $code))]);
+        return response()->json(['rows' => $rows->map(fn (LiveStream $l) => self::streamRow($l, $code)), 'can_make' => $media->provider($me->church_id) !== null]);
     }
 
     public function storeStream(Request $request, Media $media): JsonResponse
@@ -171,8 +240,8 @@ final class MediaController
 
     private function streamRules(Request $request): array
     {
-        return $request->validate(['unit_id' => 'required|uuid', 'title' => 'required|string|max:200', 'starts_at' => 'required|date', 'provider' => 'required|string|max:12',
-            'source' => 'required|string|max:500']);
+        return $request->validate(['unit_id' => 'required|uuid', 'title' => 'required|string|max:200', 'starts_at' => 'required|date', 'provider' => 'nullable|string|max:12',
+            'source' => 'nullable|string|max:500', 'make' => 'boolean']);
     }
 
     private static function sermonRow(Sermon $s): array
@@ -186,6 +255,7 @@ final class MediaController
     {
         return ['id' => $l->id, 'title' => $l->title, 'starts_at' => $l->starts_at->toIso8601String(), 'status' => $l->status, 'provider' => $l->provider,
             'unit' => ['id' => $l->unit_id, 'name' => $l->unit?->name], 'went_live_at' => $l->went_live_at?->toIso8601String(), 'ended_at' => $l->ended_at?->toIso8601String(),
-            'sermon_id' => $l->sermon_id, 'link' => Player::link($l->provider, $l->source_ref, $code), 'playable' => Player::embed($l->provider, $l->source_ref, $code) !== null];
+            'sermon_id' => $l->sermon_id, 'link' => Player::link($l->provider, $l->source_ref, $code), 'playable' => Player::embed($l->provider, $l->source_ref, $code) !== null,
+            'made_by_zoe' => $l->made_by_zoe, 'ingest_url' => $l->ingest_url, 'provider_note' => $l->provider_note];
     }
 }
