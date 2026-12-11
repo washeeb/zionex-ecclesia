@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\EventTicket;
 use App\Models\Member;
+use App\Models\MemberAccount;
 use App\Models\User;
 use App\Security\Authorizer;
 use Carbon\CarbonImmutable;
@@ -143,6 +144,51 @@ final class Events
         if (! $this->mayTake($by, $event)) {
             throw new EventException('You may not take registrations for this event.');
         }
+
+        return $this->book($by->actor(), $by->id, $event, $ticket, $member, $name, $phone, $email, $seats);
+    }
+
+    /**
+     * A member registering themselves in the member app (part 11b): for events at their assembly or the places above
+     * it, published with registration open. The same seats, waiting list and confirmation as at the desk.
+     */
+    public function registerMember(MemberAccount $account, EventTicket $ticket, int $seats): EventRegistration
+    {
+        $event = Event::query()->with('unit')->findOrFail($ticket->event_id);
+        $member = $account->member;
+        if ($event->church_id !== $member->church_id || ! in_array($event->unit_id, $this->placesFor($member), true)) {
+            throw new EventException('This event is not open to you here.');
+        }
+
+        return $this->book($account->actor(), null, $event, $ticket, $member, null, null, null, $seats);
+    }
+
+    /** Events a member may see and join: published, not over, at their assembly or the places above it. */
+    public function forMember(Member $member): Builder
+    {
+        return Event::query()->where('church_id', $member->church_id)->where('status', 'published')
+            ->whereIn('unit_id', $this->placesFor($member))
+            ->where(fn ($q) => $q->where('ends_at', '>=', now())->orWhere(fn ($q) => $q->whereNull('ends_at')->where('starts_at', '>=', now()->subHours(6))));
+    }
+
+    /** @return list<string> the member's assembly and every place above it */
+    public function placesFor(Member $member): array
+    {
+        $ids = [];
+        $unit = ChurchUnit::query()->find($member->unit_id);
+        while ($unit && ! in_array($unit->id, $ids, true)) {
+            $ids[] = $unit->id;
+            $unit = $unit->parent_id ? ChurchUnit::query()->find($unit->parent_id) : null;
+        }
+
+        return $ids;
+    }
+
+    private function book(Actor $actor, ?string $byId, Event $event, EventTicket $ticket, ?Member $member, ?string $name, ?string $phone, ?string $email, int $seats): EventRegistration
+    {
+        if ($ticket->event_id !== $event->id) {
+            throw new EventException('Choose a ticket for this event.');
+        }
         if (! $event->registration || $event->status !== 'published') {
             throw new EventException($event->status === 'cancelled' ? 'This event is cancelled.' : 'Registration is not open for this event.');
         }
@@ -170,7 +216,7 @@ final class Events
             throw new EventException("{$member->name()} is already registered.");
         }
 
-        $r = $this->recorder->transaction(function () use ($by, $event, $ticket, $member, $name, $phone, $email, $seats) {
+        $r = $this->recorder->transaction(function () use ($actor, $byId, $event, $ticket, $member, $name, $phone, $email, $seats) {
             // Under the lock, as it is now: two people at two desks cannot take the last seat.
             $event = Event::query()->lockForUpdate()->findOrFail($event->id);
             if ($event->status !== 'published') {
@@ -182,11 +228,11 @@ final class Events
             }
             $r = new EventRegistration(['church_id' => $event->church_id, 'event_id' => $event->id, 'ticket_id' => $ticket->id, 'member_id' => $member?->id,
                 'name' => $name, 'phone' => trim((string) $phone) ?: ($member?->phone), 'email' => $email ?: null, 'seats' => $seats, 'status' => $status,
-                'amount_minor' => $ticket->price_minor * $seats, 'currency' => $ticket->currency, 'registered_by' => $by->id]);
+                'amount_minor' => $ticket->price_minor * $seats, 'currency' => $ticket->currency, 'registered_by' => $byId]);
             $r->number = (int) EventRegistration::query()->where('event_id', $event->id)->max('number') + 1;
             $r->code = $this->code($event);
 
-            return $this->recorder->save($by->actor(), $r, $status === 'waiting' ? 'event_registration.waiting' : 'event_registration.confirmed');
+            return $this->recorder->save($actor, $r, $status === 'waiting' ? 'event_registration.waiting' : 'event_registration.confirmed');
         });
         $this->tell($r, $r->status === 'waiting' ? 'You are on the waiting list' : 'You are registered');
 

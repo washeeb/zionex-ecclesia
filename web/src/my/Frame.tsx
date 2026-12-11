@@ -1,5 +1,5 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { HomeRegular, PersonRegular, SettingsRegular } from '@fluentui/react-icons'
+import { CalendarRegular, GiftRegular, HomeRegular, PersonRegular, SettingsRegular } from '@fluentui/react-icons'
 import type { ReactNode } from 'react'
 import { go } from './nav'
 import type { Info } from './types'
@@ -21,7 +21,7 @@ const useStyles = makeStyles({
     boxSizing: 'border-box',
   },
   menu: {
-    flex: 'none', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', backgroundColor: tokens.colorNeutralBackground1,
+    flex: 'none', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', backgroundColor: tokens.colorNeutralBackground1,
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`, paddingBottom: 'env(safe-area-inset-bottom)',
   },
   item: {
@@ -44,6 +44,8 @@ export function useCard(): string {
 
 const PAGES = [
   { path: '/', label: 'Home', icon: HomeRegular },
+  { path: '/give', label: 'Give', icon: GiftRegular },
+  { path: '/events', label: 'Events', icon: CalendarRegular },
   { path: '/profile', label: 'My details', icon: PersonRegular },
   { path: '/settings', label: 'Settings', icon: SettingsRegular },
 ]
