@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api;
 use App\Http\Controllers\MemberApp\MemberAccountController;
 use App\Http\Controllers\MemberApp\MemberAuthController;
+use App\Http\Controllers\MemberApp\MemberProfileController;
 use App\Http\Controllers\OwnMediaController;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PasskeySignInController;
@@ -81,6 +82,12 @@ Route::prefix('my-api')->middleware(MemberAppOpen::class)->group(function () {
         Route::get('account/passkeys/options', [MemberAccountController::class, 'passkeyOptions']);
         Route::post('account/passkeys', [MemberAccountController::class, 'addPasskey']);
         Route::delete('account/passkeys/{id}', [MemberAccountController::class, 'removePasskey'])->whereNumber('id');
+        Route::get('profile', [MemberProfileController::class, 'show']);
+        Route::post('profile/changes', [MemberProfileController::class, 'ask'])->middleware('throttle:20,1');
+        Route::delete('profile/changes/{id}', [MemberProfileController::class, 'withdraw'])->whereUuid('id');
+        Route::get('push/key', [MemberProfileController::class, 'pushKey']);
+        Route::post('push/subscriptions', [MemberProfileController::class, 'subscribe'])->middleware('throttle:20,1');
+        Route::delete('push/subscriptions', [MemberProfileController::class, 'unsubscribe']);
     });
 });
 
@@ -199,6 +206,9 @@ Route::prefix('api')->group(function () {
             Route::post('members/{id}/photo', [Api\MemberController::class, 'setPhoto'])->whereUuid('id');
             Route::delete('members/{id}/photo', [Api\MemberController::class, 'removePhoto'])->whereUuid('id');
             Route::get('members/{id}/card', [Api\MemberController::class, 'card'])->whereUuid('id');
+            Route::get('member-changes', [Api\MemberChangeController::class, 'index']);
+            Route::post('member-changes/{id}/approve', [Api\MemberChangeController::class, 'approve'])->whereUuid('id');
+            Route::post('member-changes/{id}/decline', [Api\MemberChangeController::class, 'decline'])->whereUuid('id');
             Route::get('members/{id}/collectors', [Api\ChildrenController::class, 'collectors'])->whereUuid('id');
             Route::post('members/{id}/collectors', [Api\ChildrenController::class, 'addCollector'])->whereUuid('id');
             Route::post('child-collectors/{id}/remove', [Api\ChildrenController::class, 'removeCollector'])->whereUuid('id');
