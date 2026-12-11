@@ -134,6 +134,12 @@ final class OfficeMenu
                     $page($any('inventory.view', 'inventory.manage'), 'Supplies', '/supplies', ['stock', 'stores', 'communion', 'envelopes', 'cleaning', 'running low', 'count']),
                 ]),
             ]),
+            $tab('Media', 'media', [
+                $group('Live and sermons', [
+                    $page($any('media.manage'), 'Live services', '/live', ['stream', 'youtube', 'broadcast', 'online service', 'watch']),
+                    $page($any('media.manage'), 'Sermons', '/sermons', ['messages', 'preaching', 'series', 'archive', 'recordings', 'notes']),
+                ]),
+            ]),
             $tab('Care', 'care', [
                 $group('Pastoral care', [
                     $page($any('care.view', 'care.manage'), 'Care cases', '/care', ['pastoral', 'visits', 'welfare', 'hospital', 'bereavement', 'counselling']),
@@ -185,6 +191,10 @@ final class OfficeMenu
             $group('Property', [
                 $page($any('inventory.manage'), 'Item of property', '/property?new=1'),
                 $page($any('inventory.manage'), 'Supply', '/supplies?new=1'),
+            ]),
+            $group('Media', [
+                $page($any('media.manage'), 'Live service', '/live?new=1'),
+                $page($any('media.manage'), 'Sermon', '/sermons?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),

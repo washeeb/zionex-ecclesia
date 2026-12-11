@@ -7,6 +7,7 @@ use App\Http\Controllers\PayController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StopLinkController;
 use App\Http\Controllers\TwoStepSetupController;
+use App\Http\Controllers\WatchController;
 use App\Http\Middleware\EnsureTwoStep;
 use App\Http\Middleware\SignOutWhenIdle;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -38,6 +39,12 @@ Route::get('pay/event/{registration}', [PayController::class, 'eventForm'])->whe
 Route::post('pay/event/{registration}', [PayController::class, 'payEvent'])->whereUuid('registration')->middleware(['signed', 'throttle:10,1']);
 Route::post('payments/notice/{provider}', [PayController::class, 'notice'])->whereIn('provider', ['hubtel', 'paystack', 'flutterwave', 'custom'])
     ->middleware('throttle:120,1')->withoutMiddleware(ValidateCsrfToken::class);
+
+// The church's public watch and sermon pages (part 10a): only once the church opens them, and only while the
+// licence names the media extra. Published sermons only.
+Route::get('watch', [WatchController::class, 'watch'])->middleware('throttle:120,1');
+Route::get('sermons', [WatchController::class, 'sermons'])->middleware('throttle:120,1');
+Route::get('sermons/{sermon}', [WatchController::class, 'sermon'])->whereUuid('sermon')->middleware('throttle:120,1');
 
 // Staff sign-in (JSON, session cookie). The back office (part 1c) calls these.
 Route::prefix('auth')->group(function () {
@@ -220,6 +227,21 @@ Route::prefix('api')->group(function () {
             Route::post('supplies/{id}/moves', [Api\SupplyController::class, 'move'])->whereUuid('id');
             Route::post('supplies/{id}/send', [Api\SupplyController::class, 'send'])->whereUuid('id');
             Route::post('supply-moves/{id}/reverse', [Api\SupplyController::class, 'reverse'])->whereUuid('id');
+
+            // Sermons and the live stream (part 10a, paid extra `media`).
+            Route::get('media/options', [Api\MediaController::class, 'options']);
+            Route::put('media/settings', [Api\MediaController::class, 'saveSettings']);
+            Route::post('sermon-series', [Api\MediaController::class, 'storeSeries']);
+            Route::patch('sermon-series/{id}', [Api\MediaController::class, 'updateSeries'])->whereUuid('id');
+            Route::get('sermons', [Api\MediaController::class, 'sermons']);
+            Route::post('sermons', [Api\MediaController::class, 'storeSermon']);
+            Route::get('sermons/{id}', [Api\MediaController::class, 'sermon'])->whereUuid('id');
+            Route::patch('sermons/{id}', [Api\MediaController::class, 'updateSermon'])->whereUuid('id');
+            Route::get('live', [Api\MediaController::class, 'streams']);
+            Route::post('live', [Api\MediaController::class, 'storeStream']);
+            Route::patch('live/{id}', [Api\MediaController::class, 'updateStream'])->whereUuid('id');
+            Route::post('live/{id}/{to}', [Api\MediaController::class, 'status'])->whereUuid('id')->whereIn('to', ['live', 'ended', 'cancelled']);
+            Route::post('live/{id}/keep', [Api\MediaController::class, 'keep'])->whereUuid('id');
             // Property register (part 9a, paid extra inventory)
             Route::get('property', [Api\PropertyController::class, 'index']);
             Route::get('property/options', [Api\PropertyController::class, 'options']);
