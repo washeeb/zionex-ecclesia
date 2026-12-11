@@ -146,7 +146,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
     - 11a sign-in (built 2026-12-11, server): member accounts apart from staff; SMS code, e-mail link, password,
       passkey; families sharing a phone choose who they are.
     - 11a profile (built 2026-12-11, server): own details and children's; changes wait for the office; phone
-      notifications (Web Push). Next: the screens (/my and the office's approvals).
+      notifications (Web Push).
+    - 11a screens (built 2026-12-11): the member app at /my/ (installs as the church's app) and the office's
+      "Changes from the app". 11a done; next 11b.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
     What the server needs is collected part by part in `docs/install-requirements.md`; the guide and installer are
     built from it.

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api;
 use App\Http\Controllers\MemberApp\MemberAccountController;
+use App\Http\Controllers\MemberApp\MemberAppPageController;
 use App\Http\Controllers\MemberApp\MemberAuthController;
 use App\Http\Controllers\MemberApp\MemberProfileController;
 use App\Http\Controllers\OwnMediaController;
@@ -29,6 +30,12 @@ Route::get('/app/{path?}', function () {
 
     return response()->file($index, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=UTF-8']);
 })->where('path', '.*');
+
+// The member app (part 11, paid extra; web/my.html, built with the back office): its own page, manifest and service
+// worker under /my/, so it installs as its own app with the church's name and its notifications reach only it.
+Route::get('/my/manifest.webmanifest', [MemberAppPageController::class, 'manifest']);
+Route::get('/my/sw.js', [MemberAppPageController::class, 'worker']);
+Route::get('/my/{path?}', [MemberAppPageController::class, 'page'])->where('path', '.*');
 
 // The link at the foot of e-mails to members (part 6a): signed, so it needs no sign-in and no form token.
 Route::get('m/stop/{recipient}', [StopLinkController::class, 'show'])->whereUuid('recipient')->middleware(['signed', 'throttle:30,1'])->name('messages.stop');
@@ -66,6 +73,7 @@ Route::get('podcast/audio/{episode}.{ext}', [PodcastFeedController::class, 'audi
 
 // The member app (part 11, paid extra): members sign in apart from staff (guard "member") and never reach /api.
 Route::prefix('my-api')->middleware(MemberAppOpen::class)->group(function () {
+    Route::get('info', [MemberAppPageController::class, 'info']);
     Route::post('auth/send', [MemberAuthController::class, 'send'])->middleware('throttle:10,1');
     Route::post('auth/code', [MemberAuthController::class, 'code'])->middleware('throttle:10,1');
     Route::post('auth/link', [MemberAuthController::class, 'link'])->middleware('throttle:10,1');

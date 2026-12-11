@@ -100,5 +100,7 @@ download them from there, which spares the server's disk and internet connection
 - **SMS set up** (Messages → Settings) for sign-in codes by SMS. Without it members sign in with a link by e-mail or
   their password; the app says so.
 - **The server's e-mail** (`MAIL_*`) for sign-in links.
+- **Members open `https://<the church's address>/my/`** and can add it to their home screen (on an iPhone this is
+  also what lets it show notifications: Share, then Add to Home Screen).
 - **A cache that every web worker shares** (the default database or file cache is fine; not `array`): a sign-in link
   is kept there for 15 minutes.

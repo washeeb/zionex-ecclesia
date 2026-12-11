@@ -2,6 +2,7 @@
 
 namespace App\Office;
 
+use App\Domain\Licensing\Licence;
 use App\Models\Asset;
 use App\Models\PrayerChain;
 use App\Models\Project;
@@ -32,6 +33,9 @@ final class OfficeMenu
         // Keeping an item of church property lets someone see it (paid extra `inventory`).
         $keeps = Authorizer::licensed('inventory.view') && Asset::query()->where('keeper_id', $me->id)->where('status', '!=', 'disposed')->exists();
 
+        // Members asking to change their details in the member app (paid extra `member_app`).
+        $memberApp = app(Licence::class)->hasExtra('member_app');
+
         $page = fn (bool $show, string $label, string $url, array $words = []) => $show ? ['label' => $label, 'url' => $url, 'words' => $words] : null;
         $group = fn (string $label, array $items) => ['label' => $label, 'items' => array_values(array_filter($items))];
         $tab = function (string $label, string $icon, array $groups) {
@@ -52,6 +56,7 @@ final class OfficeMenu
                     $page($any('members.view'), 'Members', '/members', ['people', 'visitors', 'first-timers', 'families', 'congregation']),
                     $page($any('members.view'), 'Follow-ups', '/follow-ups', ['visitors', 'calls', 'visits', 'first-timers']),
                     $page($any('members.view'), 'Member journey', '/journey', ['stages', 'baptised', 'workers', 'milestones']),
+                    $page($memberApp && $any('members.manage'), 'Changes from the app', '/member-changes', ['member app', 'approve', 'details', 'requests']),
                 ]),
                 $group('Groups and ministries', [
                     $page($any('groups.view') && $any('members.view'), 'Groups', '/groups', ['cells', 'home groups', 'fellowships', 'choir', 'register']),

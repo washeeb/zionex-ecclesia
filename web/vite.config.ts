@@ -10,16 +10,17 @@ function bootLoader(): Plugin {
 }
 
 // The back office is served by Laravel: the build goes to server/public/app-build and Laravel answers every /app/ path with
-// its index.html. In development Vite runs on 5180 and passes /api and /auth to Laravel on 8020 (same origin, so the
+// its index.html (and every /my/ path with my.html). In development Vite runs on 5180 and passes /api and /auth to Laravel on 8020 (same origin, so the
 // session cookie and the CSRF token work as in production).
 export default defineConfig(({ command }) => ({
   plugins: [react(), bootLoader()],
   base: command === 'build' ? '/app-build/' : '/app/',
-  build: { outDir: '../server/public/app-build', emptyOutDir: true },
+  // Two pages: the back office (index.html, /app/) and the member app (my.html, /my/; part 11, paid extra).
+  build: { outDir: '../server/public/app-build', emptyOutDir: true, rollupOptions: { input: { index: 'index.html', my: 'my.html' } } },
   server: {
     port: 5180,
     strictPort: true,
-    proxy: { '/api': 'http://localhost:8020', '/auth': 'http://localhost:8020' },
+    proxy: { '/api': 'http://localhost:8020', '/auth': 'http://localhost:8020', '/my-api': 'http://localhost:8020' },
   },
   test: { environment: 'jsdom', globals: false, setupFiles: ['src/testSetup.ts'], testTimeout: 20000 },
 }))
