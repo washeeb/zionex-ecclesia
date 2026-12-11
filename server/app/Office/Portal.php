@@ -6,6 +6,7 @@ use App\Domain\Care\Cases;
 use App\Domain\Inventory\Property;
 use App\Domain\Inventory\Supplies;
 use App\Domain\Licensing\Licence;
+use App\Domain\Media\Media;
 use App\Domain\Projects\Projects;
 use App\Models\Attendance;
 use App\Models\CareCase;
@@ -111,6 +112,11 @@ final class Portal
             $late = app(Property::class)->lateLoans($me);
             $out[] = ['label' => 'Property lent out past the day it was due back', 'count' => $late, 'url' => '/property-loans?status=late', 'urgent' => false];
             $out[] = ['label' => 'Supplies running low', 'count' => app(Supplies::class)->low($me)->count(), 'url' => '/supplies?low=1', 'urgent' => false];
+        }
+        if (Authorizer::licensed('media.manage') && $this->authz->holdsAnywhere($me, 'media.manage')) {
+            // A live service past its start by more than an hour, never started: start it or call it off.
+            $stale = app(Media::class)->streams($me)->where('status', 'scheduled')->where('starts_at', '<', now()->subHour())->count();
+            $out[] = ['label' => 'Live services past their start, never started', 'count' => $stale, 'url' => '/live', 'urgent' => false];
         }
         if ($this->authz->holdsAnywhere($me, 'giving.record')) {
             // A count waits for someone other than whoever last changed it.

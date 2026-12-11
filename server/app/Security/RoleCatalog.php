@@ -57,7 +57,7 @@ final class RoleCatalog
         'projects.manage' => ['Run projects and tasks', 8],
         'inventory.view' => ['See church property and supplies', 9],
         'inventory.manage' => ['Look after church property and supplies', 9],
-        'media.manage' => ['Run live streams, sermons and the podcast', 10],
+        'media.manage' => ['Run live streams, sermons and the podcast', '10a'],
     ];
 
     /** Permissions that belong to a paid extra (config zoe.paid_extras): nobody holds them unless the licence names it. */
@@ -89,13 +89,15 @@ final class RoleCatalog
         'owner' => ['Owner', ['*'], 'place', 80],
         'administrator' => ['Church administrator', [...self::SEE_MOST, 'structure.manage', 'departments.manage', 'groups.manage', 'staff.manage',
             'roles.manage', 'audit.view', 'church.manage', 'members.manage', 'attendance.record', 'events.manage', 'events.checkin',
-            'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage'], 'place', 0],
+            'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage', 'media.manage'], 'place', 0],
         'it_admin' => ['IT administrator', ['staff.view', 'staff.manage', 'licence.manage'], 'place', 0],
         'area_head' => ['Area head', [...self::SEE_MOST, 'care.view', 'giving.view', 'messages.send', 'announcements.manage'], 'place', 0],
         'district_pastor' => ['District pastor', [...self::SEE_MOST, 'groups.manage', 'staff.manage', 'members.manage', 'attendance.record', 'care.view', 'care.manage',
-            'giving.view', 'events.manage', 'events.checkin', 'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage'], 'place', 0],
+            'giving.view', 'events.manage', 'events.checkin', 'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage',
+            'media.manage'], 'place', 0],
         'pastor' => ['Pastor', [...self::SEE_MOST, 'groups.manage', 'members.manage', 'attendance.record', 'care.view', 'care.manage',
-            'events.manage', 'events.checkin', 'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage'], 'place', 0],
+            'events.manage', 'events.checkin', 'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage',
+            'media.manage'], 'place', 0],
         'presiding_elder' => ['Presiding elder', [...self::SEE_MOST, 'groups.manage', 'members.manage', 'attendance.record', 'events.manage', 'events.checkin',
             'messages.send', 'announcements.manage', 'projects.view', 'inventory.view'], 'place', 0],
         'elder' => ['Elder', ['structure.view', 'groups.view', 'members.view', 'attendance.view', 'attendance.record', 'events.view'], 'place', 0],
@@ -135,6 +137,33 @@ final class RoleCatalog
     }
 
     /** Add any missing system roles to the church (never changes one that exists: the church may have renamed it). */
+    /**
+     * Give the church's own copies of the system roles the permissions a later part added to them in this catalogue.
+     * Seeding only adds missing roles, so without this a church set up before a part never gets its new permissions.
+     * Only the permissions named, and only on roles still marked as system roles.
+     *
+     * @param  list<string>  $permissions
+     */
+    public static function grantNew(Actor $actor, Church $church, array $permissions): int
+    {
+        $n = 0;
+        foreach (Role::query()->where('church_id', $church->id)->where('is_system', true)->get() as $role) {
+            $catalogue = self::ROLES[$role->key][1] ?? [];
+            if (in_array('*', $role->permissions, true)) {
+                continue;
+            }
+            $add = array_values(array_diff(array_intersect($permissions, $catalogue), $role->permissions));
+            if ($add !== []) {
+                $role->permissions = [...$role->permissions, ...$add];
+                $role->two_step_required = $role->two_step_required || self::needsTwoStep($role->permissions);
+                app(Recorder::class)->save($actor, $role, 'role.permissions_added');
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
     public static function seed(Actor $actor, Church $church): void
     {
         foreach (self::ROLES as $key => [$name, $permissions, $scope, $rank]) {
