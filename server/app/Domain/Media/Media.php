@@ -2,6 +2,10 @@
 
 namespace App\Domain\Media;
 
+use App\Domain\Media\Providers\Cloudflare;
+use App\Domain\Media\Providers\Mux;
+use App\Domain\Media\Providers\StreamProvider;
+use App\Domain\Media\Providers\YouTube;
 use App\Models\ChurchUnit;
 use App\Models\LiveStream;
 use App\Models\MediaSetting;
@@ -49,6 +53,107 @@ final class Media
             'intro' => mb_substr(trim((string) ($d['intro'] ?? '')), 0, 500) ?: null]);
 
         return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'media.settings_changed'));
+    }
+
+    // ---- The provider Zoe sets streams up with (part 10b) -----------------------------------------------------------
+
+    /**
+     * Provider, keys (a blank key keeps the one saved; keys are never shown back; another provider starts afresh)
+     * and, for YouTube, whether broadcasts are public or unlisted.
+     *
+     * @param  array<string, mixed>  $d  stream_provider, keys{}, youtube_privacy
+     */
+    public function saveStreamSettings(User $by, array $d): MediaSetting
+    {
+        $this->mustWide($by);
+        $s = $this->settings($by->church_id);
+        $provider = filled($d['stream_provider'] ?? null) ? (string) $d['stream_provider'] : null;
+        if ($provider !== null && ! isset(MediaSetting::KEYS[$provider])) {
+            throw new MediaException('Choose Cloudflare Stream, Mux or YouTube.');
+        }
+        $keys = $provider === $s->stream_provider ? (array) ($s->credentials ?? []) : [];
+        $changed = false;
+        foreach (array_keys(MediaSetting::KEYS[$provider] ?? []) as $k) {
+            $v = trim((string) ($d['keys'][$k] ?? ''));
+            if ($v !== '' && $v !== ($keys[$k] ?? null)) {
+                $keys[$k] = mb_substr($v, 0, 500);
+                $changed = true;
+            }
+        }
+        // A new Google client means connecting the channel again.
+        if ($provider === 'youtube' && $changed) {
+            unset($keys['refresh_token'], $keys['channel']);
+        }
+        $privacy = (string) ($d['youtube_privacy'] ?? $s->youtube_privacy ?? 'public');
+        if (! in_array($privacy, ['public', 'unlisted'], true)) {
+            throw new MediaException('Choose public or unlisted.');
+        }
+        $s->fill(['stream_provider' => $provider, 'credentials' => $provider ? $keys : null, 'youtube_privacy' => $privacy]);
+
+        return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'media.stream_settings_changed'));
+    }
+
+    /** The provider client for the church, or null when none is set up (or a key is missing). */
+    public function provider(string $churchId, bool $evenIfNotReady = false): ?StreamProvider
+    {
+        $s = $this->settings($churchId);
+        if (! $s->stream_provider || (! $evenIfNotReady && ! $s->streamReady())) {
+            return null;
+        }
+        $keys = (array) $s->credentials;
+
+        return match ($s->stream_provider) {
+            'cloudflare' => new Cloudflare($keys),
+            'mux' => new Mux($keys),
+            'youtube' => new YouTube($keys, $s->youtube_privacy ?: 'public'),
+            default => null,
+        };
+    }
+
+    /** Prove the keys work: a cheap call to the provider. */
+    public function checkProvider(User $by): string
+    {
+        $this->mustWide($by);
+        $p = $this->provider($by->church_id);
+        if (! $p) {
+            $s = $this->settings($by->church_id);
+            throw new MediaException($s->stream_provider === 'youtube' && filled(($s->credentials ?? [])['client_secret'] ?? null)
+                ? 'Connect the YouTube channel first.' : 'Choose the provider and fill in its keys first.');
+        }
+        $said = $p->check();
+        if ($p instanceof YouTube && str_starts_with($said, 'Connected to the YouTube channel ')) {
+            $s = $this->settings($by->church_id);
+            $s->credentials = [...(array) $s->credentials, 'channel' => mb_substr(substr($said, 33, -1), 0, 150)];
+            $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'media.stream_settings_changed'));
+        }
+
+        return $said;
+    }
+
+    /** Where to send the person to connect the church's YouTube channel. The state ties the answer to this person. */
+    public function youtubeConnectUrl(User $by, string $redirect, string $state): string
+    {
+        $this->mustWide($by);
+        $s = $this->settings($by->church_id);
+        $keys = (array) ($s->credentials ?? []);
+        if ($s->stream_provider !== 'youtube' || blank($keys['client_id'] ?? null) || blank($keys['client_secret'] ?? null)) {
+            throw new MediaException('Choose YouTube and save its OAuth client ID and secret first.');
+        }
+
+        return YouTube::connectUrl($keys['client_id'], $redirect, $state);
+    }
+
+    /** Keep the lasting access Google gave for the channel. */
+    public function youtubeConnected(User $by, string $code, string $redirect): void
+    {
+        $this->mustWide($by);
+        $s = $this->settings($by->church_id);
+        if ($s->stream_provider !== 'youtube') {
+            throw new MediaException('Choose YouTube in the media settings first.');
+        }
+        $token = (new YouTube((array) $s->credentials))->refreshTokenFor($code, $redirect);
+        $s->credentials = [...(array) $s->credentials, 'refresh_token' => $token];
+        $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'media.youtube_connected'));
     }
 
     // ---- Series ---------------------------------------------------------------------------------------------------
@@ -158,12 +263,25 @@ final class Media
         } catch (Throwable) {
             throw new MediaException('Say when it starts.');
         }
-        [$provider, $ref, $code] = $this->video($d['provider'] ?? null, $d['source'] ?? null);
-        if (! $provider) {
-            throw new MediaException('Say where it streams from: paste the YouTube, Cloudflare Stream or Mux link.');
-        }
         $l ??= new LiveStream(['church_id' => $by->church_id, 'created_by' => $by->id]);
-        $l->fill(['unit_id' => $at->id, 'title' => mb_substr($title, 0, 200), 'starts_at' => $starts, 'provider' => $provider, 'source_ref' => $ref]);
+        $l->fill(['unit_id' => $at->id, 'title' => mb_substr($title, 0, 200), 'starts_at' => $starts]);
+        $code = null;
+        if ($l->made_by_zoe) {
+            // Set up by Zoe: the provider's stream stays as it is; only the title, time and place change here.
+        } elseif (! $l->exists && ($d['make'] ?? false)) {
+            // Zoe sets the stream up with the church's provider. Done before anything is saved: a refusal saves nothing.
+            $p = $this->provider($by->church_id) ?? throw new MediaException('Set up the stream provider in the media settings first, or paste a link.');
+            $made = $p->create($l->title, $starts);
+            $code = $made->cloudflareCode;
+            $l->fill(['provider' => $this->settings($by->church_id)->stream_provider, 'source_ref' => $made->sourceRef, 'made_by_zoe' => true,
+                'provider_stream_id' => $made->providerStreamId, 'ingest_url' => $made->ingestUrl, 'stream_key' => $made->streamKey]);
+        } else {
+            [$provider, $ref, $code] = $this->video($d['provider'] ?? null, $d['source'] ?? null);
+            if (! $provider) {
+                throw new MediaException('Say where it streams from: paste the YouTube, Cloudflare Stream or Mux link.');
+            }
+            $l->fill(['provider' => $provider, 'source_ref' => $ref]);
+        }
 
         return $this->recorder->transaction(function () use ($by, $l, $code) {
             $this->rememberCloudflare($by, $code);
@@ -186,6 +304,19 @@ final class Media
                 'cancelled' => 'Only a live service still to come can be called off.',
                 default => 'Choose live, ended or called off.',
             });
+        }
+        // Tell the provider for a stream Zoe set up. Ending still ends here if the provider cannot be reached: what it
+        // said is kept on the live service, to be dealt with at the provider.
+        $l->provider_note = null;
+        if ($l->made_by_zoe && in_array($to, ['live', 'ended'], true) && ($p = $this->provider($l->church_id))) {
+            try {
+                $to === 'live' ? $p->goLive($l->source_ref, (string) $l->provider_stream_id) : $p->end($l->source_ref, (string) $l->provider_stream_id);
+            } catch (MediaException $e) {
+                if ($to === 'live') {
+                    throw $e;
+                }
+                $l->provider_note = mb_substr($e->getMessage(), 0, 255);
+            }
         }
         $l->status = $to;
         if ($to === 'live') {
@@ -213,6 +344,12 @@ final class Media
             throw new MediaException('It is already kept as a sermon.');
         }
         $video = filled($d['video'] ?? null) ? $d['video'] : $l->source_ref;
+        if (blank($d['video'] ?? null) && $l->made_by_zoe) {
+            // The recording, from the provider: on Cloudflare and Mux it has an id of its own.
+            $p = $this->provider($l->church_id) ?? throw new MediaException('The stream provider is no longer set up: paste the recording\'s link instead.');
+            $video = $p->recording($l->source_ref, (string) $l->provider_stream_id)
+                ?? throw new MediaException('The recording is not ready yet. Try again in a minute or two.');
+        }
 
         return $this->recorder->transaction(function () use ($by, $l, $d, $video) {
             $sermon = $this->saveSermon($by, null, $l->unit, ['title' => $d['title'] ?? $l->title, 'preached_on' => ($l->went_live_at ?? $l->starts_at)->toDateString()] + $d

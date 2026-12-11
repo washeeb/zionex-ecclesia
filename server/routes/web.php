@@ -242,6 +242,12 @@ Route::prefix('api')->group(function () {
             Route::patch('live/{id}', [Api\MediaController::class, 'updateStream'])->whereUuid('id');
             Route::post('live/{id}/{to}', [Api\MediaController::class, 'status'])->whereUuid('id')->whereIn('to', ['live', 'ended', 'cancelled']);
             Route::post('live/{id}/keep', [Api\MediaController::class, 'keep'])->whereUuid('id');
+            // Zoe setting streams up with the church's provider (part 10b).
+            Route::put('media/stream-settings', [Api\MediaController::class, 'saveStreamSettings']);
+            Route::post('media/stream-settings/check', [Api\MediaController::class, 'checkStream'])->middleware('throttle:10,1');
+            Route::post('media/youtube/connect', [Api\MediaController::class, 'youtubeConnect']);
+            Route::get('media/youtube/callback', [Api\MediaController::class, 'youtubeCallback'])->middleware('throttle:10,1');
+            Route::get('live/{id}/key', [Api\MediaController::class, 'key'])->whereUuid('id');
             // Property register (part 9a, paid extra inventory)
             Route::get('property', [Api\PropertyController::class, 'index']);
             Route::get('property/options', [Api\PropertyController::class, 'options']);

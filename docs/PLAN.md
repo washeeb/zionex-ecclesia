@@ -123,7 +123,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
     church's own server or storage, for Apple and Spotify) or through a podcast host.
     - 10a (built): sermons with series, scripture, notes and the recording; live services scheduled, live, ended, kept
       as a sermon; public watch and sermon pages, playing in the provider's player (YouTube, Cloudflare Stream, Mux).
-    - 10b (next): the podcast (audio files and the RSS feed, or a podcast host), and self-hosted streaming
+    - 10b (built, owner's request): Zoe sets each live stream up with the church's provider (Cloudflare Stream, Mux,
+      or its YouTube channel), gives the server and key for the streaming software, ends it there and keeps the recording.
+    - 10c (next): the podcast (audio files and the RSS feed, or a podcast host), and self-hosted streaming
       (RTMP in, HLS out).
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
