@@ -138,6 +138,7 @@ final class OfficeMenu
                 $group('Live and sermons', [
                     $page($any('media.manage'), 'Live services', '/live', ['stream', 'youtube', 'broadcast', 'online service', 'watch']),
                     $page($any('media.manage'), 'Sermons', '/sermons', ['messages', 'preaching', 'series', 'archive', 'recordings', 'notes']),
+                    $page($wide('media.manage'), 'Podcast', '/podcast', ['audio', 'episodes', 'apple podcasts', 'spotify', 'rss', 'feed']),
                 ]),
             ]),
             $tab('Care', 'care', [
@@ -195,6 +196,7 @@ final class OfficeMenu
             $group('Media', [
                 $page($any('media.manage'), 'Live service', '/live?new=1'),
                 $page($any('media.manage'), 'Sermon', '/sermons?new=1'),
+                $page($wide('media.manage'), 'Podcast episode', '/podcast?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),

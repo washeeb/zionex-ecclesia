@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        // Podcast audio and artwork (part 10c), served by Zoe itself so the feed's addresses never change.
+        'podcast' => [
+            'driver' => 'local',
+            'root' => storage_path('app/podcast'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

@@ -29,6 +29,10 @@ return [
     // The last part of the plan that is built: the back office shows only permissions from parts up to this one.
     'built_part' => '10a',
 
+    // Largest podcast episode Zoe takes, in megabytes. PHP's own upload limits (upload_max_filesize, post_max_size)
+    // must be at least this; the screens show whichever is smaller.
+    'podcast_max_mb' => (int) env('PODCAST_MAX_MB', 200),
+
     'levels' => ['head_office' => 'Head office', 'area' => 'Area', 'district' => 'District', 'assembly' => 'Assembly'],
 
     'license' => [

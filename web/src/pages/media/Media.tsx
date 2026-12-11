@@ -15,7 +15,7 @@ export type MediaOptions = {
   stream: StreamSettings
 }
 type StreamSettings = {
-  provider: 'cloudflare' | 'mux' | 'youtube' | null; ready: boolean; youtube_privacy: 'public' | 'unlisted'; key_labels: Record<string, Record<string, string>>
+  provider: 'cloudflare' | 'mux' | 'youtube' | null; ready: boolean; youtube_privacy: 'public' | 'unlisted'; key_labels: Record<string, Record<string, string>>; plain: string[]
   channel: string | null; youtube_connected: boolean; youtube_redirect: string; keys: Record<string, { set: boolean; value: string | null }>
 }
 type Stream = {
@@ -91,7 +91,7 @@ function StreamProviderDialog({ o, onClose, onSaved }: { o: MediaOptions; onClos
       {provider && Object.entries(s.key_labels[provider] ?? {}).map(([k, label]) => {
         const saved = same && s.keys[k]?.set
         return <Field key={k} label={label} hint={saved && s.keys[k]?.value === null ? 'Saved. Leave empty to keep it.' : undefined}>
-          <Input type={s.keys[k]?.value === null || !same ? 'password' : 'text'} value={keys[k] ?? ''} onChange={(_, x) => setKeys({ ...keys, [k]: x.value })}
+          <Input type={s.plain.includes(k) ? 'text' : 'password'} value={keys[k] ?? ''} onChange={(_, x) => setKeys({ ...keys, [k]: x.value })}
             autoComplete="off" maxLength={500} placeholder={saved && s.keys[k]?.value === null ? '••••••••' : undefined} />
         </Field>
       })}
