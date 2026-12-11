@@ -36,6 +36,7 @@ const asset = {
   loan: null, description: null, supplier: 'Melcom', disposed_on: null, disposed_how: null, disposed_for_minor: null, disposed_reason: null, loans: [],
   history: [{ what: 'added', note: 'Added to the register, kept by Deacon Kofi.', by: 'Owner', at: '2026-12-01T10:00:00Z' }],
   kinds: { instrument: 'Musical instrument' }, conditions: {}, disposals: { sold: 'Sold', scrapped: 'Scrapped' }, can: { manage: false, report: true },
+  book_minor: 425000, life_years: 8, photo: null, bought_in_accounts: true, sold_in_accounts: false, money: null,
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
@@ -84,5 +85,26 @@ describe('property', () => {
     expect(await screen.findByText('Yamaha keyboard')).toBeTruthy()
     expect(screen.getByText('Ama Mensah')).toBeTruthy()
     expect(screen.getByText('Late')).toBeTruthy()
+  })
+})
+
+describe('property: moving it and its value', () => {
+  it('shows the book value and moves an item to another place', async () => {
+    window.history.replaceState({}, '', `/app/property/${A}`)
+    sessionStorage.clear()
+    const sent = server({ ...base, [`GET /api/property/${A}`]: [200, { ...asset, can: { manage: true, report: true } }],
+      'GET /api/property/options': [200, { places: [{ unit_id: 'a1', name: 'Lamashegu Assembly', department_id: null, department: null },
+        { unit_id: 'b1', name: 'Bolgatanga Assembly', department_id: null, department: null }], kinds: {}, conditions: {}, disposals: {}, currency: 'GHS', staff: [], money: null }],
+      [`POST /api/property/${A}/move`]: [200, { ok: true }] })
+    render(<App />)
+    expect(await screen.findByText('GHS 4,250.00')).toBeTruthy()
+    expect(screen.getByText('Written down over 8 years')).toBeTruthy()
+    expect(screen.getByText('In the accounts')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Move it' }))
+    expect(await screen.findByText('Bolgatanga Assembly')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Kept at there'), { target: { value: 'Choir stand' } })
+    fireEvent.click(screen.getAllByText('Move it').at(-1)!)
+    await waitFor(() => expect(sent.find((x) => x.path === `/api/property/${A}/move`)?.body).toEqual({ unit_id: 'b1', department_id: null, location: 'Choir stand', note: null }))
   })
 })

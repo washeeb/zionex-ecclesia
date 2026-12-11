@@ -4,6 +4,7 @@ namespace App\Office;
 
 use App\Domain\Care\Cases;
 use App\Domain\Inventory\Property;
+use App\Domain\Inventory\Supplies;
 use App\Domain\Licensing\Licence;
 use App\Domain\Projects\Projects;
 use App\Models\Attendance;
@@ -109,6 +110,7 @@ final class Portal
         if (Authorizer::licensed('inventory.manage') && $this->authz->holdsAnywhere($me, 'inventory.manage')) {
             $late = app(Property::class)->lateLoans($me);
             $out[] = ['label' => 'Property lent out past the day it was due back', 'count' => $late, 'url' => '/property-loans?status=late', 'urgent' => false];
+            $out[] = ['label' => 'Supplies running low', 'count' => app(Supplies::class)->low($me)->count(), 'url' => '/supplies?low=1', 'urgent' => false];
         }
         if ($this->authz->holdsAnywhere($me, 'giving.record')) {
             // A count waits for someone other than whoever last changed it.
