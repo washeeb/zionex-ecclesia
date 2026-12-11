@@ -50,7 +50,9 @@ describe('changes from the app (office)', () => {
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Decline')!)
     await waitFor(() => expect(sent.find((s) => s.path.endsWith('/decline'))?.body).toEqual({ reason: 'Come to the office with your ID.' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    // The page behind a closing dialog stays out of reach until it has gone, as for a person.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(sent.some((s) => s.path.endsWith('/approve'))).toBe(true))
   })
 })
