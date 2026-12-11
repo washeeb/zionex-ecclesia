@@ -58,14 +58,14 @@ final class GivingController
         $me = $this->me($request);
         $f = $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date', 'fund_id' => 'nullable|uuid', 'unit_id' => 'nullable|uuid',
             'method' => 'nullable|string|max:8', 'member_id' => 'nullable|uuid', 'q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1',
-            'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean']);
+            'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean', 'project_id' => 'nullable|uuid']);
         $query = $this->filtered($giving->visible($me), $f);
         $total = (clone $query)->count();
         $sum = (int) (clone $query)->sum('amount_minor');
         $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
         $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $manage = app(Authorizer::class)->reach($me, 'giving.record');
-        $rows = $query->with('fund:id,name', 'unit:id,name', 'member:id,church_id,first_name,last_name,number', 'recorder:id,name')->withExists('reversal')
+        $rows = $query->with('fund:id,name', 'unit:id,name', 'member:id,church_id,first_name,last_name,number', 'recorder:id,name', 'project:id,name,number')->withExists('reversal')
             ->orderByDesc('given_on')->orderByDesc('created_at')->offset(($page - 1) * $per)->limit($per)->get();
 
         return response()->json(['rows' => $rows->map(fn (Gift $g) => self::row($g) + ['can_reverse' => in_array($g->unit_id, $manage, true)
@@ -86,7 +86,7 @@ final class GivingController
     {
         $d = $request->validate(['unit_id' => 'required|uuid', 'member_id' => 'nullable|uuid', 'giver_name' => 'nullable|string|max:120', 'fund_id' => 'required|uuid',
             'amount_minor' => 'required|integer|min:1', 'method' => 'required|string|max:8', 'reference' => 'nullable|string|max:60', 'given_on' => 'required|date',
-            'pledge_id' => 'nullable|uuid', 'note' => 'nullable|string|max:255']);
+            'pledge_id' => 'nullable|uuid', 'note' => 'nullable|string|max:255', 'project_id' => 'nullable|uuid']);
         $g = $giving->record($this->me($request), $this->unit($request, $d['unit_id']), $d);
 
         return response()->json(['id' => $g->id, 'receipt_no' => $g->receipt_no], 201);
@@ -236,6 +236,7 @@ final class GivingController
         return $q->when($f['from'] ?? null, fn ($q, $v) => $q->where('given_on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('given_on', '<=', $v))
             ->when($f['fund_id'] ?? null, fn ($q, $v) => $q->where('fund_id', $v))->when($f['unit_id'] ?? null, fn ($q, $v) => $q->where('unit_id', $v))
             ->when($f['method'] ?? null, fn ($q, $v) => $q->where('method', $v))->when($f['member_id'] ?? null, fn ($q, $v) => $q->where('member_id', $v))
+            ->when($f['project_id'] ?? null, fn ($q, $v) => $q->where('project_id', $v))
             ->when($f['q'] ?? null, function ($q, $v) {
                 $like = '%'.addcslashes($v, '%_\\').'%';
                 $q->where(fn ($w) => $w->where('receipt_no', 'ilike', $like)->orWhere('reference', 'ilike', $like)->orWhere('giver_name', 'ilike', $like)
@@ -267,7 +268,7 @@ final class GivingController
     /** @return array<string, mixed> */
     private static function row(Gift $g): array
     {
-        return ['id' => $g->id, 'given_on' => $g->given_on->toDateString(), 'giver' => $g->count_id ? 'Offering count' : $g->giverName(),
+        return ['project' => $g->project ? ['id' => $g->project_id, 'name' => $g->project->name, 'number' => $g->project->number] : null, 'id' => $g->id, 'given_on' => $g->given_on->toDateString(), 'giver' => $g->count_id ? 'Offering count' : $g->giverName(),
             'member' => $g->member ? ['id' => $g->member_id, 'name' => $g->member->name(), 'number' => $g->member->reference()] : null,
             'fund' => ['id' => $g->fund_id, 'name' => $g->fund?->name], 'unit' => ['id' => $g->unit_id, 'name' => $g->unit?->name],
             'amount_minor' => $g->amount_minor, 'currency' => $g->currency, 'method' => $g->method, 'reference' => $g->reference, 'receipt_no' => $g->receipt_no,

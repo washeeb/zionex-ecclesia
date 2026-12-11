@@ -77,9 +77,9 @@ function churchWithAssemblies(array $licence = []): array
 }
 
 /** A church licensed for giving, with the usual funds and a member at Lamashegu. */
-function givingChurch(): array
+function givingChurch(array $features = ['giving']): array
 {
-    [$church, $owner, $district, $lamashegu, $bolga] = churchWithAssemblies(['features' => ['giving']]);
+    [$church, $owner, $district, $lamashegu, $bolga] = churchWithAssemblies(['features' => $features]);
     $giving = app(Giving::class);
     $giving->addUsualFunds($owner);
     $fund = fn (string $name) => GivingFund::query()->where('name', $name)->firstOrFail();
@@ -89,9 +89,9 @@ function givingChurch(): array
 }
 
 /** givingChurch() with the usual cash book categories and a cash box and a bank at Lamashegu. */
-function financeChurch(): array
+function financeChurch(array $features = ['giving']): array
 {
-    $g = givingChurch();
+    $g = givingChurch($features);
     $finance = app(Finance::class);
     $finance->addUsualCategories($g['owner']);
     $cat = fn (string $name) => FinanceCategory::query()->where('name', $name)->firstOrFail();

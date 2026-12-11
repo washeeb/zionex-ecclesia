@@ -1,7 +1,7 @@
 import { Badge, Button, Field, Input, MessageBar, MessageBarBody, Select, Tab, TabList } from '@fluentui/react-components'
 import { AddRegular, PrintRegular } from '@fluentui/react-icons'
 import { Card, DataTable, Pager, useLoad, type Column } from '@washeeb/zionex-office-ui'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { get, patch, post } from '../../api'
 import { printSheet } from '../../components/sheet'
 import { ErrorBar, FormDialog, Loading, PageHeader, ReasonDialog, useUi } from '../../components/ui'
@@ -77,8 +77,14 @@ export function CountPage({ id }: { id: string }) {
   const [failed, setFailed] = useState<unknown>(null)
   const [saved, setSaved] = useState(false)
   const [cancelling, setCancelling] = useState(false)
-  useEffect(() => {
+  // Fill the form from the saved count, but only when what is saved has changed: a reload that brings back the same
+  // count must not wipe what the counter is typing. Done before the screen shows, so nothing typed can come first.
+  const loaded = useRef('')
+  useLayoutEffect(() => {
     if (!c) return
+    const key = JSON.stringify([c.id, c.notes_coins, c.lines, c.note, c.status])
+    if (key === loaded.current) return
+    loaded.current = key
     setCash(Object.fromEntries(Object.entries(c.notes_coins ?? {}).map(([k, v]) => [k, String(v)])))
     setLines(Object.fromEntries(c.lines.map((l) => [l.fund_id, (l.amount_minor / 100).toFixed(2)])))
     setNote(c.note ?? '')
@@ -119,7 +125,7 @@ export function CountPage({ id }: { id: string }) {
                 <div key={v} className={ui.row} style={{ alignItems: 'center' }}>
                   <span style={{ minWidth: '4rem', textAlign: 'right' }}>{coin(v)} ×</span>
                   <Input aria-label={`How many ${coin(v)}`} type="number" min={0} disabled={ro} value={cash[String(v)] ?? ''} style={{ maxWidth: '6rem' }}
-                    onChange={(_, x) => setCash({ ...cash, [String(v)]: x.value })} />
+                    onChange={(_, x) => setCash((was) => ({ ...was, [String(v)]: x.value }))} />
                   <span className={ui.muted}>{Number(cash[String(v)]) > 0 ? money(v * Number(cash[String(v)]), c.currency) : ''}</span>
                 </div>
               ))}
@@ -131,7 +137,7 @@ export function CountPage({ id }: { id: string }) {
           <div className={ui.form}>
             {funds.map((f) => (
               <Field key={f.id} label={f.name}>
-                <Input inputMode="decimal" disabled={ro} value={lines[f.id] ?? ''} placeholder="0.00" style={{ maxWidth: '10rem' }} onChange={(_, x) => setLines({ ...lines, [f.id]: x.value })} />
+                <Input inputMode="decimal" disabled={ro} value={lines[f.id] ?? ''} placeholder="0.00" style={{ maxWidth: '10rem' }} onChange={(_, x) => setLines((was) => ({ ...was, [f.id]: x.value }))} />
               </Field>
             ))}
             <strong>Total for the funds: {money(fundTotal, c.currency)}</strong>

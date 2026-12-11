@@ -50,4 +50,9 @@ class OnlinePayment extends Model
     {
         return $this->belongsTo(Gift::class);
     }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
 }

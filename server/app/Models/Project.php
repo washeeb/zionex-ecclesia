@@ -22,7 +22,7 @@ class Project extends Model
 
     protected $guarded = ['id', 'version'];
 
-    protected $attributes = ['version' => 1, 'status' => 'planned', 'kind' => 'other'];
+    protected $attributes = ['version' => 1, 'status' => 'planned', 'kind' => 'other', 'give_online' => false];
 
     /** Its number from the church's counter (COP-PJ000001), taken inside the save's transaction. */
     protected static function booted(): void
@@ -34,7 +34,7 @@ class Project extends Model
 
     protected function casts(): array
     {
-        return ['starts_on' => 'date:Y-m-d', 'due_on' => 'date:Y-m-d', 'finished_on' => 'date:Y-m-d', 'budget_minor' => 'integer'];
+        return ['starts_on' => 'date:Y-m-d', 'due_on' => 'date:Y-m-d', 'finished_on' => 'date:Y-m-d', 'budget_minor' => 'integer', 'give_online' => 'boolean'];
     }
 
     public function unit(): BelongsTo

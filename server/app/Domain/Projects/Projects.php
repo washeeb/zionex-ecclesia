@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\MemberController;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\Department;
+use App\Models\FinanceEntry;
+use App\Models\Gift;
 use App\Models\Project;
 use App\Models\ProjectTask;
 use App\Models\ProjectUpdate;
@@ -233,6 +235,67 @@ final class Projects
             'body' => mb_substr($body, 0, 4000), 'posted_by' => $by->id]), 'project.update_posted');
     }
 
+    // ---- Money (part 8b) ---------------------------------------------------------------------------------------------
+
+    /** Whether money can be linked to projects at all: both paid extras in the licence. */
+    public static function moneyOn(): bool
+    {
+        return Authorizer::licensed('projects.view') && Authorizer::licensed('giving.view');
+    }
+
+    /** Open projects money at this place can go towards: those at the place itself or at a place above it. */
+    public function towards(ChurchUnit $at): Builder
+    {
+        return Project::query()->where('church_id', $at->church_id)->whereIn('status', Project::OPEN)
+            ->whereIn('unit_id', self::moneyOn() ? $this->authz->lineage($at) : [])->orderBy('name');
+    }
+
+    /** The project money at this place is for, checked: open, and at the place or above it. Null for none. */
+    public function forMoney(?string $id, ChurchUnit $at): ?Project
+    {
+        if ($id === null || $id === '') {
+            return null;
+        }
+        if (! self::moneyOn()) {
+            throw new ProjectException('Linking money to projects needs both giving and projects in the licence.');
+        }
+        $p = Project::query()->where('church_id', $at->church_id)->find($id);
+        if (! $p || ! in_array($p->status, Project::OPEN, true)) {
+            throw new ProjectException('Choose an open project.');
+        }
+        if (! in_array($p->unit_id, $this->authz->lineage($at), true)) {
+            throw new ProjectException("{$p->name} is not a project of {$at->name} or a place above it.");
+        }
+
+        return $p;
+    }
+
+    /** The project's whole place (for permission checks). */
+    public function place(Project $p): ChurchUnit
+    {
+        return $this->scope($p)->unit;
+    }
+
+    /**
+     * Given towards it (gifts, reversals included), other income for it, and spent on it (posted cash book entries).
+     * For those who run or manage it, or see giving or the accounts at its place.
+     *
+     * @return array{given_minor: int, income_minor: int, spent_minor: int, waiting_minor: int}|null
+     */
+    public function money(User $me, Project $p): ?array
+    {
+        $unit = $this->scope($p)->unit;
+        if (! self::moneyOn() || ! ($this->mayRun($me, $p) || $this->authz->allows($me, 'giving.view', $unit) || $this->authz->allows($me, 'finance.view', $unit))) {
+            return null;
+        }
+        $entries = FinanceEntry::query()->where('project_id', $p->id);
+
+        return ['given_minor' => (int) Gift::query()->where('project_id', $p->id)->sum('amount_minor'),
+            'income_minor' => (int) (clone $entries)->where('status', 'posted')->where('kind', 'income')->sum('amount_minor'),
+            'spent_minor' => (int) -(clone $entries)->where('status', 'posted')->where('kind', 'expense')->sum('amount_minor'),
+            'waiting_minor' => (int) -(clone $entries)->where('status', 'waiting')->sum('amount_minor')];
+    }
+
     /** Staff who can be given a project or a task: anyone with an open account in the church. */
     public function staff(User $me): Builder
     {
@@ -271,7 +334,7 @@ final class Projects
 
         return ['name' => mb_substr($name, 0, 150), 'kind' => $kind, 'description' => trim((string) ($d['description'] ?? '')) ?: null,
             'lead_id' => $this->person($by, $d['lead_id'] ?? null)?->id, 'starts_on' => $starts, 'due_on' => $due,
-            'budget_minor' => $budget === null ? null : (int) $budget];
+            'budget_minor' => $budget === null ? null : (int) $budget, 'give_online' => (bool) ($d['give_online'] ?? false)];
     }
 
     private function task(User $by, array $d): array

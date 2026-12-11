@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Domain\Payments\Gateways\Gateways;
 use App\Domain\Payments\OnlinePayments;
 use App\Domain\Payments\PaymentException;
+use App\Domain\Projects\Projects;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\EventRegistration;
 use App\Models\GivingFund;
 use App\Models\OnlinePayment;
 use App\Models\PaymentSetting;
+use App\Models\Project;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +36,9 @@ final class PayController
         $funds = GivingFund::query()->where('church_id', $church->id)->where('is_active', true)->orderBy('sort')->orderBy('name')->get(['id', 'name']);
         $places = ChurchUnit::query()->where('church_id', $church->id)->where('is_active', true)
             ->orderByRaw("case level when 'head_office' then 0 when 'area' then 1 when 'district' then 2 else 3 end")->orderBy('name')->get(['id', 'name']);
+        // Projects the church offers here (part 8b): open, marked for the giving page.
+        $projects = Projects::moneyOn() ? Project::query()->where('church_id', $church->id)->where('give_online', true)->whereIn('status', Project::OPEN)
+            ->with('unit:id,name')->orderBy('name')->get() : collect();
         $s = $this->payments->settings($church->id);
         $needsEmail = in_array($s->provider, ['paystack', 'flutterwave'], true);
         $old = fn (string $k) => e((string) $request->old($k, $request->query($k, '')));
@@ -45,6 +50,8 @@ final class PayController
             .'<input type="hidden" name="_token" value="'.e(csrf_token()).'">'
             .'<label>What is it for?<select name="fund_id" required>'.$options($funds, 'fund_id').'</select></label>'
             .'<label>Where do you worship?<select name="unit_id" required>'.$options($places, 'unit_id').'</select></label>'
+            .($projects->isEmpty() ? '' : '<label>Towards a project <small>(optional)</small><select name="project_id"><option value="">None</option>'
+                .$options($projects->map(fn (Project $p) => (object) ['id' => $p->id, 'name' => "{$p->name} ({$p->unit?->name})"]), 'project_id').'</select></label>')
             .'<label>Amount ('.e($church->currency ?: 'GHS').')<input name="amount" inputmode="decimal" required placeholder="0.00" value="'.$old('amount').'"></label>'
             .'<label>Your name <small>(leave empty to give anonymously; a name gets a receipt)</small><input name="name" maxlength="120" value="'.$old('name').'" autocomplete="name"></label>'
             .'<label>Phone<input name="phone" maxlength="30" inputmode="tel" value="'.$old('phone').'" autocomplete="tel"></label>'
@@ -57,7 +64,7 @@ final class PayController
     public function give(Request $request): RedirectResponse
     {
         $d = $request->validate(['fund_id' => 'required|uuid', 'unit_id' => 'required|uuid', 'amount' => 'required|string|max:20', 'name' => 'nullable|string|max:120',
-            'phone' => 'nullable|string|max:30', 'email' => 'nullable|string|max:150']);
+            'phone' => 'nullable|string|max:30', 'email' => 'nullable|string|max:150', 'project_id' => 'nullable|uuid']);
         $amount = (float) str_replace([',', ' '], '', $d['amount']);
         try {
             $p = $this->payments->startGift($d + ['amount_minor' => (int) round($amount * 100)], url('/give/done'), $this->notifyUrl());

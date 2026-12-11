@@ -6,6 +6,8 @@ use App\Domain\Events\Events;
 use App\Domain\Giving\Giving;
 use App\Domain\Licensing\Licence;
 use App\Domain\Payments\Gateways\Gateways;
+use App\Domain\Projects\ProjectException;
+use App\Domain\Projects\Projects;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\EventRegistration;
@@ -107,8 +109,21 @@ final class OnlinePayments
             throw new PaymentException('Give an amount from '.$this->money(self::MIN_MINOR, $church).' to '.$this->money(self::MAX_MINOR, $church).'.');
         }
 
-        return $this->start($church, ['purpose' => 'gift', 'unit_id' => $unit->id, 'fund_id' => $fund->id, 'amount_minor' => $amount],
-            $d, "{$fund->name} · {$church->name}", $returnUrl, $notifyUrl);
+        // Towards a project the church offers on its giving page (part 8b).
+        $project = null;
+        if (filled($d['project_id'] ?? null)) {
+            try {
+                $project = app(Projects::class)->forMoney((string) $d['project_id'], $unit);
+            } catch (ProjectException $e) {
+                throw new PaymentException($e->getMessage());
+            }
+            if (! $project->give_online) {
+                throw new PaymentException('Choose a project from the list.');
+            }
+        }
+
+        return $this->start($church, ['purpose' => 'gift', 'unit_id' => $unit->id, 'fund_id' => $fund->id, 'amount_minor' => $amount, 'project_id' => $project?->id],
+            $d, mb_substr(($project ? "{$project->name} · " : '')."{$fund->name} · {$church->name}", 0, 120), $returnUrl, $notifyUrl);
     }
 
     /** An event ticket, from the pay link the church sent: the full amount owed. */

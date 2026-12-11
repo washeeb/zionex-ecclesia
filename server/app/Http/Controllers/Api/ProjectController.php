@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Projects\Projects;
 use App\Models\Church;
+use App\Models\ChurchUnit;
 use App\Models\Department;
 use App\Models\Project;
 use App\Models\ProjectTask;
@@ -60,7 +61,7 @@ final class ProjectController
         return response()->json([
             'places' => $places->map(fn ($x) => ['unit_id' => $x['unit']->id, 'name' => $x['unit']->name, 'department_id' => $x['department_id'],
                 'department' => $x['department_id'] ? $departments[$x['department_id']]?->name : null])->sortBy('name')->values(),
-            'departments' => $departments->values(), 'kinds' => Project::KINDS, 'currency' => Church::query()->whereKey($me->church_id)->value('currency'),
+            'departments' => $departments->values(), 'kinds' => Project::KINDS, 'currency' => Church::query()->whereKey($me->church_id)->value('currency'), 'money' => Projects::moneyOn(),
             'staff' => $projects->staff($me)->get(['id', 'name'])->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name]),
         ]);
     }
@@ -73,7 +74,7 @@ final class ProjectController
         return response()->json(['id' => $p->id, 'number' => $p->number], 201);
     }
 
-    public function show(Request $request, Projects $projects, string $id): JsonResponse
+    public function show(Request $request, Projects $projects, Authorizer $authz, string $id): JsonResponse
     {
         $me = $this->me($request);
         $p = $this->project($request, $projects, $id);
@@ -84,13 +85,29 @@ final class ProjectController
 
         return response()->json(self::row($p->load('unit:id,name', 'department:id,name', 'lead:id,name')) + [
             'description' => $p->description, 'cancel_reason' => $p->cancel_reason, 'finished_on' => $p->finished_on?->toDateString(),
-            'progress' => $p->progress(),
+            'progress' => $p->progress(), 'give_online' => $p->give_online, 'money' => $projects->money($me, $p),
+            // Whether the person may open the gifts and cash book behind the figures (the lead may not, without those permissions).
+            'money_lists' => ['gifts' => $authz->allows($me, 'giving.view', $projects->place($p)), 'entries' => $authz->allows($me, 'finance.view', $projects->place($p))],
             'tasks' => $tasks->map(fn (ProjectTask $t) => self::taskRow($t) + ['can_move' => $run || $t->assignee_id === $me->id, 'can_drop' => $run]),
             'updates' => $updates->map(fn (ProjectUpdate $u) => ['id' => $u->id, 'body' => $u->body, 'by' => $u->poster?->name, 'at' => $u->created_at->toIso8601String(),
                 'task' => $u->task?->title]),
             'statuses' => Project::STATUSES, 'task_statuses' => ProjectTask::STATUSES, 'kinds' => Project::KINDS,
             'can' => ['manage' => $projects->mayManage($me, $p), 'run' => $run, 'open' => in_array($p->status, Project::OPEN, true)],
         ]);
+    }
+
+    /**
+     * Open projects money recorded at a place can go towards (part 8b): for the gift and cash book forms. Only for
+     * someone who records giving or keeps the accounts there; empty unless the licence has giving and projects.
+     */
+    public function towards(Request $request, Projects $projects, Authorizer $authz): JsonResponse
+    {
+        $me = $this->me($request);
+        $unit = ChurchUnit::query()->where('church_id', $me->church_id)->findOrFail((string) $request->validate(['unit_id' => 'required|uuid'])['unit_id']);
+        abort_unless($authz->allows($me, 'giving.record', $unit) || $authz->allows($me, 'finance.manage', $unit), 403, 'You may not record money there.');
+
+        return response()->json(['data' => $projects->towards($unit)->get(['id', 'number', 'name'])
+            ->map(fn (Project $p) => ['id' => $p->id, 'number' => $p->number, 'name' => $p->name])]);
     }
 
     public function update(Request $request, Projects $projects, string $id): JsonResponse
@@ -190,7 +207,7 @@ final class ProjectController
     private function projectRules(Request $request): array
     {
         return $request->validate(['name' => 'required|string|max:150', 'kind' => 'required|string|max:12', 'description' => 'nullable|string|max:4000',
-            'lead_id' => 'nullable|uuid', 'starts_on' => 'nullable|date', 'due_on' => 'nullable|date', 'budget_minor' => 'nullable|integer|min:0']);
+            'lead_id' => 'nullable|uuid', 'starts_on' => 'nullable|date', 'due_on' => 'nullable|date', 'budget_minor' => 'nullable|integer|min:0', 'give_online' => 'nullable|boolean']);
     }
 
     private function taskRules(Request $request): array

@@ -51,8 +51,9 @@ final class FinanceController
         $me = $this->me($request);
         $f = $request->validate(['status' => 'nullable|in:posted,waiting,rejected', 'account_id' => 'nullable|uuid', 'kind' => 'nullable|string|max:12',
             'category_id' => 'nullable|uuid', 'from' => 'nullable|date', 'to' => 'nullable|date', 'q' => 'nullable|string|max:100',
-            'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean']);
+            'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200', 'all' => 'nullable|boolean', 'project_id' => 'nullable|uuid']);
         $query = $finance->visible($me)->where('status', $f['status'] ?? 'posted')
+            ->when($f['project_id'] ?? null, fn ($q, $v) => $q->where('project_id', $v))
             ->when($f['account_id'] ?? null, fn ($q, $v) => $q->where('money_account_id', $v))->when($f['kind'] ?? null, fn ($q, $v) => $q->where('kind', $v))
             ->when($f['category_id'] ?? null, fn ($q, $v) => $q->where('category_id', $v))
             ->when($f['from'] ?? null, fn ($q, $v) => $q->where('on', '>=', $v))->when($f['to'] ?? null, fn ($q, $v) => $q->where('on', '<=', $v))
@@ -67,7 +68,7 @@ final class FinanceController
         $manage = $authz->reach($me, 'finance.manage');
         $approve = $authz->reach($me, 'finance.approve');
         $reversed = FinanceEntry::query()->whereNotNull('reverses_id')->pluck('reverses_id')->flip();
-        $rows = $query->with('account:id,name', 'category:id,name', 'unit:id,name', 'enterer:id,name', 'decider:id,name')
+        $rows = $query->with('account:id,name', 'category:id,name', 'unit:id,name', 'enterer:id,name', 'decider:id,name', 'project:id,name,number')
             ->orderByDesc('on')->orderByDesc('created_at')->offset(($page - 1) * $per)->limit($per)->get();
 
         return response()->json(['rows' => $rows->map(fn (FinanceEntry $e) => self::row($e) + [
@@ -81,7 +82,7 @@ final class FinanceController
     {
         $d = $request->validate(['money_account_id' => 'required|uuid', 'kind' => 'required|in:income,expense,giving', 'category_id' => 'nullable|uuid',
             'amount_minor' => 'required|integer|min:1', 'on' => 'required|date', 'party' => 'nullable|string|max:120', 'reference' => 'nullable|string|max:60',
-            'note' => 'nullable|string|max:255']);
+            'note' => 'nullable|string|max:255', 'project_id' => 'nullable|uuid']);
         $e = $finance->record($this->me($request), $d);
 
         return response()->json(['id' => $e->id, 'status' => $e->status], 201);
@@ -258,7 +259,7 @@ final class FinanceController
     /** @return array<string, mixed> */
     private static function row(FinanceEntry $e): array
     {
-        return ['id' => $e->id, 'voucher_no' => $e->voucher_no, 'on' => $e->on->toDateString(), 'kind' => $e->kind, 'account' => ['id' => $e->money_account_id, 'name' => $e->account?->name],
+        return ['id' => $e->id, 'voucher_no' => $e->voucher_no, 'project' => $e->project ? ['id' => $e->project_id, 'name' => $e->project->name, 'number' => $e->project->number] : null, 'on' => $e->on->toDateString(), 'kind' => $e->kind, 'account' => ['id' => $e->money_account_id, 'name' => $e->account?->name],
             'category' => $e->category ? ['id' => $e->category_id, 'name' => $e->category->name] : null, 'unit' => ['id' => $e->unit_id, 'name' => $e->unit?->name],
             'amount_minor' => $e->amount_minor, 'currency' => $e->currency, 'party' => $e->party, 'reference' => $e->reference, 'note' => $e->note,
             'status' => $e->status, 'reverses_id' => $e->reverses_id, 'pair_id' => $e->pair_id, 'remittance_id' => $e->remittance_id,

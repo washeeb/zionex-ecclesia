@@ -211,6 +211,7 @@ Route::prefix('api')->group(function () {
             // Projects and tasks (part 8a, paid extra).
             Route::get('projects', [Api\ProjectController::class, 'index']);
             Route::get('projects/options', [Api\ProjectController::class, 'options']);
+            Route::get('projects/towards', [Api\ProjectController::class, 'towards']);
             Route::post('projects', [Api\ProjectController::class, 'store']);
             Route::get('projects/{id}', [Api\ProjectController::class, 'show'])->whereUuid('id');
             Route::patch('projects/{id}', [Api\ProjectController::class, 'update'])->whereUuid('id');

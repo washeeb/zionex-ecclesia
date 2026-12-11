@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { TowardsProject } from './pages/projects/Towards'
 
 // Part 8a screens: one project's tasks and updates, and the person's own tasks.
 
@@ -77,5 +78,33 @@ describe('projects', () => {
     expect(screen.getByText('New chapel roof')).toBeTruthy()
     expect(screen.getByText('Late')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
+  })
+
+  it('shows what was given and spent against the budget, and opens only the lists the person may see', async () => {
+    window.history.replaceState({}, '', `/app/projects/${P}`)
+    sessionStorage.clear()
+    server({ ...base, [`GET /api/projects/${P}`]: [200, { ...project, budget_minor: 100000, give_online: true,
+      money: { given_minor: 70000, income_minor: 0, spent_minor: 120000, waiting_minor: 5000 }, money_lists: { gifts: true, entries: false } }] })
+    render(<App />)
+    expect(await screen.findByText('Given towards it')).toBeTruthy()
+    expect(screen.getByText('Over by GHS 200.00')).toBeTruthy()
+    expect(screen.getByText('GHS 50.00')).toBeTruthy() // waiting for approval
+    expect(screen.getByText('70%')).toBeTruthy()
+    expect(screen.getByText('Offered on the giving page')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'See the gifts' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'See the cash book entries' })).toBeNull()
+  })
+
+  it('offers the projects of the place the money is recorded at, and nothing when there are none', async () => {
+    server({ 'GET /api/projects/towards?unit_id=a1': [200, { data: [{ id: P, number: 'GCI-PJ000001', name: 'New chapel roof' }] }],
+      'GET /api/projects/towards?unit_id=a2': [200, { data: [] }] })
+    const picked: string[] = []
+    const { rerender, container } = render(<TowardsProject unitId="a1" value="" onChange={(v) => picked.push(v)} />)
+    const box = await screen.findByLabelText('Towards a project')
+    fireEvent.change(box, { target: { value: P } })
+    expect(picked).toEqual([P])
+    rerender(<TowardsProject unitId="a2" value={P} onChange={(v) => picked.push(v)} />)
+    await waitFor(() => expect(container.querySelector('select')).toBeNull())
+    expect(picked.at(-1)).toBe('') // a project of the other place is forgotten
   })
 })

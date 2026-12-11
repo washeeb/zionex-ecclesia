@@ -2,6 +2,7 @@
 
 namespace App\Domain\Giving;
 
+use App\Domain\Projects\Projects;
 use App\Models\Budget;
 use App\Models\Church;
 use App\Models\ChurchUnit;
@@ -162,6 +163,10 @@ final class Finance
         }
         $amount = $this->amount($d['amount_minor'] ?? 0);
         $on = $this->day((string) ($d['on'] ?? today()->toDateString()));
+        if ($kind === 'giving' && filled($d['project_id'] ?? null)) {
+            throw new GivingException('Giving banked is not linked to a project: record the gifts themselves towards it.');
+        }
+        $project = app(Projects::class)->forMoney($d['project_id'] ?? null, $account->unit); // part 8b
         $waits = $kind === 'expense' && $amount > $this->settings($by->church_id)->approval_over_minor;
         if ($kind === 'expense' && ! $waits) {
             $this->mustHold($account, $amount);
@@ -170,7 +175,7 @@ final class Finance
         $entry = new FinanceEntry(['church_id' => $by->church_id, 'unit_id' => $account->unit_id, 'money_account_id' => $account->id, 'kind' => $kind,
             'category_id' => $category?->id, 'amount_minor' => $kind === 'expense' ? -$amount : $amount, 'currency' => $this->currency($by->church_id), 'on' => $on,
             'party' => trim((string) ($d['party'] ?? '')) ?: null, 'reference' => trim((string) ($d['reference'] ?? '')) ?: null,
-            'note' => trim((string) ($d['note'] ?? '')) ?: null, 'status' => $waits ? 'waiting' : 'posted', 'entered_by' => $by->id]);
+            'note' => trim((string) ($d['note'] ?? '')) ?: null, 'status' => $waits ? 'waiting' : 'posted', 'entered_by' => $by->id, 'project_id' => $project?->id]);
 
         return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $entry, $waits ? 'finance_entry.awaiting_approval' : 'finance_entry.posted'));
     }
@@ -243,7 +248,7 @@ final class Finance
                 $this->recorder->save($by->actor(), new FinanceEntry(['church_id' => $side->church_id, 'unit_id' => $side->unit_id, 'money_account_id' => $side->money_account_id,
                     'kind' => $side->kind, 'category_id' => $side->category_id, 'amount_minor' => -$side->amount_minor, 'currency' => $side->currency,
                     'on' => today()->toDateString(), 'party' => $side->party, 'reference' => $side->reference, 'note' => mb_substr(trim($reason), 0, 255),
-                    'pair_id' => $pair, 'reverses_id' => $side->id, 'entered_by' => $by->id]), 'finance_entry.reversed', trim($reason));
+                    'pair_id' => $pair, 'reverses_id' => $side->id, 'entered_by' => $by->id, 'project_id' => $side->project_id]), 'finance_entry.reversed', trim($reason));
             }
         });
     }
