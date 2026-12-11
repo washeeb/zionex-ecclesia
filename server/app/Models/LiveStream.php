@@ -17,11 +17,11 @@ class LiveStream extends Model
 
     protected $hidden = ['stream_key'];
 
-    protected $attributes = ['version' => 1, 'status' => 'scheduled', 'made_by_zoe' => false];
+    protected $attributes = ['version' => 1, 'status' => 'scheduled', 'made_by_zoe' => false, 'live_cast' => false];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'went_live_at' => 'datetime', 'ended_at' => 'datetime', 'made_by_zoe' => 'boolean', 'stream_key' => 'encrypted'];
+        return ['starts_at' => 'datetime', 'went_live_at' => 'datetime', 'ended_at' => 'datetime', 'made_by_zoe' => 'boolean', 'stream_key' => 'encrypted', 'live_cast' => 'boolean'];
     }
 
     public function auditRedacted(): array

@@ -151,3 +151,65 @@ describe('sermons', () => {
     expect(screen.getByText('Its public page')).toBeTruthy()
   })
 })
+
+// Part 10d: the church's own media server and the live cast.
+describe('own media server and live cast', () => {
+  const own = { ...options, stream: { ...options.stream, provider: 'own', ready: true, own_defaults: { playback_url: 'http://127.0.0.1:9996', api_url: 'http://127.0.0.1:9997' },
+    own_auth_url: 'http://zoe.test/media/own/auth', own_config: 'authMethod: http\nauthHTTPAddress: http://zoe.test/media/own/auth',
+    plain: ['account_id', 'token_id', 'client_id', 'hls_url', 'rtmp_url', 'playback_url', 'api_url'],
+    key_labels: { ...options.stream.key_labels, own: { hls_url: 'Player address (https://…)', rtmp_url: 'Address for the streaming software (rtmp://…)',
+      playback_url: 'Recordings address, as Zoe reaches it', api_url: 'Control address, as Zoe reaches it' } },
+    keys: { hls_url: { set: true, value: 'https://live.grace.test' }, rtmp_url: { set: true, value: 'rtmp://live.grace.test' },
+      playback_url: { set: true, value: 'http://127.0.0.1:9996' }, api_url: { set: true, value: 'http://127.0.0.1:9997' } } } }
+
+  it('fills in the usual addresses for a new media server, and gives the lines for mediamtx.yml once saved', async () => {
+    window.history.replaceState({}, '', '/app/live')
+    sessionStorage.clear()
+    const none = { ...options, stream: { ...own.stream, provider: null, ready: false, own_config: null, keys: {} } }
+    server({ ...base, 'GET /api/media/options': [200, none], 'GET /api/live': [200, { rows: [], can_make: false }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Stream provider…' }))
+    fireEvent.change(await screen.findByLabelText(/^Provider/), { target: { value: 'own' } })
+    expect((await screen.findByLabelText(/^Recordings address/) as HTMLInputElement).value).toBe('http://127.0.0.1:9996')
+    expect(screen.queryByText('For mediamtx.yml')).toBeNull() // not saved yet
+    cleanup()
+
+    server({ ...base, 'GET /api/media/options': [200, own], 'GET /api/live': [200, { rows: [], can_make: true }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Stream provider…' }))
+    expect(((await screen.findByLabelText(/^For mediamtx.yml/)) as HTMLTextAreaElement).value).toContain('authMethod: http')
+    expect((screen.getByLabelText(/^Player address/) as HTMLInputElement).type).toBe('text')
+  })
+
+  it('marks a live service as a live cast when the church has live audio', async () => {
+    window.history.replaceState({}, '', '/app/live')
+    sessionStorage.clear()
+    const withAudio = { ...own, settings: { ...options.settings, listen_url: 'https://radio.grace.test/live', listen_type: 'audio/mpeg' }, listen_page: 'http://zoe.test/listen' }
+    const sent = server({ ...base, 'GET /api/media/options': [200, withAudio], 'GET /api/live': [200, { rows: [], can_make: true }], 'POST /api/live': [201, { id: L }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule a live service' }))
+    expect(await screen.findByText("Zoe sets the stream up on the church's own media server")).toBeTruthy()
+    expect((await screen.findByLabelText(/Also a live cast/) as HTMLInputElement).checked).toBe(true)
+    fireEvent.change(await screen.findByLabelText(/^Starts/), { target: { value: '2026-12-13T09:00' } })
+    fireEvent.click(await screen.findByText('Schedule it', { selector: 'button' }))
+    await waitFor(() => expect(sent.find((r) => r.method === 'POST' && r.path === '/api/live')?.body).toMatchObject({ make: true, live_cast: true }))
+  })
+
+  it('plays a recording kept from the media server, and fetches again one that failed', async () => {
+    window.history.replaceState({}, '', `/app/sermons/${SID}`)
+    sessionStorage.clear()
+    const kept = { ...sermon, video_provider: 'own', video: null, embed: null, file_url: `http://zoe.test/api/sermons/${SID}/video.mp4`, recording_note: null }
+    server({ ...base, 'GET /api/media/options': [200, own], [`GET /api/sermons/${SID}`]: [200, kept] })
+    const { container } = render(<App />)
+    await screen.findByText('Romans 5:1-11')
+    expect(container.querySelector('video')?.getAttribute('src')).toBe(`http://zoe.test/api/sermons/${SID}/video.mp4`)
+    cleanup()
+
+    const failed = { ...kept, file_url: null, recording_note: 'The media server refused while fetching the recording (answer 500).' }
+    const sent = server({ ...base, 'GET /api/media/options': [200, own], [`GET /api/sermons/${SID}`]: [200, failed], [`POST /api/sermons/${SID}/fetch-recording`]: [200, { ok: true }] })
+    render(<App />)
+    expect(await screen.findByText(/refused while fetching/)).toBeTruthy()
+    fireEvent.click(await screen.findByText('Fetch it again', { selector: 'button' }))
+    await waitFor(() => expect(sent.some((r) => r.method === 'POST' && r.path === `/api/sermons/${SID}/fetch-recording`)).toBe(true))
+  })
+})

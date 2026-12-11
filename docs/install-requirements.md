@@ -24,6 +24,39 @@ Sermon audio is often 30 to 60 MB, and Zoe takes up to `PODCAST_MAX_MB` (200 by 
   for weekly services. It must be in the backup.
 - **The Podcast page warns** staff when the server still takes less than Zoe's limit, so a missed step shows up.
 
-## Self-hosted streaming (part 10d)
+## Self-hosted streaming (part 10d, optional)
 
-Added by part 10d.
+Only for churches that stream from their own server rather than YouTube, Cloudflare Stream or Mux. It needs upload
+bandwidth: about 4 to 6 Mbit/s from the church for one stream, plus about 3 Mbit/s for each viewer the server sends
+the video to.
+
+- **MediaMTX** (MIT licence; one program for Linux, Windows and macOS, or a Docker image) on the same machine as Zoe.
+  - Choose "the church's own media server" under Live services › Stream provider, give the player and streaming
+    addresses, and save.
+  - Zoe then shows the lines for `mediamtx.yml`: `authMethod: http` pointing at Zoe's `/media/own/auth`, the control
+    API and playback server on 127.0.0.1, and recording on.
+  - Paste them in and restart MediaMTX.
+  - Run it as a service, so it starts with the machine.
+- **Ports:**
+  - RTMP 1935 must be open to the internet for the streaming software (OBS and the like).
+  - HLS 8888 must be reached over https, because the church's pages are https and browsers refuse an http player
+    inside them. Put it behind the web server: for example a `live.` subdomain with its own certificate, proxied to
+    `127.0.0.1:8888`.
+  - Keep 9996 (playback) and 9997 (control API) closed to the outside. Zoe reaches them on 127.0.0.1.
+- **Disk:**
+  - MediaMTX records every stream (about 1.5 to 3 GB for a 90-minute service) and deletes its own copy after 30 days.
+  - When staff keep a live service as a sermon, Zoe copies the recording into `storage/app/media`. That folder must
+    be in the backup.
+- **PHP:** fetching a recording runs after the page has answered, and can take minutes for a long service. Under
+  PHP-FPM that uses a worker until it is done; no queue worker is needed.
+
+## The live cast (part 10d, optional)
+
+Live audio, for members with little data or on the move.
+
+- Zoe plays any Icecast or Shoutcast stream (MP3 or AAC) that has an **https** address. Browsers and podcast apps
+  play it directly.
+- The church can use a radio host, or run **Icecast** itself. On Ubuntu that is `apt install icecast2`, behind the
+  web server for https. The church's audio software (BUTT, OBS with an audio-only output, or a mixer with streaming)
+  sends to it with Icecast's source password. Zoe never holds that password; it only plays the listening address.
+- Bandwidth: about 64 to 128 kbit/s per listener.

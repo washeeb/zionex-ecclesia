@@ -43,12 +43,12 @@ abstract class StreamProvider
         try {
             $r = $call instanceof Response ? $call : $call();
         } catch (Throwable) {
-            throw new MediaException("Could not reach {$this->name()} while {$doing}. Check the internet connection and try again.");
+            throw new MediaException($this->unreachable($doing));
         }
         if ($r->failed()) {
             $said = $r->json('errors.0.message') ?? $r->json('error.messages.0') ?? $r->json('error.message') ?? $r->json('error_description')
                 ?? (is_string($r->json('error')) ? $r->json('error') : null);
-            throw new MediaException("{$this->name()} refused while {$doing}".($said ? ': '.mb_substr((string) $said, 0, 200) : " (answer {$r->status()})")
+            throw new MediaException(ucfirst($this->name())." refused while {$doing}".($said ? ': '.mb_substr((string) $said, 0, 200) : " (answer {$r->status()})")
                 .($r->status() === 401 || $r->status() === 403 ? '. Check the keys in the media settings.' : '.'));
         }
 
@@ -56,4 +56,9 @@ abstract class StreamProvider
     }
 
     abstract protected function name(): string;
+
+    protected function unreachable(string $doing): string
+    {
+        return 'Could not reach '.$this->name()." while {$doing}. Check the internet connection and try again.";
+    }
 }

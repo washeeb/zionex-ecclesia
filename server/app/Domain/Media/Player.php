@@ -38,14 +38,19 @@ final class Player
         return ['ref' => $ref, 'cloudflare_code' => $code];
     }
 
-    /** The provider's player address for an id, or null when it cannot be built (Cloudflare without the church's address). */
-    public static function embed(?string $provider, ?string $ref, ?string $cloudflareCode): ?string
+    /**
+     * The provider's player address for an id, or null when it cannot be built (Cloudflare without the church's address).
+     * For the church's own media server (part 10d) it is that server's player page for the live path; its recordings
+     * play from Zoe instead, so they have none.
+     */
+    public static function embed(?string $provider, ?string $ref, ?string $cloudflareCode, ?string $own = null): ?string
     {
         if (! $provider || ! $ref) {
             return null;
         }
 
         return match ($provider) {
+            'own' => self::own($ref, $own),
             'youtube' => 'https://www.youtube-nocookie.com/embed/'.rawurlencode($ref).'?rel=0&modestbranding=1&playsinline=1',
             'cloudflare' => $cloudflareCode ? 'https://'.$cloudflareCode.'.cloudflarestream.com/'.rawurlencode($ref).'/iframe' : null,
             'mux' => 'https://player.mux.com/'.rawurlencode($ref),
@@ -53,10 +58,21 @@ final class Player
         };
     }
 
+    /** The media server's player page for a path such as live/abc: its HLS address, then the path. */
+    private static function own(string $ref, ?string $base): ?string
+    {
+        if (! $base || ! preg_match('~^live/[a-z0-9]{8,40}$~', $ref)) {
+            return null;
+        }
+
+        return rtrim($base, '/').'/'.$ref;
+    }
+
     /** The provider's own page for it, to open outside the church's pages. */
-    public static function link(?string $provider, ?string $ref, ?string $cloudflareCode): ?string
+    public static function link(?string $provider, ?string $ref, ?string $cloudflareCode, ?string $own = null): ?string
     {
         return match ($provider) {
+            'own' => $ref ? self::own($ref, $own) : null,
             'youtube' => $ref ? 'https://www.youtube.com/watch?v='.rawurlencode($ref) : null,
             'cloudflare' => $ref && $cloudflareCode ? 'https://'.$cloudflareCode.'.cloudflarestream.com/'.rawurlencode($ref).'/watch' : null,
             'mux' => $ref ? 'https://player.mux.com/'.rawurlencode($ref) : null,
