@@ -46,7 +46,7 @@ final class MediaController
         $keys = (array) ($s->credentials ?? []);
 
         return ['provider' => $s->stream_provider, 'ready' => $s->streamReady(), 'youtube_privacy' => $s->youtube_privacy,
-            'key_labels' => MediaSetting::KEYS, 'channel' => $wide ? ($keys['channel'] ?? null) : null,
+            'key_labels' => MediaSetting::KEYS, 'plain' => MediaSetting::PLAIN, 'channel' => $wide ? ($keys['channel'] ?? null) : null,
             'youtube_connected' => filled($keys['refresh_token'] ?? null), 'youtube_redirect' => url('/api/media/youtube/callback'),
             'keys' => $wide ? collect(MediaSetting::KEYS[$s->stream_provider] ?? [])->mapWithKeys(fn ($label, $k) => [$k => [
                 'set' => filled($keys[$k] ?? null), 'value' => in_array($k, MediaSetting::PLAIN, true) ? ($keys[$k] ?? null) : null]])->all() : []];

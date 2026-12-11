@@ -125,11 +125,15 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       as a sermon; public watch and sermon pages, playing in the provider's player (YouTube, Cloudflare Stream, Mux).
     - 10b (built, owner's request): Zoe sets each live stream up with the church's provider (Cloudflare Stream, Mux,
       or its YouTube channel), gives the server and key for the streaming software, ends it there and keeps the recording.
-    - 10c (next): the podcast (audio files and the RSS feed, or a podcast host), and self-hosted streaming
-      (RTMP in, HLS out).
+    - 10c (built): the podcast, kept by Zoe (audio on the church's server, the RSS feed for Apple Podcasts and
+      Spotify, a public podcast page) or through a podcast host (links only); episodes from sermons.
+    - 10d (next): self-hosted streaming (RTMP in, HLS out) for churches with the server and upload bandwidth; the
+      church's own cloud storage for podcast audio (needs the S3 driver package, owner's OK to add it).
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
+    What the server needs is collected part by part in `docs/install-requirements.md`; the guide and installer are
+    built from it.
 
 ## Still to settle
 

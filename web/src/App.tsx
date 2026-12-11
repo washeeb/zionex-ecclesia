@@ -28,6 +28,7 @@ import { MyTasksPage, ProjectDetail, ProjectsPage } from './pages/projects/Proje
 import { LoansPage, PropertyDetail, PropertyPage } from './pages/inventory/Property'
 import { SuppliesPage, SupplyDetail } from './pages/inventory/Supplies'
 import { LivePage, SermonDetail, SermonsPage } from './pages/media/Media'
+import { PodcastPage } from './pages/media/Podcast'
 import { GroupDetail } from './pages/groups/GroupDetail'
 import { GroupsPage } from './pages/groups/Groups'
 import { LeadersPage } from './pages/groups/Leaders'
@@ -82,6 +83,7 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/supplies': { render: () => <SuppliesPage /> },
   '/live': { render: () => <LivePage /> },
   '/sermons': { render: () => <SermonsPage /> },
+  '/podcast': { render: () => <PodcastPage /> },
   '/service-plans': { render: () => <ServicePlansPage /> },
   '/rotas': { render: () => <RotasPage /> },
   '/songs': { render: () => <SongsPage /> },

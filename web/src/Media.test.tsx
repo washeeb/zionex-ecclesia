@@ -33,7 +33,7 @@ const options = {
   places: [{ id: 'a1', name: 'Lamashegu Assembly' }], series: [{ id: 'r1', name: 'Romans', description: null, is_active: true }],
   providers: { youtube: 'YouTube', cloudflare: 'Cloudflare Stream', mux: 'Mux' }, statuses: { scheduled: 'Coming up', live: 'Live now', ended: 'Ended', cancelled: 'Called off' },
   settings: { public_pages: false, cloudflare_code: null, intro: null }, can_wide: true, public_url: 'http://zoe.test/watch',
-  stream: { provider: null, ready: false, youtube_privacy: 'public', channel: null, youtube_connected: false, youtube_redirect: 'http://zoe.test/api/media/youtube/callback', keys: {},
+  stream: { provider: null, ready: false, youtube_privacy: 'public', channel: null, youtube_connected: false, youtube_redirect: 'http://zoe.test/api/media/youtube/callback', keys: {}, plain: ['account_id', 'token_id', 'client_id'],
     key_labels: { cloudflare: { account_id: 'Account ID', api_token: 'API token (with Stream: Edit)' }, mux: { token_id: 'Access token ID', token_secret: 'Secret key' },
       youtube: { client_id: 'OAuth client ID', client_secret: 'OAuth client secret' } } },
 }
@@ -68,7 +68,7 @@ describe('live services', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Schedule a live service' }))
     fireEvent.change(await screen.findByLabelText(/^Starts/), { target: { value: '2026-12-13T09:00' } })
     fireEvent.change(screen.getByLabelText(/^Link/), { target: { value: 'https://youtu.be/abcDEF12345' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Schedule it' }))
+    fireEvent.click(await screen.findByText('Schedule it', { selector: 'button' }))
     await waitFor(() => expect(sent.some((r) => r.method === 'POST' && r.path === '/api/live')).toBe(true))
     const body = sent.find((r) => r.method === 'POST' && r.path === '/api/live')!.body as Record<string, string>
     expect(body).toMatchObject({ unit_id: 'a1', title: 'Sunday service', provider: 'youtube', source: 'https://youtu.be/abcDEF12345' })
@@ -82,7 +82,7 @@ describe('live services', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Public pages…' }))
     fireEvent.click(await screen.findByLabelText('Open the pages'))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(await screen.findByText('Save', { selector: 'button' }))
     await waitFor(() => expect(sent.find((r) => r.method === 'PUT')?.body).toMatchObject({ public_pages: true }))
   })
 })
@@ -97,7 +97,7 @@ describe('Zoe setting streams up with the provider', () => {
     expect(await screen.findByLabelText('Zoe sets the stream up on Mux')).toBeTruthy()
     expect(screen.queryByLabelText(/^Link/)).toBeNull()
     fireEvent.change(screen.getByLabelText(/^Starts/), { target: { value: '2026-12-13T09:00' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Schedule it' }))
+    fireEvent.click(await screen.findByText('Schedule it', { selector: 'button' }))
     await waitFor(() => expect(sent.find((r) => r.method === 'POST' && r.path === '/api/live')?.body).toMatchObject({ make: true, title: 'Sunday service' }))
     expect(sent.find((r) => r.method === 'POST' && r.path === '/api/live')!.body).not.toHaveProperty('source')
   })
@@ -110,7 +110,7 @@ describe('Zoe setting streams up with the provider', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Stream provider…' }))
     expect((await screen.findByLabelText(/^Access token ID/) as HTMLInputElement).value).toBe('tid')
     expect((screen.getByLabelText(/^Secret key/) as HTMLInputElement).value).toBe('')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(await screen.findByText('Save', { selector: 'button' }))
     await waitFor(() => expect(sent.find((r) => r.method === 'PUT')?.body).toMatchObject({ stream_provider: 'mux', keys: { token_id: 'tid' } }))
   })
 

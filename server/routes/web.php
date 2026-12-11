@@ -4,6 +4,7 @@ use App\Http\Controllers\Api;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PasskeySignInController;
 use App\Http\Controllers\PayController;
+use App\Http\Controllers\PodcastFeedController;
 use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StopLinkController;
 use App\Http\Controllers\TwoStepSetupController;
@@ -45,6 +46,12 @@ Route::post('payments/notice/{provider}', [PayController::class, 'notice'])->whe
 Route::get('watch', [WatchController::class, 'watch'])->middleware('throttle:120,1');
 Route::get('sermons', [WatchController::class, 'sermons'])->middleware('throttle:120,1');
 Route::get('sermons/{sermon}', [WatchController::class, 'sermon'])->whereUuid('sermon')->middleware('throttle:120,1');
+
+// The podcast (part 10c): its page, the RSS feed Apple Podcasts and Spotify read, the audio and the artwork.
+Route::get('podcast', [PodcastFeedController::class, 'page'])->middleware('throttle:120,1');
+Route::get('podcast/feed.xml', [PodcastFeedController::class, 'feed'])->middleware('throttle:240,1');
+Route::get('podcast/artwork', [PodcastFeedController::class, 'artwork'])->middleware('throttle:240,1');
+Route::get('podcast/audio/{episode}.{ext}', [PodcastFeedController::class, 'audio'])->whereUuid('episode')->whereIn('ext', ['mp3', 'm4a'])->middleware('throttle:600,1');
 
 // Staff sign-in (JSON, session cookie). The back office (part 1c) calls these.
 Route::prefix('auth')->group(function () {
@@ -248,6 +255,13 @@ Route::prefix('api')->group(function () {
             Route::post('media/youtube/connect', [Api\MediaController::class, 'youtubeConnect']);
             Route::get('media/youtube/callback', [Api\MediaController::class, 'youtubeCallback'])->middleware('throttle:10,1');
             Route::get('live/{id}/key', [Api\MediaController::class, 'key'])->whereUuid('id');
+            // The podcast (part 10c).
+            Route::get('podcast', [Api\PodcastController::class, 'show']);
+            Route::put('podcast/settings', [Api\PodcastController::class, 'saveSettings']);
+            Route::post('podcast/artwork', [Api\PodcastController::class, 'artwork']);
+            Route::post('podcast/episodes', [Api\PodcastController::class, 'store']);
+            Route::patch('podcast/episodes/{id}', [Api\PodcastController::class, 'update'])->whereUuid('id');
+            Route::delete('podcast/episodes/{id}', [Api\PodcastController::class, 'destroy'])->whereUuid('id');
             // Property register (part 9a, paid extra inventory)
             Route::get('property', [Api\PropertyController::class, 'index']);
             Route::get('property/options', [Api\PropertyController::class, 'options']);
