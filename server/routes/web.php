@@ -259,6 +259,9 @@ Route::prefix('api')->group(function () {
             // Zoe setting streams up with the church's provider (part 10b).
             Route::put('media/stream-settings', [Api\MediaController::class, 'saveStreamSettings']);
             Route::post('media/stream-settings/check', [Api\MediaController::class, 'checkStream'])->middleware('throttle:10,1');
+            Route::put('media/file-storage', [Api\MediaController::class, 'saveFileStorage']);
+            Route::post('media/file-storage/check', [Api\MediaController::class, 'checkFileStorage'])->middleware('throttle:10,1');
+            Route::post('media/file-storage/move', [Api\MediaController::class, 'moveFiles'])->middleware('throttle:5,1');
             Route::post('media/youtube/connect', [Api\MediaController::class, 'youtubeConnect']);
             Route::get('media/youtube/callback', [Api\MediaController::class, 'youtubeCallback'])->middleware('throttle:10,1');
             Route::get('live/{id}/key', [Api\MediaController::class, 'key'])->whereUuid('id');

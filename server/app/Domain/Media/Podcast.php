@@ -21,7 +21,7 @@ final class Podcast
 {
     public const AUDIO = ['audio/mpeg' => 'mp3', 'audio/mp3' => 'mp3', 'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/m4a' => 'm4a', 'video/mp4' => 'm4a'];
 
-    public function __construct(private readonly Recorder $recorder, private readonly Authorizer $authz) {}
+    public function __construct(private readonly Recorder $recorder, private readonly Authorizer $authz, private readonly MediaFiles $files) {}
 
     public function settings(string $churchId): PodcastSetting
     {
@@ -151,14 +151,11 @@ final class Podcast
         $e = new PodcastEpisode(['church_id' => $by->church_id, 'created_by' => $by->id, 'audio_mime' => $ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4',
             'audio_bytes' => $audio->getSize()]);
         $this->fill($by, $e, $d);
-        $e->audio_path = $audio->storeAs('episodes', 'episode-'.Str::uuid7().'.'.$ext, 'podcast');
-        if (! $e->audio_path) {
-            throw new MediaException('The file could not be kept on the server: check there is room on its disk.');
-        }
+        [$e->audio_path, $e->audio_in_cloud] = $this->files->store($by->church_id, $audio, 'episodes', 'episode-'.Str::uuid7().'.'.$ext, 'podcast');
         try {
             return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $e, 'podcast_episode.added'));
         } catch (\Throwable $t) {
-            Storage::disk('podcast')->delete($e->audio_path);
+            $this->files->remove($by->church_id, $e->audio_in_cloud, 'podcast', $e->audio_path);
             throw $t;
         }
     }
@@ -179,13 +176,13 @@ final class Podcast
         if ($reason === '') {
             throw new MediaException('Give a reason. It is kept in the audit trail.');
         }
-        $path = $e->audio_path;
+        [$path, $inCloud] = [$e->audio_path, $e->audio_in_cloud];
         $this->recorder->transaction(function () use ($by, $e, $reason) {
             $this->recorder->audit->recordRef($by->actor(), 'podcast_episode.removed', 'podcast_episode', $e->id,
                 ['title' => [$e->title, null], 'published_at' => [$e->published_at?->toIso8601String(), null]], mb_substr($reason, 0, 255));
             $e->delete();
         });
-        Storage::disk('podcast')->delete($path);
+        $this->files->remove($by->church_id, $inCloud, 'podcast', $path);
     }
 
     private function fill(User $by, PodcastEpisode $e, array $d): void

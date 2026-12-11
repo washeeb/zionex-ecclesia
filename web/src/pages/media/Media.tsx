@@ -14,6 +14,12 @@ export type MediaOptions = {
   settings: { public_pages: boolean; cloudflare_code: string | null; intro: string | null; listen_url: string | null; listen_type: 'audio/mpeg' | 'audio/aac' }
   can_wide: boolean; public_url: string; listen_page: string
   stream: StreamSettings
+  storage: StorageSettings | null
+}
+type Where = { files: number; bytes: number }
+type StorageSettings = {
+  file_storage: 'server' | 'cloud'; ready: boolean; note: string | null; labels: Record<string, string>; plain: string[]
+  files: { server: Where; cloud: Where }; keys: Record<string, { set: boolean; value: string | null }>
 }
 type StreamSettings = {
   provider: 'cloudflare' | 'mux' | 'youtube' | 'own' | null; ready: boolean; own_defaults: Record<string, string>; own_config: string | null; own_auth_url: string; youtube_privacy: 'public' | 'unlisted'; key_labels: Record<string, Record<string, string>>; plain: string[]
@@ -75,6 +81,60 @@ const PROVIDER_HELP: Record<string, string> = {
   mux: 'In Mux: Settings › Access tokens › Generate new token, with Mux Video read and write.',
   own: 'MediaMTX on the church\'s server: the streaming software sends to it, viewers watch its player, and Zoe decides who may do either and keeps each recording. Its player address must be https (put port 8888 behind the web server). Save, then paste the lines shown into mediamtx.yml and restart it.',
   youtube: 'In Google Cloud: turn on the YouTube Data API v3, make an OAuth client of the Web application kind, and add the address below as an authorised redirect address. Then save, and press Connect the channel.',
+}
+
+const size = (n: number) => (n < 1024 * 1024 * 1024 ? `${Math.max(n ? 1 : 0, Math.round(n / 1024 / 1024))} MB` : `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`)
+const files = (w: Where) => `${w.files} ${w.files === 1 ? 'file' : 'files'} (${size(w.bytes)})`
+const CLOUD_HINT: Record<string, string> = {
+  endpoint: 'Cloudflare R2: https://<account id>.r2.cloudflarestorage.com · Backblaze B2: https://s3.<region>.backblazeb2.com · Wasabi: https://s3.<region>.wasabisys.com',
+  region: 'auto for Cloudflare R2; otherwise as the service shows it, such as eu-west-1 or us-east-005.',
+  key: 'Make a key that may read and write only this bucket.',
+}
+
+/** Where podcast audio and recordings go: this server, or the church's own cloud storage. Secrets are never shown back. */
+function FileStorageDialog({ s, onClose, onSaved }: { s: StorageSettings; onClose: () => void; onSaved: () => void }) {
+  const ui = useUi()
+  const [where, setWhere] = useState(s.file_storage)
+  const [keys, setKeys] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(s.keys).map(([k, v]) => [k, v.value ?? ''])))
+  const [said, setSaid] = useState<string | null>(null)
+  const [failed, setFailed] = useState<unknown>(null)
+  const save = () => put('/api/media/file-storage', { file_storage: where, keys })
+  const away = s.file_storage === 'cloud' ? s.files.server : s.files.cloud
+  const moving = !!s.note?.startsWith('Moving files')
+  return (
+    <FormDialog open title="Where podcast audio and recordings are kept" submit="Save" onClose={onClose} onSubmit={async () => { await save(); onSaved() }}>
+      <p className={ui.muted} style={{ marginTop: 0 }}>Kept on this server, they use its disk, and every listener and viewer downloads them through its internet
+        connection. Kept in the church's own cloud storage (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi and the like), they are fetched from there.
+        Zoe's addresses, the podcast feed's included, stay the same either way.</p>
+      <ErrorBar error={failed} />
+      {said && <MessageBar intent="success"><MessageBarBody>{said}</MessageBarBody></MessageBar>}
+      {s.note && <MessageBar intent={s.note.startsWith('Stopped') ? 'warning' : 'info'}><MessageBarBody>{s.note}</MessageBarBody></MessageBar>}
+      <p style={{ margin: 0 }}>On this server: {files(s.files.server)}. In the cloud storage: {files(s.files.cloud)}.</p>
+      <Field label="Keep new files">
+        <RadioGroup value={where} onChange={(_, x) => { setWhere(x.value as 'server' | 'cloud'); setSaid(null) }}>
+          <Radio value="server" label="On this server" /><Radio value="cloud" label="In the church's cloud storage" />
+        </RadioGroup>
+      </Field>
+      {(where === 'cloud' || s.ready) && Object.entries(s.labels).map(([k, label]) => {
+        const saved = s.keys[k]?.set && s.keys[k]?.value === null
+        return <Field key={k} label={label} hint={saved ? 'Saved. Leave empty to keep it.' : CLOUD_HINT[k]}>
+          <Input type={s.plain.includes(k) ? 'text' : 'password'} value={keys[k] ?? ''} onChange={(_, x) => setKeys({ ...keys, [k]: x.value })}
+            autoComplete="off" maxLength={500} placeholder={saved ? '••••••••' : undefined} />
+        </Field>
+      })}
+      <div className={ui.row}>
+        {(where === 'cloud' || s.ready) && <Button appearance="subtle" onClick={async () => {
+          setFailed(null); setSaid(null)
+          try { await save(); onSaved(); setSaid((await post<{ message: string }>('/api/media/file-storage/check', {})).message) } catch (e) { setFailed(e) }
+        }}>Save and check</Button>}
+        {away.files > 0 && !moving && where === s.file_storage && <Button onClick={async () => {
+          setFailed(null); setSaid(null)
+          try { await post('/api/media/file-storage/move', {}); onSaved() } catch (e) { setFailed(e) }
+        }}>Move {files(away)} {s.file_storage === 'cloud' ? 'to the cloud storage' : 'back to this server'}</Button>}
+        {moving && <Button appearance="subtle" onClick={onSaved}>Look again</Button>}
+      </div>
+    </FormDialog>
+  )
 }
 
 /** The provider Zoe sets live streams up with, and its keys (never shown back: an empty box keeps the saved key). */
@@ -243,7 +303,7 @@ export function LivePage() {
   const [tab, setTab] = useState<'coming' | 'past'>('coming')
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((x) => x + 1), [])
-  const [dialog, setDialog] = useState<null | 'new' | 'settings' | 'provider' | { edit: Stream } | { keep: Stream } | { key: Stream }>(null)
+  const [dialog, setDialog] = useState<null | 'new' | 'settings' | 'provider' | 'storage' | { edit: Stream } | { keep: Stream } | { key: Stream }>(null)
   const [failed, setFailed] = useState<unknown>(null)
   const [youtube, setYoutube] = useState<{ ok: boolean; text: string } | null>(null)
   useEffect(() => {
@@ -282,6 +342,7 @@ export function LivePage() {
           <Button appearance="primary" icon={<AddRegular />} onClick={() => setDialog('new')}>Schedule a live service</Button>
           {o.can_wide && <Button onClick={() => setDialog('settings')}>Public pages…</Button>}
           {o.can_wide && <Button onClick={() => setDialog('provider')}>Stream provider…</Button>}
+          {o.storage && <Button onClick={() => setDialog('storage')}>File storage…</Button>}
         </div>} />
       <ErrorBar error={oError ?? error ?? failed} />
       {youtube && <MessageBar intent={youtube.ok ? 'success' : 'error'}><MessageBarBody>{youtube.text}</MessageBarBody></MessageBar>}
@@ -297,6 +358,7 @@ export function LivePage() {
       </div>
       {o && dialog === 'new' && <StreamDialog o={o} canMake={!!data?.can_make} onClose={() => setDialog(null)} onSaved={refresh} />}
       {o && dialog === 'provider' && <StreamProviderDialog o={o} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {o?.storage && dialog === 'storage' && <FileStorageDialog s={o.storage} onClose={() => setDialog(null)} onSaved={refresh} />}
       {dialog && typeof dialog === 'object' && 'key' in dialog && <KeyDialog stream={dialog.key} onClose={() => setDialog(null)} />}
       {o && dialog === 'settings' && <SettingsDialog o={o} onClose={() => setDialog(null)} onSaved={refresh} />}
       {o && dialog && typeof dialog === 'object' && 'edit' in dialog && <StreamDialog o={o} stream={dialog.edit} canMake={false} onClose={() => setDialog(null)} onSaved={refresh} />}
@@ -431,7 +493,10 @@ export function SermonDetail({ id }: { id: string }) {
       </div>
       {s.scripture && <p style={{ margin: 0, fontWeight: 600 }}>{s.scripture}</p>}
       <ErrorBar error={fetchFailed} />
-      {s.file_url ? <video controls preload="metadata" playsInline src={s.file_url} style={{ width: '100%', maxWidth: 800, aspectRatio: '16 / 9', background: '#000', borderRadius: 8 }} />
+      {s.file_url ? <>
+        <video controls preload="metadata" playsInline src={s.file_url} style={{ width: '100%', maxWidth: 800, aspectRatio: '16 / 9', background: '#000', borderRadius: 8 }} />
+        {s.recording_note && <span className={ui.muted}>{s.recording_note}</span>}
+      </>
       : s.video_provider === 'own' ? <div className={ui.row}>
         <span className={ui.muted}>{s.recording_note ?? 'The recording is on its way.'}</span>
         {o && s.recording_note && !s.recording_note.startsWith('Fetching') && <Button size="small" onClick={async () => {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Media\Media;
+use App\Domain\Media\MediaFiles;
 use App\Domain\Media\Podcast;
 use App\Models\Church;
 use App\Models\LiveStream;
@@ -13,6 +14,7 @@ use DOMElement;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The public side of the podcast (part 10c): the RSS feed Apple Podcasts and Spotify read, the audio files (with byte
@@ -125,14 +127,13 @@ final class PodcastFeedController
     }
 
     /** The audio, straight from the church's server, answering byte ranges (Apple Podcasts asks for them). */
-    public function audio(string $episode, string $ext): BinaryFileResponse
+    public function audio(MediaFiles $files, string $episode, string $ext): SymfonyResponse
     {
         [$church] = $this->open('zoe');
         $e = PodcastEpisode::query()->where('church_id', $church->id)->where('is_published', true)->findOrFail($episode);
-        abort_unless($ext === $e->extension() && Storage::disk('podcast')->exists($e->audio_path), 404);
+        abort_unless($ext === $e->extension() && $e->audio_path, 404);
 
-        return response()->file(Storage::disk('podcast')->path($e->audio_path), ['Content-Type' => $e->audio_mime, 'Cache-Control' => 'public, max-age=86400',
-            'Accept-Ranges' => 'bytes']);
+        return $files->serve($church->id, $e->audio_in_cloud, 'podcast', $e->audio_path, $e->audio_mime, 'public, max-age=86400');
     }
 
     public function artwork(): BinaryFileResponse

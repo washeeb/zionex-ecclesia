@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Media\Media;
+use App\Domain\Media\MediaFiles;
 use App\Domain\Media\Player;
 use App\Models\Church;
 use App\Models\LiveStream;
@@ -10,8 +11,7 @@ use App\Models\Sermon;
 use App\Models\SermonSeries;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The church's public pages for the live stream and sermons (part 10a). Plain server pages, like the giving page, so
@@ -110,14 +110,14 @@ final class WatchController
     }
 
     /** A published sermon's recording from the church's own media server, with byte ranges (seeking needs them). */
-    public function video(string $sermon): BinaryFileResponse
+    public function video(MediaFiles $files, string $sermon): SymfonyResponse
     {
         $church = $this->open();
         abort_if($church instanceof Response, 404);
         $s = Sermon::query()->where('church_id', $church->id)->where('is_published', true)->findOrFail($sermon);
-        abort_unless($s->recording_path && Storage::disk('media')->exists($s->recording_path), 404);
+        abort_unless((bool) $s->recording_path, 404);
 
-        return response()->file(Storage::disk('media')->path($s->recording_path), ['Content-Type' => 'video/mp4', 'Accept-Ranges' => 'bytes', 'Cache-Control' => 'public, max-age=86400']);
+        return $files->serve($church->id, $s->recording_in_cloud, 'media', $s->recording_path, 'video/mp4', 'public, max-age=86400');
     }
 
     /**

@@ -64,3 +64,29 @@ Live audio, for members with little data or on the move.
   web server for https. The church's audio software (BUTT, OBS with an audio-only output, or a mixer with streaming)
   sends to it with Icecast's source password. Zoe never holds that password; it only plays the listening address.
 - Bandwidth: about 64 to 128 kbit/s per listener.
+
+## Cloud storage for podcast audio and recordings (part 10, optional)
+
+A church can keep podcast audio and recordings in its own cloud storage instead of on the server: Amazon S3, or any
+S3-compatible service (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, MinIO). Listeners and viewers then
+download them from there, which spares the server's disk and internet connection. It is chosen in Media → File storage.
+
+- **A private bucket and a key for it.** Make a bucket that is not public, and a key that may read and write only that
+  bucket. Zoe gives listeners a link that works for 6 hours, so nothing needs to be public.
+  - Cloudflare R2: the service address is `https://<account id>.r2.cloudflarestorage.com` and the region is `auto`.
+  - Amazon S3: leave the service address empty and give the bucket's region, such as `eu-west-1`.
+  - Others: the service address and region their dashboard shows.
+- **The server's clock must be right.** The links are signed with the time; a clock several minutes out makes the
+  storage refuse them. Keep time syncing on (Windows Time, or `systemd-timesyncd` / `chrony` on Ubuntu).
+- **The server must reach the storage over https** (port 443 out).
+- **Uploads still pass through the server.** The upload limits above still apply, and the server needs room in its
+  temporary folder for one upload at a time.
+- **Recordings pass through the server too.** A recording fetched from the media server is written to the server's
+  disk first, then sent to the cloud storage and removed. Keep room for the longest service (about 2 GB for 90 minutes
+  at 3 Mbps). If the storage refuses it, the recording stays on the server, and the sermon says why.
+- **Moving files.** Files already kept stay where they are when the choice changes. "Move files" in the same screen
+  moves them either way, one by one, after the person's screen has its answer; leave the cloud details in place while
+  any file is still there.
+- **Backups.** Files in the cloud storage are not in the server's backup. Turn on the storage's own versioning or
+  backup if the church wants a copy.
+

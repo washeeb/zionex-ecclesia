@@ -213,3 +213,45 @@ describe('own media server and live cast', () => {
     await waitFor(() => expect(sent.some((r) => r.method === 'POST' && r.path === `/api/sermons/${SID}/fetch-recording`)).toBe(true))
   })
 })
+
+describe('file storage', () => {
+  const labels = { endpoint: 'Service address (empty for Amazon S3)', region: 'Region', bucket: 'Bucket', key: 'Access key ID', secret: 'Secret access key' }
+  const storage = (over: object = {}) => ({ file_storage: 'server', ready: false, note: null, labels, plain: ['endpoint', 'region', 'bucket', 'key'],
+    files: { server: { files: 2, bytes: 52428800 }, cloud: { files: 0, bytes: 0 } }, keys: {}, ...over })
+
+  it('chooses the cloud storage, saves its details and checks it', async () => {
+    window.history.replaceState({}, '', '/app/live')
+    sessionStorage.clear()
+    const sent = server({ ...base, 'GET /api/media/options': [200, { ...options, storage: storage() }], 'GET /api/live': [200, { rows: [] }],
+      'PUT /api/media/file-storage': [200, { ok: true }], 'POST /api/media/file-storage/check': [200, { message: 'The cloud storage works: a test file was written.' }] })
+    render(<App />)
+    fireEvent.click(await screen.findByText('File storage…', { selector: 'button' }))
+    expect(await screen.findByText(/On this server: 2 files \(50 MB\)/)).toBeTruthy()
+    expect(screen.queryByLabelText(/^Bucket/)).toBeNull() // the details appear once the cloud is chosen
+    fireEvent.click(screen.getByLabelText("In the church's cloud storage"))
+    fireEvent.change(await screen.findByLabelText(/^Service address/), { target: { value: 'https://acc.r2.cloudflarestorage.com' } })
+    fireEvent.change(screen.getByLabelText(/^Region/), { target: { value: 'auto' } })
+    fireEvent.change(screen.getByLabelText(/^Bucket/), { target: { value: 'grace-media' } })
+    fireEvent.change(screen.getByLabelText(/^Access key ID/), { target: { value: 'AKID' } })
+    fireEvent.change(screen.getByLabelText(/^Secret access key/), { target: { value: 's3cret' } })
+    expect((screen.getByLabelText(/^Secret access key/) as HTMLInputElement).type).toBe('password')
+    fireEvent.click(screen.getByText('Save and check', { selector: 'button' }))
+    expect(await screen.findByText('The cloud storage works: a test file was written.')).toBeTruthy()
+    expect(sent.find((r) => r.method === 'PUT' && r.path === '/api/media/file-storage')!.body).toEqual({ file_storage: 'cloud',
+      keys: { endpoint: 'https://acc.r2.cloudflarestorage.com', region: 'auto', bucket: 'grace-media', key: 'AKID', secret: 's3cret' } })
+  })
+
+  it('moves the files on this server to the cloud storage once it is chosen', async () => {
+    window.history.replaceState({}, '', '/app/live')
+    sessionStorage.clear()
+    const ready = storage({ file_storage: 'cloud', ready: true, keys: { region: { set: true, value: 'auto' }, bucket: { set: true, value: 'grace-media' },
+      key: { set: true, value: 'AKID' }, secret: { set: true, value: null } } })
+    const sent = server({ ...base, 'GET /api/media/options': [200, { ...options, storage: ready }], 'GET /api/live': [200, { rows: [] }],
+      'POST /api/media/file-storage/move': [200, { ok: true }] })
+    render(<App />)
+    fireEvent.click(await screen.findByText('File storage…', { selector: 'button' }))
+    expect(await screen.findByPlaceholderText('••••••••')).toBeTruthy() // the saved secret is not shown back
+    fireEvent.click(await screen.findByText('Move 2 files (50 MB) to the cloud storage', { selector: 'button' }))
+    await waitFor(() => expect(sent.some((r) => r.method === 'POST' && r.path === '/api/media/file-storage/move')).toBe(true))
+  })
+})

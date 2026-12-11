@@ -13,11 +13,11 @@ class Sermon extends Model
 
     protected $guarded = ['id', 'version'];
 
-    protected $attributes = ['version' => 1, 'is_published' => false];
+    protected $attributes = ['version' => 1, 'is_published' => false, 'recording_in_cloud' => false];
 
     protected function casts(): array
     {
-        return ['preached_on' => 'date:Y-m-d', 'is_published' => 'boolean', 'published_at' => 'datetime'];
+        return ['preached_on' => 'date:Y-m-d', 'is_published' => 'boolean', 'published_at' => 'datetime', 'recording_in_cloud' => 'boolean'];
     }
 
     public function unit(): BelongsTo
