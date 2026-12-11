@@ -132,6 +132,8 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
+    What the server needs is collected part by part in `docs/install-requirements.md`; the guide and installer are
+    built from it.
 
 ## Still to settle
 

@@ -33,7 +33,7 @@ const settings = { mode: 'zoe', is_open: false, title: 'Grace Chapel Sermons', a
   subcategory: 'Christianity', explicit: false, owner_name: null, owner_email: 'p@example.test', host_feed_url: null, apple_url: null, spotify_url: null, other_url: null, has_artwork: true }
 const podcast = {
   settings, categories: { 'Religion & Spirituality': ['Christianity', 'Religion'] }, feed_url: 'http://zoe.test/podcast/feed.xml', page_url: 'http://zoe.test/podcast',
-  artwork_url: 'http://zoe.test/podcast/artwork?v=2', upload_limit_bytes: 50 * 1024 * 1024,
+  artwork_url: 'http://zoe.test/podcast/artwork?v=2', upload_limit_bytes: 50 * 1024 * 1024, upload_wanted_bytes: 200 * 1024 * 1024,
   sermons: [{ id: 's1', title: 'Grace and truth', preached_on: '2026-12-06', speaker: 'Rev. Mensah' }],
   episodes: [{ id: 'e1', title: 'Grace and truth', description: null, sermon: { id: 's1', title: 'Grace and truth' }, duration_seconds: 1834, audio_bytes: 20 * 1024 * 1024,
     season: null, episode: 1, is_published: true, published_at: '2026-12-07T10:00:00+00:00', audio_url: 'http://zoe.test/podcast/audio/e1.mp3' }],
@@ -51,6 +51,7 @@ describe('podcast', () => {
     expect(screen.getByText('30:34')).toBeTruthy()
     expect(screen.getByText('20 MB')).toBeTruthy()
     expect(screen.getByText('Shut')).toBeTruthy()
+    expect(screen.getByText('This server takes uploads up to 50 MB only')).toBeTruthy() // below Zoe's 200 MB
   })
 
   it('refuses a file larger than the server takes, before sending it', async () => {

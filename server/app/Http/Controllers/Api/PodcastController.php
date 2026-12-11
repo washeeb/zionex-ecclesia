@@ -26,7 +26,7 @@ final class PodcastController
                 'host_feed_url', 'apple_url', 'spotify_url', 'other_url']) + ['has_artwork' => (bool) $s->artwork_path],
             'categories' => PodcastSetting::CATEGORIES, 'feed_url' => url('/podcast/feed.xml'), 'page_url' => url('/podcast'),
             'artwork_url' => $s->artwork_path ? url('/podcast/artwork').'?v='.$s->version : null,
-            'upload_limit_bytes' => Podcast::uploadLimit(),
+            'upload_limit_bytes' => Podcast::uploadLimit(), 'upload_wanted_bytes' => Podcast::wantedLimit(),
             'sermons' => Sermon::query()->where('church_id', $me->church_id)->orderByDesc('preached_on')->limit(200)->get(['id', 'title', 'preached_on', 'speaker']),
             'episodes' => $episodes->map(fn (PodcastEpisode $e) => ['id' => $e->id, 'title' => $e->title, 'description' => $e->description,
                 'sermon' => $e->sermon ? ['id' => $e->sermon_id, 'title' => $e->sermon->title] : null, 'duration_seconds' => $e->duration_seconds,

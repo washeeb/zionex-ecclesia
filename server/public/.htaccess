@@ -1,3 +1,10 @@
+# Zoe's upload limits under Apache with mod_php (PHP-FPM reads .user.ini instead): sermon audio for the podcast.
+<IfModule mod_php.c>
+    php_value upload_max_filesize 200M
+    php_value post_max_size 210M
+    php_value max_input_time 600
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

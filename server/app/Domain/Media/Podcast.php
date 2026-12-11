@@ -31,6 +31,18 @@ final class Podcast
     /** The largest upload this server takes, in bytes: Zoe's own limit or PHP's, whichever is smaller. */
     public static function uploadLimit(): int
     {
+        return (int) min(array_filter([self::wantedLimit(), self::serverLimit()], fn ($n) => $n > 0));
+    }
+
+    /** Zoe's own limit (PODCAST_MAX_MB). */
+    public static function wantedLimit(): int
+    {
+        return (int) config('zoe.podcast_max_mb') * 1024 * 1024;
+    }
+
+    /** What PHP on this server takes (0 when it sets no limit). */
+    public static function serverLimit(): int
+    {
         $bytes = function (string $v): int {
             $v = trim($v);
             $n = (int) $v;
@@ -39,10 +51,9 @@ final class Podcast
                 'g' => $n * 1024 ** 3, 'm' => $n * 1024 ** 2, 'k' => $n * 1024, default => $n
             };
         };
-        $limits = array_filter([config('zoe.podcast_max_mb') * 1024 * 1024, $bytes((string) ini_get('upload_max_filesize')), $bytes((string) ini_get('post_max_size'))],
-            fn ($n) => $n > 0);
+        $limits = array_filter([$bytes((string) ini_get('upload_max_filesize')), $bytes((string) ini_get('post_max_size'))], fn ($n) => $n > 0);
 
-        return (int) min($limits);
+        return $limits ? (int) min($limits) : 0;
     }
 
     public function mayRun(User $me): bool

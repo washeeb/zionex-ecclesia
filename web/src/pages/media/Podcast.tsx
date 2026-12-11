@@ -1,4 +1,4 @@
-import { Badge, Button, Checkbox, Field, Input, Radio, RadioGroup, Select, Textarea } from '@fluentui/react-components'
+import { Badge, Button, Checkbox, Field, Input, MessageBar, MessageBarBody, MessageBarTitle, Radio, RadioGroup, Select, Textarea } from '@fluentui/react-components'
 import { AddRegular } from '@fluentui/react-icons'
 import { Card, DataTable, useLoad, type Column } from '@washeeb/zionex-office-ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -17,7 +17,7 @@ type Episode = {
   season: number | null; episode: number | null; is_published: boolean; published_at: string | null; audio_url: string
 }
 type PodcastData = {
-  settings: Settings; categories: Record<string, string[]>; feed_url: string; page_url: string; artwork_url: string | null; upload_limit_bytes: number
+  settings: Settings; categories: Record<string, string[]>; feed_url: string; page_url: string; artwork_url: string | null; upload_limit_bytes: number; upload_wanted_bytes: number
   sermons: { id: string; title: string; preached_on: string; speaker: string }[]; episodes: Episode[]
 }
 
@@ -171,6 +171,12 @@ export function PodcastPage() {
           <Button onClick={() => setDialog('settings')}>The podcast…</Button>
         </div>} />
       <ErrorBar error={error} />
+      {p && s?.mode === 'zoe' && p.upload_limit_bytes < p.upload_wanted_bytes && <MessageBar intent="warning"><MessageBarBody>
+        <MessageBarTitle>This server takes uploads up to {mb(p.upload_limit_bytes)} only</MessageBarTitle>
+        Zoe is set for {mb(p.upload_wanted_bytes)}, and a sermon is often 30 to 60 MB. Ask whoever looks after the server to raise PHP's
+        upload_max_filesize and post_max_size (and the web server's upload limit, such as nginx client_max_body_size) to at least {mb(p.upload_wanted_bytes)}.
+        Zoe sets them itself where PHP runs through PHP-FPM or Apache; this server does not take that.
+      </MessageBarBody></MessageBar>}
       {p && s && <Card title={s.title || 'Not set up yet'}>
         <div style={{ display: 'grid', gap: 6 }}>
           <div className={ui.row}>

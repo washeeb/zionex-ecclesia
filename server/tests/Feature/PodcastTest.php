@@ -41,7 +41,7 @@ it('keeps episodes, writes the feed Apple and Spotify read, and serves the audio
     $this->actingAs($owner)->post('/api/podcast/artwork', ['artwork' => UploadedFile::fake()->image('a.png', 1400, 1400)], ['Accept' => 'application/json'])->assertOk();
     $this->actingAs($owner)->putJson('/api/podcast/settings', ['subcategory' => 'Cooking'] + $settings)->assertStatus(422);
     $this->actingAs($owner)->putJson('/api/podcast/settings', $settings)->assertOk();
-    $this->actingAs($owner)->getJson('/api/podcast')->assertJsonPath('settings.has_artwork', true)->assertJsonCount(2, 'episodes')
+    $this->actingAs($owner)->getJson('/api/podcast')->assertJsonPath('settings.has_artwork', true)->assertJsonPath('upload_wanted_bytes', 200 * 1024 * 1024)->assertJsonCount(2, 'episodes')
         ->assertJsonPath('feed_url', url('/podcast/feed.xml'));
 
     auth()->logout();
