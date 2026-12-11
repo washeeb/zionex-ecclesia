@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use Throwable;
+use ZionEX\Platform\Support\Words;
 
 /**
  * The church's own media server (part 10d): MediaMTX next to Zoe. The streaming software sends RTMP to it; it asks
@@ -46,7 +47,7 @@ final class OwnServer extends StreamProvider
         $r = $this->ok(fn () => $this->own()->get(rtrim($this->keys['api_url'], '/').'/v3/paths/list'), 'checking it');
         $n = (int) ($r->json('itemCount') ?? count((array) $r->json('items')));
 
-        return "The media server answered: {$n} ".($n === 1 ? 'stream' : 'streams').' coming in now.';
+        return 'The media server answered: '.Words::count($n, 'stream').' coming in now.';
     }
 
     /**

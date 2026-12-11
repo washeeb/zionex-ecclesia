@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "521a1bc741ebec94c5259854b6d1b1be",
+    "content-hash": "bd9ae0464b4c7d8ae2c274f6d7a98e42",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -7814,16 +7814,16 @@
         },
         {
             "name": "synclytics/zionex-platform",
-            "version": "v0.3.0",
+            "version": "v0.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/washeeb/zionex-platform.git",
-                "reference": "18ee89ba9003698eef6b1a9594983cdf364f8022"
+                "reference": "3f876a23ffbf1d7de6970002dbeac8432f5ae2f9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/18ee89ba9003698eef6b1a9594983cdf364f8022",
-                "reference": "18ee89ba9003698eef6b1a9594983cdf364f8022",
+                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/3f876a23ffbf1d7de6970002dbeac8432f5ae2f9",
+                "reference": "3f876a23ffbf1d7de6970002dbeac8432f5ae2f9",
                 "shasum": ""
             },
             "require": {
@@ -7868,10 +7868,10 @@
             ],
             "description": "ZionEX Platform: the parts every ZionEX app shares (licensing, audit trail and outbox).",
             "support": {
-                "source": "https://github.com/washeeb/zionex-platform/tree/v0.3.0",
+                "source": "https://github.com/washeeb/zionex-platform/tree/v0.6.0",
                 "issues": "https://github.com/washeeb/zionex-platform/issues"
             },
-            "time": "2026-12-08T13:04:47+00:00"
+            "time": "2026-12-11T14:14:14+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",

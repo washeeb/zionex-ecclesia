@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Audit\Recorder;
+use ZionEX\Platform\Support\Words;
 
 /**
  * Where podcast audio and recordings live (part 10): on this server, or in the church's own cloud storage (Amazon S3
@@ -187,7 +188,7 @@ final class MediaFiles
                 $done++;
                 $this->note($churchId, 'Moving files: '.$done.' of '.$files->count().' moved to '.$where.'.');
             }
-            $this->note($churchId, $done === 0 ? null : 'Moved '.$done.' '.Str::plural('file', $done).' to '.$where.'.');
+            $this->note($churchId, $done === 0 ? null : 'Moved '.Words::count($done, 'file').' to '.$where.'.');
         } finally {
             $lock->release();
         }

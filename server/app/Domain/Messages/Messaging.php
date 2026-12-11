@@ -28,6 +28,7 @@ use Illuminate\Support\Str;
 use Throwable;
 use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Audit\Recorder;
+use ZionEX\Platform\Support\Words;
 
 /**
  * Messages to members (part 6a): SMS through the church's provider (Hubtel, Arkesel, mNotify or Twilio) and e-mail
@@ -216,7 +217,7 @@ final class Messaging
             ...Department::query()->whereIn('id', $a['departments'])->orderBy('name')->pluck('name')->all(),
         ];
         if ($a['members']) {
-            $who[] = count($a['members']) === 1 ? '1 person' : count($a['members']).' people';
+            $who[] = Words::count(count($a['members']), 'person', 'people');
         }
         $label = $who === [] ? "Everyone at {$from->name}" : implode(', ', $who);
         $stages = JourneyStage::query()->whereIn('id', $a['stages'])->orderBy('position')->pluck('name')->all();
