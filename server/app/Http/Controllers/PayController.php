@@ -153,7 +153,8 @@ final class PayController
         return response()->json(['ok' => true]);
     }
 
-    private function notifyUrl(): string
+    /** Where the provider sends its notices (also used by the member app, part 11b). */
+    public static function notifyUrl(): string
     {
         $provider = PaymentSetting::query()->value('provider') ?? 'none';
 

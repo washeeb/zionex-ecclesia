@@ -147,7 +147,8 @@ final class Giving
      */
     public function recordOnline(OnlinePayment $p): Gift
     {
-        $gift = new Gift(['church_id' => $p->church_id, 'unit_id' => $p->unit_id, 'member_id' => null, 'giver_name' => $p->name, 'fund_id' => $p->fund_id,
+        // From the member app (part 11b) the gift lands on the member's record.
+        $gift = new Gift(['church_id' => $p->church_id, 'unit_id' => $p->unit_id, 'member_id' => $p->member_id, 'giver_name' => $p->name, 'fund_id' => $p->fund_id,
             'amount_minor' => $p->amount_minor, 'currency' => $p->currency, 'method' => 'online', 'reference' => mb_substr($p->provider_ref ?? $p->reference, 0, 60),
             'given_on' => today()->toDateString(), 'note' => 'Paid online ('.$p->reference.')', 'recorded_by' => null, 'project_id' => $p->project_id]);
         if ($gift->giver_name) {

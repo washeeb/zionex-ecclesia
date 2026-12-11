@@ -107,4 +107,56 @@ describe('member app', () => {
     await waitFor(() => expect(sent.find((s) => s.method === 'POST')?.body).toEqual({ member_id: 'm1', details: { phone: '0207776666' } }))
     expect(await screen.findByText('Sent to the church office.')).toBeTruthy()
   })
+
+  it('takes a gift to the provider\'s page and shows the member\'s own giving', async () => {
+    window.history.replaceState({}, '', '/my/give')
+    const sent = server({
+      'GET /my-api/info': [200, info],
+      'GET /my-api/auth/me': [200, kofi],
+      'GET /my-api/giving': [200, { open: true, currency: 'GHS', provider: 'Paystack', needs_email: false, funds: [{ id: 'f1', name: 'Tithe' }, { id: 'f2', name: 'Offering' }],
+        projects: [], gifts: [{ id: 'g1', given_on: '2026-12-06', fund: 'Tithe', amount_minor: 2000, currency: 'GHS', receipt_no: 'GCI-GR000001', method: 'cash' }],
+        this_year_minor: 2000 }],
+      'POST /my-api/give': [201, { checkout_url: 'https://checkout.paystack.com/abc', reference: 'GCI-ABC' }],
+    })
+    render(<MyApp />)
+    expect(await screen.findByText('Receipt GCI-GR000001')).toBeTruthy()
+    expect(screen.getAllByText('GHS 20.00').length).toBeGreaterThan(0)
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '1,250.5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to pay' }))
+    await waitFor(() => expect(sent.find((s) => s.method === 'POST')?.body).toEqual({ fund_id: 'f1', amount_minor: 125050, project_id: null, email: null }))
+  })
+
+  it('says how a payment went when the member comes back from the provider', async () => {
+    window.history.replaceState({}, '', '/my/payment?ref=GCI-ABC')
+    server({
+      'GET /my-api/info': [200, info],
+      'GET /my-api/auth/me': [200, kofi],
+      'GET /my-api/payments/GCI-ABC': [200, { status: 'paid', purpose: 'gift', amount_minor: 5000, currency: 'GHS', what: 'Tithe', receipt_no: 'GCI-GR000002', reference: 'GCI-ABC' }],
+    })
+    render(<MyApp />)
+    expect(await screen.findByText(/Your Tithe of GHS 50.00 has been received/)).toBeTruthy()
+    expect(screen.getByText(/Receipt number GCI-GR000002/)).toBeTruthy()
+  })
+
+  it('registers for an event and shows the door code and what is still to pay', async () => {
+    window.history.replaceState({}, '', '/my/events')
+    let registered = false
+    const camp = { id: 'e1', title: 'Youth camp', description: null, venue: 'Church hall', starts_at: '2026-12-20T09:00:00Z', ends_at: null, place: 'Lamashegu Assembly',
+      registration: true, seats_left: 8, waitlist: false, tickets: [{ id: 't1', name: 'Free', price_minor: 0, currency: 'GHS', left: null },
+        { id: 't2', name: 'With meals', price_minor: 5000, currency: 'GHS', left: null }] }
+    const sent = server({
+      'GET /my-api/info': [200, info],
+      'GET /my-api/auth/me': [200, kofi],
+      'GET /my-api/events': () => [200, { pay_online: true, events: [{ ...camp, mine: registered ? { id: 'r1', status: 'confirmed', code: 'K7Q2', seats: 2, ticket: 'With meals',
+        amount_minor: 10000, currency: 'GHS', paid: false, needs_payment: true, receipt_no: null, reference: 'GCI-E0001' } : null }] }],
+      'POST /my-api/events/e1/register': () => { registered = true; return [201, { id: 'r1' }] },
+    })
+    render(<MyApp />)
+    fireEvent.change(await screen.findByLabelText('Ticket'), { target: { value: 't2' } })
+    fireEvent.change(screen.getByLabelText('Seats'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Register, GHS 100.00' }))
+    expect(await screen.findByText('K7Q2')).toBeTruthy()
+    expect(sent.find((s) => s.method === 'POST')?.body).toEqual({ ticket_id: 't2', seats: 2 })
+    expect(screen.getByRole('button', { name: 'Pay GHS 100.00 now' })).toBeTruthy()
+  })
 })

@@ -12,6 +12,7 @@ use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\EventRegistration;
 use App\Models\GivingFund;
+use App\Models\Member;
 use App\Models\OnlinePayment;
 use App\Models\PaymentSetting;
 use App\Models\User;
@@ -122,7 +123,8 @@ final class OnlinePayments
             }
         }
 
-        return $this->start($church, ['purpose' => 'gift', 'unit_id' => $unit->id, 'fund_id' => $fund->id, 'amount_minor' => $amount, 'project_id' => $project?->id],
+        return $this->start($church, ['purpose' => 'gift', 'unit_id' => $unit->id, 'fund_id' => $fund->id, 'amount_minor' => $amount, 'project_id' => $project?->id,
+            'member_id' => $this->memberOf($church, $d)],
             $d, mb_substr(($project ? "{$project->name} · " : '')."{$fund->name} · {$church->name}", 0, 120), $returnUrl, $notifyUrl);
     }
 
@@ -135,8 +137,20 @@ final class OnlinePayments
         }
         $d += ['name' => $r->personName(), 'phone' => $r->phone, 'email' => $r->email];
 
-        return $this->start($church, ['purpose' => 'event', 'registration_id' => $r->id, 'unit_id' => $r->event?->unit_id, 'amount_minor' => $r->amount_minor],
+        return $this->start($church, ['purpose' => 'event', 'registration_id' => $r->id, 'unit_id' => $r->event?->unit_id, 'amount_minor' => $r->amount_minor,
+            'member_id' => $this->memberOf($church, $d)],
             $d, mb_substr("{$r->event?->title} · {$church->name}", 0, 120), $returnUrl, $notifyUrl);
+    }
+
+    /** The member giving or paying in the member app (part 11b), passed by the server, never by the payer's form. */
+    private function memberOf(Church $church, array $d): ?string
+    {
+        $member = isset($d['member']) && $d['member'] instanceof Member ? $d['member'] : null;
+        if ($member && ($member->church_id !== $church->id || $member->status !== 'active')) {
+            throw new PaymentException('Your church record is closed, so you cannot give here. Speak to the church office.');
+        }
+
+        return $member?->id;
     }
 
     /** @param array<string, mixed> $row @param array<string, mixed> $who */

@@ -18,3 +18,25 @@ export type Profile = {
 export type SignInStep = { step: 'signed_in' } | { step: 'choose'; people: { id: string; name: string }[] }
 
 export type MemberPasskey = { id: number; name: string; last_used_at: string | null; created_at: string }
+
+export type Giving = {
+  open: boolean; currency: string; provider: string | null; needs_email: boolean
+  funds: { id: string; name: string }[]; projects: { id: string; name: string }[]
+  gifts: { id: string; given_on: string; fund: string | null; amount_minor: number; currency: string; receipt_no: string | null; method: string }[]
+  this_year_minor: number
+}
+
+export type MyRegistration = {
+  id: string; status: 'confirmed' | 'waiting' | 'cancelled'; code: string | null; seats: number; ticket: string | null; amount_minor: number; currency: string
+  paid: boolean; needs_payment: boolean; receipt_no: string | null; reference: string
+}
+
+export type MemberEvent = {
+  id: string; title: string; description: string | null; venue: string | null; starts_at: string; ends_at: string | null; place: string | null
+  registration: boolean; seats_left: number | null; waitlist: boolean
+  tickets: { id: string; name: string; price_minor: number; currency: string; left: number | null }[]
+  mine: MyRegistration | null
+}
+
+export type Payment = { status: 'pending' | 'paid' | 'failed' | 'mismatch' | 'expired'; purpose: 'gift' | 'event'; amount_minor: number; currency: string
+  what: string | null; receipt_no: string | null; reference: string }

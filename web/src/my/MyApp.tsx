@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, get } from '../api'
 import { ZOE } from '../brand'
 import { ErrorBar } from '../components/ui'
+import { EventsPage } from './Events'
 import { Frame, useCard } from './Frame'
+import { GivePage, PaymentPage } from './Give'
 import { go, usePath } from './nav'
 import { ProfilePage, loadProfile } from './Profile'
 import { currentSubscription, pushSupported, registerWorker } from './push'
@@ -98,6 +100,9 @@ function Screens({ dark }: { dark: boolean }) {
   return (
     <Frame info={info} path={path}>
       {path === '/profile' ? <ProfileScreen />
+        : path === '/give' ? <GivePage />
+        : path === '/payment' ? <PaymentPage />
+        : path === '/events' ? <EventsPage />
         : path === '/settings' ? <SettingsPage me={me} onChanged={() => void refresh()} onSignOut={() => { go('/'); setMe(null) }} />
         : <Home me={me} onChanged={() => void refresh()} />}
     </Frame>
