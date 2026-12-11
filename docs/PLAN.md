@@ -131,8 +131,10 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       checks every stream key and viewer, and fetches each recording kept as a sermon). The live cast (owner's
       request): live audio from an Icecast or Shoutcast address on a `/listen` page, on the watch page and in the podcast
       feed as live items (Podcasting 2.0), for each live service marked as a live cast.
-    - Still open in part 10: the church's own cloud storage for podcast audio and recordings (needs the S3 driver
-      package; the owner's OK is needed to add it).
+    - Cloud storage (built, owner's OK for the S3 driver package): podcast audio and recordings kept in the church's
+      own Amazon S3 or S3-compatible storage (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, MinIO), chosen
+      in Media → File storage. Zoe's addresses stay the same and answer with a time-limited link; files can be moved
+      either way. Podcast artwork stays on the server.
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.

@@ -13,11 +13,11 @@ class PodcastEpisode extends Model
 
     protected $guarded = ['id', 'version'];
 
-    protected $attributes = ['version' => 1, 'is_published' => false];
+    protected $attributes = ['version' => 1, 'is_published' => false, 'audio_in_cloud' => false];
 
     protected function casts(): array
     {
-        return ['is_published' => 'boolean', 'published_at' => 'datetime', 'audio_bytes' => 'integer', 'duration_seconds' => 'integer'];
+        return ['is_published' => 'boolean', 'published_at' => 'datetime', 'audio_bytes' => 'integer', 'duration_seconds' => 'integer', 'audio_in_cloud' => 'boolean'];
     }
 
     public function sermon(): BelongsTo

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Media\Media;
 use App\Domain\Media\MediaException;
+use App\Domain\Media\MediaFiles;
 use App\Domain\Media\Player;
 use App\Models\ChurchUnit;
 use App\Models\LiveStream;
@@ -16,7 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Sermons, series, live services and the public pages' settings (part 10a, paid extra `media`). */
 final class MediaController
@@ -24,7 +25,7 @@ final class MediaController
     use Concerns;
 
     /** What the screens need: places the person runs media for, series, providers, the settings. */
-    public function options(Request $request, Media $media, Authorizer $authz): JsonResponse
+    public function options(Request $request, Media $media, MediaFiles $files, Authorizer $authz): JsonResponse
     {
         $me = $this->me($request);
         $reach = $authz->reach($me, 'media.manage');
@@ -41,6 +42,7 @@ final class MediaController
             'listen_page' => url('/listen'),
             'can_wide' => $authz->allows($me, 'media.manage'), 'public_url' => url('/watch'),
             'stream' => self::streamSettings($s, $authz->allows($me, 'media.manage')),
+            'storage' => $authz->allows($me, 'media.manage') ? self::storageSettings($s, $files) : null,
         ]);
     }
 
@@ -200,12 +202,43 @@ final class MediaController
     }
 
     /** A recording fetched from the church's own media server, for staff (published or not), with byte ranges. */
-    public function sermonVideo(Request $request, Media $media, string $id): BinaryFileResponse
+    public function sermonVideo(Request $request, Media $media, MediaFiles $files, string $id): Response
     {
         $s = $media->sermons($this->me($request))->findOrFail($id);
-        abort_unless($s->recording_path && Storage::disk('media')->exists($s->recording_path), 404);
+        abort_unless((bool) $s->recording_path, 404);
 
-        return response()->file(Storage::disk('media')->path($s->recording_path), ['Content-Type' => 'video/mp4', 'Accept-Ranges' => 'bytes', 'Cache-Control' => 'private, max-age=3600']);
+        return $files->serve($s->church_id, $s->recording_in_cloud, 'media', $s->recording_path, 'video/mp4', 'private, max-age=3600');
+    }
+
+    /** Where podcast audio and recordings go, the cloud storage's details (secrets only say whether they are filled in). */
+    private static function storageSettings(MediaSetting $s, MediaFiles $files): array
+    {
+        $keys = (array) ($s->cloud_credentials ?? []);
+
+        return ['file_storage' => $s->file_storage, 'ready' => $s->cloudReady(), 'note' => $s->storage_note, 'labels' => MediaSetting::CLOUD_KEYS,
+            'plain' => MediaSetting::CLOUD_PLAIN, 'files' => $files->summary($s->church_id),
+            'keys' => collect(MediaSetting::CLOUD_KEYS)->mapWithKeys(fn ($label, $k) => [$k => [
+                'set' => filled($keys[$k] ?? null), 'value' => in_array($k, MediaSetting::CLOUD_PLAIN, true) ? ($keys[$k] ?? null) : null]])->all()];
+    }
+
+    public function saveFileStorage(Request $request, MediaFiles $files): JsonResponse
+    {
+        $files->saveStorage($this->me($request), $request->validate(['file_storage' => 'required|in:server,cloud', 'keys' => 'nullable|array',
+            'keys.*' => 'nullable|string|max:500']));
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function checkFileStorage(Request $request, MediaFiles $files): JsonResponse
+    {
+        return response()->json(['message' => $files->checkStorage($this->me($request))]);
+    }
+
+    public function moveFiles(Request $request, MediaFiles $files): JsonResponse
+    {
+        $files->moveFiles($this->me($request));
+
+        return response()->json(['ok' => true]);
     }
 
     public function fetchAgain(Request $request, Media $media, string $id): JsonResponse

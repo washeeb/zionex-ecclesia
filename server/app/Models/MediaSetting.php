@@ -26,7 +26,14 @@ class MediaSetting extends Model
     /** Keys that are not secrets: shown back so they can be checked. */
     public const PLAIN = ['account_id', 'token_id', 'client_id', 'hls_url', 'rtmp_url', 'playback_url', 'api_url'];
 
-    protected $hidden = ['credentials'];
+    /** The church's own cloud storage (Amazon S3 or S3-compatible): what to fill in, with labels. */
+    public const CLOUD_KEYS = ['endpoint' => 'Service address (empty for Amazon S3)', 'region' => 'Region', 'bucket' => 'Bucket',
+        'key' => 'Access key ID', 'secret' => 'Secret access key'];
+
+    /** Cloud keys that are not secrets: shown back so they can be checked. */
+    public const CLOUD_PLAIN = ['endpoint', 'region', 'bucket', 'key'];
+
+    protected $hidden = ['credentials', 'cloud_credentials'];
 
     protected $primaryKey = 'church_id';
 
@@ -36,16 +43,24 @@ class MediaSetting extends Model
 
     protected $guarded = ['version'];
 
-    protected $attributes = ['version' => 1, 'public_pages' => false, 'youtube_privacy' => 'public', 'listen_type' => 'audio/mpeg'];
+    protected $attributes = ['version' => 1, 'public_pages' => false, 'youtube_privacy' => 'public', 'listen_type' => 'audio/mpeg', 'file_storage' => 'server'];
 
     protected function casts(): array
     {
-        return ['public_pages' => 'boolean', 'credentials' => 'encrypted:array'];
+        return ['public_pages' => 'boolean', 'credentials' => 'encrypted:array', 'cloud_credentials' => 'encrypted:array'];
     }
 
     public function auditRedacted(): array
     {
-        return ['credentials'];
+        return ['credentials', 'cloud_credentials'];
+    }
+
+    /** Bucket, region and both keys filled in (the address only for services other than Amazon S3). */
+    public function cloudReady(): bool
+    {
+        $c = (array) ($this->cloud_credentials ?? []);
+
+        return collect(['region', 'bucket', 'key', 'secret'])->every(fn ($k) => filled($c[$k] ?? null));
     }
 
     /** The church's own media server's player address, when that is the provider. */

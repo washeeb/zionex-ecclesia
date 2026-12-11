@@ -29,7 +29,7 @@ use ZionEX\Platform\Audit\Recorder;
  */
 final class Media
 {
-    public function __construct(private readonly Recorder $recorder, private readonly Authorizer $authz) {}
+    public function __construct(private readonly Recorder $recorder, private readonly Authorizer $authz, private readonly MediaFiles $files) {}
 
     public static function on(): bool
     {
@@ -463,7 +463,8 @@ final class Media
             }
             $bytes = $p->download((string) $s->video_ref, $disk->path($file.'.part'));
             rename($disk->path($file.'.part'), $disk->path($file));
-            $s->fill(['recording_path' => $file, 'recording_bytes' => $bytes, 'recording_note' => null]);
+            $s->fill(['recording_path' => $file, 'recording_bytes' => $bytes, 'recording_note' => null, 'recording_in_cloud' => false]);
+            $this->intoCloud($s, $file);
         } catch (MediaException $e) {
             $s->recording_note = mb_substr($e->getMessage(), 0, 255);
         }
@@ -471,6 +472,24 @@ final class Media
     }
 
     // ---- Helpers --------------------------------------------------------------------------------------------------
+
+    /** When new files go to the cloud storage, a fetched recording goes there too; if it is refused, it stays here. */
+    private function intoCloud(Sermon $s, string $file): void
+    {
+        $settings = $this->settings($s->church_id);
+        if ($settings->file_storage !== 'cloud') {
+            return;
+        }
+        try {
+            $this->files->toCloud($settings, 'media', $file);
+        } catch (MediaException $e) {
+            $s->recording_note = mb_substr('Kept on this server: '.$e->getMessage(), 0, 255);
+
+            return;
+        }
+        $s->recording_in_cloud = true;
+        Storage::disk('media')->delete($file);
+    }
 
     /**
      * The media server's addresses: viewers' browsers open the player address, so it must be https (the church's pages
