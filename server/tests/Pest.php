@@ -5,6 +5,7 @@ use App\Domain\Giving\Finance;
 use App\Domain\Giving\Giving;
 use App\Domain\Licensing\Licence;
 use App\Domain\Members\Members;
+use App\Domain\Messages\Messaging;
 use App\Domain\Staff\StaffService;
 use App\Models\Church;
 use App\Models\FinanceCategory;
@@ -12,6 +13,8 @@ use App\Models\GivingFund;
 use App\Models\JourneyStage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 use ZionEX\Platform\Audit\Actor;
@@ -122,4 +125,47 @@ final class FakeCodeSender implements CodeSender
 
         return 'e-mail o…@example.test';
     }
+}
+
+// The member app (part 11).
+
+/** A church licensed for the member app, with SMS set up and members at Lamashegu. Returns [owner, lamashegu, add(name, phone, email, household)]. */
+function memberAppChurch(array $features = ['member_app'], bool $sms = true): array
+{
+    [, $owner, , $lamashegu] = churchWithAssemblies(['features' => $features]);
+    if ($sms) {
+        app(Messaging::class)->saveSettings($owner, ['sms_provider' => 'arkesel', 'sms_sender' => 'Grace', 'keys' => ['api_key' => 'ark-key-1234'],
+            'country_code' => '233', 'audience_rule' => 'not_refused']);
+    }
+    $add = fn (string $first, ?string $phone = null, ?string $email = null, ?array $household = null) => app(Members::class)->add($owner, $lamashegu,
+        ['first_name' => $first, 'last_name' => 'Mensah', 'phone' => $phone, 'email' => $email], stage('member'), $household);
+
+    return [$owner, $lamashegu, $add];
+}
+
+/** Fake the SMS provider; returns the texts sent, newest last. */
+function smsInbox(): ArrayObject
+{
+    $sent = new ArrayObject;
+    Http::fake(['sms.arkesel.com/api/v2/sms/send' => function (HttpRequest $r) use ($sent) {
+        $sent[] = ['to' => $r['recipients'][0], 'text' => $r['message']];
+
+        return Http::response(['status' => 'success', 'data' => [['recipient' => $r['recipients'][0], 'id' => 'id-1']]]);
+    }]);
+
+    return $sent;
+}
+
+/** As the next request on a real server: nothing remembered in this process but the session (guards, users). */
+function nextRequest(): void
+{
+    config(['auth.defaults.guard' => 'web']);
+    app('auth')->forgetGuards();
+}
+
+function codeIn(string $text): string
+{
+    preg_match('/\b(\d{6})\b/', $text, $m);
+
+    return $m[1];
 }

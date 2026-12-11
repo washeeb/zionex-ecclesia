@@ -1,58 +1,13 @@
 <?php
 
-use App\Domain\Members\Members;
-use App\Domain\Messages\Messaging;
 use App\Mail\MemberSignInLink;
 use App\Models\Member;
 use App\Models\MemberAccount;
-use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 
 // Part 11a: members sign in to the member app (owner 2026-12-11): a code by SMS, a link by e-mail, a password, a
 // passkey; anyone on the register; apart from staff.
-
-/** A church licensed for the member app, with SMS set up and members at Lamashegu. Returns [owner, lamashegu, add(name, phone, email)]. */
-function memberAppChurch(array $features = ['member_app'], bool $sms = true): array
-{
-    [, $owner, , $lamashegu] = churchWithAssemblies(['features' => $features]);
-    if ($sms) {
-        app(Messaging::class)->saveSettings($owner, ['sms_provider' => 'arkesel', 'sms_sender' => 'Grace', 'keys' => ['api_key' => 'ark-key-1234'],
-            'country_code' => '233', 'audience_rule' => 'not_refused']);
-    }
-    $add = fn (string $first, ?string $phone = null, ?string $email = null) => app(Members::class)->add($owner, $lamashegu,
-        ['first_name' => $first, 'last_name' => 'Mensah', 'phone' => $phone, 'email' => $email], stage('member'));
-
-    return [$owner, $lamashegu, $add];
-}
-
-/** Fake the SMS provider; returns the texts sent, newest last. */
-function smsInbox(): ArrayObject
-{
-    $sent = new ArrayObject;
-    Http::fake(['sms.arkesel.com/api/v2/sms/send' => function (HttpRequest $r) use ($sent) {
-        $sent[] = ['to' => $r['recipients'][0], 'text' => $r['message']];
-
-        return Http::response(['status' => 'success', 'data' => [['recipient' => $r['recipients'][0], 'id' => 'id-1']]]);
-    }]);
-
-    return $sent;
-}
-
-/** As the next request on a real server: nothing remembered in this process but the session (guards, users). */
-function nextRequest(): void
-{
-    config(['auth.defaults.guard' => 'web']);
-    app('auth')->forgetGuards();
-}
-
-function codeIn(string $text): string
-{
-    preg_match('/\b(\d{6})\b/', $text, $m);
-
-    return $m[1];
-}
 
 it('stays shut unless the licence names the member app', function () {
     memberAppChurch(['media']);

@@ -311,6 +311,15 @@ final class Members
             })->with('unit')->limit(5)->get();
     }
 
+    /**
+     * Check personal details the way a change to them is checked, without saving (the member app asks before the
+     * office applies them). Only the fields given are returned.
+     */
+    public function clean(array $details): array
+    {
+        return $this->details($details, false, array_keys($details));
+    }
+
     /** Members at the places where the person holds $permission (with the places under them). */
     public function visible(User $by, string $permission = 'members.view'): Builder
     {

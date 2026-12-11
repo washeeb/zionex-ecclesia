@@ -144,7 +144,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       details wait for the office's approval (audited). Order: 11a sign-in, profile and family, push notifications;
       11b giving (MoMo, card) and events with tickets; 11c prayer requests, groups, sermons and live stream.
     - 11a sign-in (built 2026-12-11, server): member accounts apart from staff; SMS code, e-mail link, password,
-      passkey; families sharing a phone choose who they are. Next: profile, family, approvals and push; then the screens.
+      passkey; families sharing a phone choose who they are.
+    - 11a profile (built 2026-12-11, server): own details and children's; changes wait for the office; phone
+      notifications (Web Push). Next: the screens (/my and the office's approvals).
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
     What the server needs is collected part by part in `docs/install-requirements.md`; the guide and installer are
     built from it.
