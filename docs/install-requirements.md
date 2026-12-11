@@ -91,3 +91,14 @@ download them from there, which spares the server's disk and internet connection
 - **Backups.** Files in the cloud storage are not in the server's backup. Turn on the storage's own versioning or
   backup if the church wants a copy.
 
+
+## The member app (part 11, paid extra)
+
+- **Https and the right address.** `APP_URL` must be the address members use (for example
+  `https://grace.example.org`): passkeys work only over https and only for that address, and the sign-in links in
+  e-mails point to it.
+- **SMS set up** (Messages → Settings) for sign-in codes by SMS. Without it members sign in with a link by e-mail or
+  their password; the app says so.
+- **The server's e-mail** (`MAIL_*`) for sign-in links.
+- **A cache that every web worker shares** (the default database or file cache is fine; not `array`): a sign-in link
+  is kept there for 15 minutes.

@@ -138,6 +138,13 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       2026-12-11: see docs/decisions/2026-12-11-s3-live-test.md.
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
+    - Owner 2026-12-11: members sign in with a code by SMS, a link by e-mail, a passkey after the first sign-in, or a
+      password they choose. Anyone on the register (member, visitor, first-timer) whose phone or e-mail is on their
+      record can sign in; a parent sees their children through the household. Changes a member makes to their own
+      details wait for the office's approval (audited). Order: 11a sign-in, profile and family, push notifications;
+      11b giving (MoMo, card) and events with tickets; 11c prayer requests, groups, sermons and live stream.
+    - 11a sign-in (built 2026-12-11, server): member accounts apart from staff; SMS code, e-mail link, password,
+      passkey; families sharing a phone choose who they are. Next: profile, family, approvals and push; then the screens.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
     What the server needs is collected part by part in `docs/install-requirements.md`; the guide and installer are
     built from it.

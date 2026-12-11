@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api;
+use App\Http\Controllers\MemberApp\MemberAccountController;
+use App\Http\Controllers\MemberApp\MemberAuthController;
 use App\Http\Controllers\OwnMediaController;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PasskeySignInController;
@@ -11,6 +13,7 @@ use App\Http\Controllers\StopLinkController;
 use App\Http\Controllers\TwoStepSetupController;
 use App\Http\Controllers\WatchController;
 use App\Http\Middleware\EnsureTwoStep;
+use App\Http\Middleware\MemberAppOpen;
 use App\Http\Middleware\SignOutWhenIdle;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +62,27 @@ Route::get('podcast', [PodcastFeedController::class, 'page'])->middleware('throt
 Route::get('podcast/feed.xml', [PodcastFeedController::class, 'feed'])->middleware('throttle:240,1');
 Route::get('podcast/artwork', [PodcastFeedController::class, 'artwork'])->middleware('throttle:240,1');
 Route::get('podcast/audio/{episode}.{ext}', [PodcastFeedController::class, 'audio'])->whereUuid('episode')->whereIn('ext', ['mp3', 'm4a'])->middleware('throttle:600,1');
+
+// The member app (part 11, paid extra): members sign in apart from staff (guard "member") and never reach /api.
+Route::prefix('my-api')->middleware(MemberAppOpen::class)->group(function () {
+    Route::post('auth/send', [MemberAuthController::class, 'send'])->middleware('throttle:10,1');
+    Route::post('auth/code', [MemberAuthController::class, 'code'])->middleware('throttle:10,1');
+    Route::post('auth/link', [MemberAuthController::class, 'link'])->middleware('throttle:10,1');
+    Route::post('auth/choose', [MemberAuthController::class, 'choose'])->middleware('throttle:10,1');
+    Route::post('auth/password', [MemberAuthController::class, 'password'])->middleware('throttle:20,1');
+    Route::get('auth/passkey/options', [MemberAuthController::class, 'passkeyOptions'])->middleware('throttle:20,1');
+    Route::post('auth/passkey', [MemberAuthController::class, 'passkey'])->middleware('throttle:10,1');
+
+    Route::middleware('auth:member')->group(function () {
+        Route::get('auth/me', [MemberAuthController::class, 'me']);
+        Route::post('auth/sign-out', [MemberAuthController::class, 'signOut']);
+        Route::put('account/password', [MemberAccountController::class, 'password'])->middleware('throttle:10,1');
+        Route::get('account/passkeys', [MemberAccountController::class, 'passkeys']);
+        Route::get('account/passkeys/options', [MemberAccountController::class, 'passkeyOptions']);
+        Route::post('account/passkeys', [MemberAccountController::class, 'addPasskey']);
+        Route::delete('account/passkeys/{id}', [MemberAccountController::class, 'removePasskey'])->whereNumber('id');
+    });
+});
 
 // Staff sign-in (JSON, session cookie). The back office (part 1c) calls these.
 Route::prefix('auth')->group(function () {

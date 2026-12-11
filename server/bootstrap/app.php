@@ -18,10 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*', 'auth/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*', 'auth/*', 'my-api/*') || $request->expectsJson(),
         );
         // A rule the person broke (structure, staff, roles) or a licence limit: a plain message, not a server error.
-        $exceptions->render(fn (DomainException $e, Request $request) => $request->is('api/*', 'auth/*')
+        $exceptions->render(fn (DomainException $e, Request $request) => $request->is('api/*', 'auth/*', 'my-api/*')
             ? response()->json(['message' => $e->getMessage()], 422) : null);
         $exceptions->render(fn (LicenseException $e, Request $request) => $request->is('api/*', 'auth/*')
             ? response()->json(['message' => $e->getMessage(), 'licence' => $e->reason], 423) : null);
