@@ -43,6 +43,10 @@ the video to.
     inside them. Put it behind the web server: for example a `live.` subdomain with its own certificate, proxied to
     `127.0.0.1:8888`.
   - Keep 9996 (playback) and 9997 (control API) closed to the outside. Zoe reaches them on 127.0.0.1.
+  - Zoe's lines turn off the servers it does not use (RTSP, WebRTC, SRT and MoQ). MediaMTX 1.22 otherwise opens MoQ
+    on every network interface (8892 and 8893), and Windows asks whether to let it through the firewall.
+  - Each line Zoe gives replaces the line with the same name in MediaMTX's own `mediamtx.yml`. They are single
+    lines in its file, so search for each name and replace it.
 - **Disk:**
   - MediaMTX records every stream (about 1.5 to 3 GB for a 90-minute service) and deletes its own copy after 30 days.
   - When staff keep a live service as a sermon, Zoe copies the recording into `storage/app/media`. That folder must

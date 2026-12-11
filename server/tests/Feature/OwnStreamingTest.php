@@ -36,7 +36,7 @@ it('sets the media server up: addresses checked, a token made, the lines for med
         ->assertOk();
     $s = $this->actingAs($owner)->getJson('/api/media/options')->assertJsonPath('stream.ready', true)->assertJsonPath('stream.keys.playback_url.value', 'http://127.0.0.1:9996')
         ->json('stream');
-    expect($s['own_config'])->toContain('authMethod: http')->toContain('authHTTPAddress: '.url('/media/own/auth'))->toContain('record: yes');
+    expect($s['own_config'])->toContain('authMethod: http')->toContain('authHTTPAddress: '.url('/media/own/auth'))->toContain('record: yes')->toContain('moq: no');
     $token = DB::table('media_settings')->value('credentials');
     expect($token)->not->toContain('127.0.0.1'); // encrypted
     $plain = app(Media::class)->settings($church->id)->credentials['token'];
@@ -70,7 +70,7 @@ it('lets only the right key stream, viewers watch while the pages are open, and 
     ownAuth($this, ['action' => 'read', 'path' => $path, 'protocol' => 'hls', 'user' => '', 'password' => '', 'query' => ''])->assertOk();
     // The watch page plays the media server's player page once it is live.
     $this->actingAs($owner)->postJson("/api/live/{$id}/live")->assertOk();
-    $this->get('/watch')->assertOk()->assertSee('https://live.grace.test/'.$path, false);
+    $this->get('/watch')->assertOk()->assertSee('https://live.grace.test/'.$path.'/"', false);
 
     // Recordings and the control API: only Zoe, with its token.
     $token = app(Media::class)->settings($church->id)->credentials['token'];
