@@ -17,6 +17,7 @@ use App\Models\Department;
 use App\Models\FinanceEntry;
 use App\Models\FollowUp;
 use App\Models\Member;
+use App\Models\MemberChange;
 use App\Models\OfferingCount;
 use App\Models\OnlinePayment;
 use App\Models\Project;
@@ -65,6 +66,11 @@ final class Portal
             $waiting = Member::query()->where('church_id', $me->church_id)->whereIn('unit_id', $this->authz->reach($me, 'members.manage'))->where('status', 'active')
                 ->whereHas('stage', fn ($s) => $s->where('key', 'first_timer'))->whereDoesntHave('followUps')->count();
             $out[] = ['label' => 'First-timers nobody is following up', 'count' => $waiting, 'url' => '/members?stage_key=first_timer&followup=none', 'urgent' => $waiting > 0];
+            if (app(Licence::class)->hasExtra('member_app')) {
+                $asked = MemberChange::query()->where('church_id', $me->church_id)->where('status', 'pending')
+                    ->whereHas('member', fn ($m) => $m->whereIn('unit_id', $this->authz->reach($me, 'members.manage')))->count();
+                $out[] = ['label' => 'Changes members asked for in the app', 'count' => $asked, 'url' => '/member-changes', 'urgent' => $asked > 0];
+            }
         }
         if ($this->authz->holdsAnywhere($me, 'attendance.record')) {
             // A child left checked in after their service is a safety question, not paperwork.

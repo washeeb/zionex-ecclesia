@@ -51,6 +51,7 @@ import { StopsPage } from './pages/messages/Stops'
 import { TemplatesPage } from './pages/messages/Templates'
 import { FollowUpsPage } from './pages/members/FollowUps'
 import { JourneyPage } from './pages/members/Journey'
+import { MemberChangesPage } from './pages/members/MemberChanges'
 import { MemberDetail } from './pages/members/MemberDetail'
 import { MembersPage } from './pages/members/Members'
 import { RolesPage } from './pages/Roles'
@@ -74,6 +75,7 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/departments': { render: () => <DepartmentsPage /> },
   '/members': { render: () => <MembersPage /> },
   '/follow-ups': { render: () => <FollowUpsPage /> },
+  '/member-changes': { render: () => <MemberChangesPage />, narrow: true },
   '/journey': { render: () => <JourneyPage />, narrow: true },
   '/events': { render: () => <EventsPage /> },
   '/projects': { render: () => <ProjectsPage /> },
