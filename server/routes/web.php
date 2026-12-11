@@ -210,6 +210,15 @@ Route::prefix('api')->group(function () {
 
             // Projects and tasks (part 8a, paid extra).
             Route::get('projects', [Api\ProjectController::class, 'index']);
+            // Supplies (part 9b, paid extra inventory)
+            Route::get('supplies', [Api\SupplyController::class, 'index']);
+            Route::get('supplies/options', [Api\SupplyController::class, 'options']);
+            Route::get('supplies/moves', [Api\SupplyController::class, 'moves']);
+            Route::post('supplies', [Api\SupplyController::class, 'store']);
+            Route::get('supplies/{id}', [Api\SupplyController::class, 'show'])->whereUuid('id');
+            Route::patch('supplies/{id}', [Api\SupplyController::class, 'update'])->whereUuid('id');
+            Route::post('supplies/{id}/moves', [Api\SupplyController::class, 'move'])->whereUuid('id');
+            Route::post('supply-moves/{id}/reverse', [Api\SupplyController::class, 'reverse'])->whereUuid('id');
             // Property register (part 9a, paid extra inventory)
             Route::get('property', [Api\PropertyController::class, 'index']);
             Route::get('property/options', [Api\PropertyController::class, 'options']);

@@ -2,7 +2,6 @@
 
 namespace App\Domain\Inventory;
 
-use App\Http\Controllers\Api\MemberController;
 use App\Models\Asset;
 use App\Models\AssetEvent;
 use App\Models\AssetLoan;
@@ -10,7 +9,6 @@ use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\Department;
 use App\Models\Member;
-use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Security\Authorizer;
 use App\Security\Scope;
@@ -32,26 +30,10 @@ final class Property
 {
     public function __construct(private readonly Recorder $recorder, private readonly Authorizer $authz) {}
 
-    /** Items the person may see. */
+    /** Items the person may see: by place or department, and those they keep. */
     public function visible(User $me): Builder
     {
-        $q = Asset::query()->where('church_id', $me->church_id);
-        if (! $me->is_active || ! Authorizer::licensed('inventory.view')) {
-            return $q->whereRaw('false');
-        }
-        $places = $this->authz->reach($me, 'inventory.view');
-        $departments = $me->roleAssignments()->whereNotNull('department_id')->whereNull('group_id')->with('role')->get()
-            ->filter(fn (RoleAssignment $a) => $a->role && Authorizer::grants($a->role, 'inventory.view'));
-
-        return $q->where(function ($w) use ($me, $places, $departments) {
-            $w->whereIn('unit_id', $places)->orWhere('keeper_id', $me->id);
-            foreach ($departments as $a) {
-                $unit = ChurchUnit::query()->find($a->unit_id);
-                if ($unit) {
-                    $w->orWhere(fn ($d) => $d->where('department_id', $a->department_id)->whereIn('unit_id', MemberController::placesUnder($unit)));
-                }
-            }
-        });
+        return app(Reach::class)->limit(Asset::query()->where('church_id', $me->church_id), $me, 'inventory.view', fn ($w) => $w->orWhere('keeper_id', $me->id));
     }
 
     public function mayManage(User $me, Asset $a): bool
@@ -68,20 +50,7 @@ final class Property
     /** Places, and departments there, where the person may add items. @return list<array{unit: ChurchUnit, department_id: ?string}> */
     public function placesToAdd(User $me): array
     {
-        if (! Authorizer::licensed('inventory.manage')) {
-            return [];
-        }
-        $out = [];
-        foreach ($me->roleAssignments()->whereNull('group_id')->with('role', 'unit')->get() as $a) {
-            if (! $a->role || ! Authorizer::grants($a->role, 'inventory.manage') || ! $a->unit) {
-                continue;
-            }
-            foreach (ChurchUnit::query()->whereIn('id', MemberController::placesUnder($a->unit))->where('is_active', true)->get() as $u) {
-                $out[$u->id.'|'.$a->department_id] = ['unit' => $u, 'department_id' => $a->department_id];
-            }
-        }
-
-        return array_values($out);
+        return app(Reach::class)->placesToAdd($me);
     }
 
     /** @param array<string, mixed> $d name, kind, description, serial_no, location, keeper_id, bought_on, cost_minor, supplier, condition, department_id */
@@ -315,10 +284,7 @@ final class Property
 
     private function scope(Asset $a): Scope
     {
-        // The whole place, never a trimmed copy loaded for a list (the check needs its church and its place above).
-        $unit = $a->unit?->church_id ? $a->unit : ChurchUnit::query()->findOrFail($a->unit_id);
-
-        return $a->department_id ? new Scope($unit, $a->department_id) : Scope::place($unit);
+        return app(Reach::class)->scope($a->unit_id, $a->department_id, $a->unit);
     }
 
     private function event(User $by, Asset $a, string $what, string $note): void

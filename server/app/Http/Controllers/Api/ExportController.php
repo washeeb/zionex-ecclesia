@@ -53,6 +53,8 @@ final class ExportController
             'tasks' => $this->projectTasks($request),
             'property' => $this->property($request),
             'lent' => $this->propertyLoans($request),
+            'supplies' => $this->supplies($request),
+            'stockmoves' => $this->supplyMoves($request),
             default => abort(404),
         };
         DB::transaction(fn () => app(AuditLog::class)->recordRef($this->me($request)->actor(), 'export.made', 'list', null,
@@ -240,6 +242,25 @@ final class ExportController
             $l['out_on'], $l['due_on'] ?? '', $l['returned_on'] ?? '', $l['returned_condition'] ?? '', $l['lent_by'] ?? '', $l['note'] ?? ''])->all();
 
         return ['Property lent out', ['No.', 'Item', 'Place', 'Lent to', 'Phone', 'Out', 'Due back', 'Returned', 'Condition back', 'Lent by', 'Note'], $rows];
+    }
+
+    private function supplies(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $data = $this->read(SupplyController::class, 'index', $request);
+        $rows = collect($data['rows'])->map(fn ($i) => [$i['name'], $i['unit']['name'], $i['department']['name'] ?? '', $i['location'] ?? '', $i['on_hand'], $i['measure'],
+            $i['low_at'] ?? '', $i['low'] ? 'Yes' : ''])->all();
+
+        return ['Supplies', ['Supply', 'Place', 'Department', 'Kept at', 'On hand', 'Counted in', 'Warn at', 'Running low'], $rows];
+    }
+
+    private function supplyMoves(Request $request): array
+    {
+        $data = $this->read(SupplyController::class, 'moves', $request);
+        $rows = collect($data['rows'])->map(fn ($m) => [$m['on'], $m['item'], $m['place'] ?? '', $data['kinds'][$m['kind']] ?? $m['kind'], $m['quantity'], $m['measure'],
+            $m['cost_minor'] !== null ? round($m['cost_minor'] / 100, 2) : '', $m['currency'] ?? '', $m['party'] ?? '', $m['reference'] ?? '', $m['note'] ?? '', $m['by'] ?? ''])->all();
+
+        return ['Stock moves', ['Date', 'Supply', 'Place', 'What', 'Quantity', 'Counted in', 'Cost', 'Currency', 'From or for', 'Reference', 'Note', 'By'], $rows];
     }
 
     private function read(string $controller, string $method, Request $request): array

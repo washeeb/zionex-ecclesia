@@ -130,6 +130,9 @@ final class OfficeMenu
                     $page($any('inventory.view', 'inventory.manage') || $keeps, 'Property register', '/property', ['assets', 'equipment', 'instruments', 'chairs', 'vehicles', 'inventory', 'custodian']),
                     $page($any('inventory.view', 'inventory.manage'), 'Lent out', '/property-loans', ['loans', 'borrowed', 'returned', 'overdue']),
                 ]),
+                $group('Supplies', [
+                    $page($any('inventory.view', 'inventory.manage'), 'Supplies', '/supplies', ['stock', 'stores', 'communion', 'envelopes', 'cleaning', 'running low', 'count']),
+                ]),
             ]),
             $tab('Care', 'care', [
                 $group('Pastoral care', [
@@ -181,6 +184,7 @@ final class OfficeMenu
             ]),
             $group('Property', [
                 $page($any('inventory.manage'), 'Item of property', '/property?new=1'),
+                $page($any('inventory.manage'), 'Supply', '/supplies?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),
