@@ -55,7 +55,9 @@ final class Money
         }
 
         return $this->finance->record($by, ['money_account_id' => $d['money_account_id'], 'kind' => $kind, 'category_id' => $d['category_id'] ?? null,
-            'amount_minor' => $amountMinor, 'on' => $on, 'party' => $party, 'reference' => $reference, 'note' => mb_substr($note, 0, 255)]);
+            'amount_minor' => $amountMinor, 'on' => $on, 'party' => $party, 'reference' => $reference, 'note' => mb_substr($note, 0, 255),
+            // Bought long ago: on its own day, if the account's records reach back that far.
+            'records_reach' => true]);
     }
 
     /** Undo an entry made with an inventory step: reversed if posted; one still waiting for approval must be turned down first. */

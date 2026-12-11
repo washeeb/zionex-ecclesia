@@ -162,7 +162,8 @@ final class Finance
             }
         }
         $amount = $this->amount($d['amount_minor'] ?? 0);
-        $on = $this->day((string) ($d['on'] ?? today()->toDateString()));
+        $on = ($d['records_reach'] ?? false) ? $this->dayWithinRecords((string) ($d['on'] ?? today()->toDateString()), $account)
+            : $this->day((string) ($d['on'] ?? today()->toDateString()));
         if ($kind === 'giving' && filled($d['project_id'] ?? null)) {
             throw new GivingException('Giving banked is not linked to a project: record the gifts themselves towards it.');
         }
@@ -500,6 +501,27 @@ final class Finance
     private function currency(string $churchId): string
     {
         return (string) (Church::query()->whereKey($churchId)->value('currency') ?: 'GHS');
+    }
+
+    /**
+     * A date for something recorded with an inventory step (property bought years ago, say): it may go back further
+     * than a year, but not before the account's own records begin. An account's balance is the sum of its entries,
+     * so a payment from before then would wrongly lower today's balance.
+     */
+    private function dayWithinRecords(string $value, MoneyAccount $account): string
+    {
+        $d = CarbonImmutable::parse($value)->startOfDay();
+        if ($d->gte(today()->subYear())) {
+            return $this->day($value);
+        }
+        $first = FinanceEntry::query()->where('money_account_id', $account->id)->where('status', '!=', 'rejected')->min('on');
+        if ($first === null || $d->lt(CarbonImmutable::parse($first))) {
+            throw new GivingException("{$account->name}'s records ".($first ? 'begin on '.CarbonImmutable::parse($first)->format('j M Y') : 'have nothing yet')
+                .', after '.$d->format('j M Y').'. The money left the account before its records begin, so recording it now would make the balance wrong.'
+                .' Add it without recording it in the accounts.');
+        }
+
+        return $d->toDateString();
     }
 
     private function day(string $value): string

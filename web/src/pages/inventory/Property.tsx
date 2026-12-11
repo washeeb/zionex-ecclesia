@@ -158,7 +158,8 @@ function AssetDialog({ asset, onClose, onSaved }: { asset?: AssetFull; onClose: 
       <Field label="Bought from, or given by"><Input value={d.supplier} onChange={set('supplier')} maxLength={120} /></Field>
       <Field label="Working life (years)" hint="How long it should last. Its book value goes down evenly over these years from the day it was bought. Leave empty to keep it at cost.">
         <Input inputMode="numeric" value={d.life} onChange={set('life')} style={{ maxWidth: '8rem' }} /></Field>
-      {!asset && <MoneyLink money={o?.money} kind="expense" value={link} onChange={setLink} />}
+      {!asset && <MoneyLink money={o?.money} kind="expense" value={link} onChange={setLink}
+        hint="It goes in on the day it was bought. Bought more than a year ago? Only if the account's records reach back to that day, so its balance stays right." />}
       <Field label="About it"><Textarea value={d.description} onChange={set('description')} /></Field>
     </FormDialog>
   )

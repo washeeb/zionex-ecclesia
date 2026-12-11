@@ -118,13 +118,24 @@ it('moves property between places, writes down its value, keeps a photo, and lin
     FinanceSetting::query()->updateOrCreate(['church_id' => $owner->church_id], ['approval_over_minor' => 10_000_000]);
     $lamPastor = staffWith($owner, 'pastor', $lamashegu, 'lam@zoe.test');
 
-    // Bought four years ago for 10,000.00, a working life of 8 years: about half its cost now. Too long ago for the
-    // accounts, which take the last year only.
+    // Bought four years ago for 10,000.00, a working life of 8 years: about half its cost now. Before the bank's
+    // records begin, so it cannot go in the accounts (the balance would be wrong).
     $keyboard = ['unit_id' => $lamashegu->id, 'name' => 'Yamaha keyboard', 'kind' => 'instrument', 'cost_minor' => 1_000_000,
         'bought_on' => today()->subDays(1461)->toDateString(), 'life_years' => 8, 'supplier' => 'Melcom'];
     $music = ['money_account_id' => $bank->id, 'category_id' => $cat('Music and equipment')->id];
-    $this->actingAs($owner)->postJson('/api/property', $keyboard + $music)->assertStatus(422);
+    $this->actingAs($owner)->postJson('/api/property', $keyboard + $music)->assertStatus(422)
+        ->assertJsonPath('message', fn ($m) => str_starts_with($m, "GCB current's records have nothing yet"));
     expect(Asset::query()->count())->toBe(0);
+    // Once the bank's records reach back (an opening entry five years ago), the old purchase goes in on its own day.
+    FinanceEntry::query()->create(['church_id' => $owner->church_id, 'unit_id' => $lamashegu->id, 'money_account_id' => $bank->id, 'kind' => 'income',
+        'category_id' => $cat('Other income')->id, 'amount_minor' => 5_000_000, 'currency' => 'GHS', 'on' => today()->subYears(5)->toDateString(), 'status' => 'posted',
+        'entered_by' => $owner->id]);
+    $old = $this->actingAs($owner)->postJson('/api/property', ['name' => 'Old pulpit', 'kind' => 'furniture', 'cost_minor' => 200000, 'unit_id' => $lamashegu->id,
+        'bought_on' => today()->subYears(3)->toDateString()] + $music)->assertCreated()->json('id');
+    $this->actingAs($owner)->getJson("/api/property/{$old}")->assertJsonPath('bought_in_accounts', true);
+    expect(FinanceEntry::query()->where('note', 'Property bought: Old pulpit')->sole()->on->toDateString())->toBe(today()->subYears(3)->toDateString());
+    $this->actingAs($owner)->postJson('/api/property', ['name' => 'Older bench', 'kind' => 'furniture', 'cost_minor' => 100, 'unit_id' => $lamashegu->id,
+        'bought_on' => today()->subYears(6)->toDateString()] + $music)->assertStatus(422);
     $id = $this->actingAs($owner)->postJson('/api/property', $keyboard)->assertCreated()->json('id');
     $a = $this->actingAs($owner)->getJson("/api/property/{$id}")->assertJsonPath('bought_in_accounts', false)->assertJsonPath('life_years', 8)->json();
     expect($a['book_minor'])->toBe(500000);
@@ -132,8 +143,8 @@ it('moves property between places, writes down its value, keeps a photo, and lin
     $mixer = $this->actingAs($owner)->postJson('/api/property', ['unit_id' => $lamashegu->id, 'name' => 'Mixer', 'kind' => 'sound', 'cost_minor' => 250000] + $music)
         ->assertCreated()->json('id');
     $this->actingAs($owner)->getJson("/api/property/{$mixer}")->assertJsonPath('bought_in_accounts', true)->assertJsonPath('book_minor', 250000);
-    expect(FinanceEntry::query()->where('kind', 'expense')->sole()->note)->toBe('Property bought: Mixer');
-    $this->actingAs($owner)->getJson('/api/property')->assertJsonPath('book_minor', 750000)->assertJsonPath('value_minor', 1_250_000);
+    expect(FinanceEntry::query()->where('note', 'Property bought: Mixer')->sole()->amount_minor)->toBe(-250000);
+    $this->actingAs($owner)->getJson('/api/property')->assertJsonPath('book_minor', 950000)->assertJsonPath('value_minor', 1_450_000);
     $this->actingAs($owner)->postJson('/api/property', ['unit_id' => $lamashegu->id, 'name' => 'Gift chairs', 'kind' => 'furniture',
         'money_account_id' => $bank->id, 'category_id' => $cat('Music and equipment')->id])->assertStatus(422); // no cost, nothing to record
 
@@ -161,7 +172,7 @@ it('moves property between places, writes down its value, keeps a photo, and lin
         'category_id' => $cat('Sales')->id])->assertStatus(422);
     $this->actingAs($owner)->postJson("/api/property/{$id}/dispose", ['how' => 'sold', 'amount_minor' => 300000, 'reason' => 'Replaced', 'buyer' => 'Kofi Boateng',
         'money_account_id' => $bank->id, 'category_id' => $cat('Sales')->id])->assertOk();
-    $income = FinanceEntry::query()->where('kind', 'income')->sole();
+    $income = FinanceEntry::query()->where('note', 'Property sold: Yamaha keyboard')->sole();
     expect($income->amount_minor)->toBe(300000)->and($income->party)->toBe('Kofi Boateng');
     $this->actingAs($owner)->getJson("/api/property/{$id}?status=all")->assertJsonPath('sold_in_accounts', true)->assertJsonPath('book_minor', 0);
 });

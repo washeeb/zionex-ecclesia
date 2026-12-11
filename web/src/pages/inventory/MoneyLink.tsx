@@ -17,7 +17,9 @@ export function checkLink(l: Link): void {
 }
 
 /** "Also record it in the church accounts": an expense (bought) or income (sold) in the same step. */
-export function MoneyLink({ money, kind, value, onChange }: { money: MoneyOptions | null | undefined; kind: 'expense' | 'income'; value: Link; onChange: (l: Link) => void }) {
+export function MoneyLink({ money, kind, value, onChange, hint }: {
+  money: MoneyOptions | null | undefined; kind: 'expense' | 'income'; value: Link; onChange: (l: Link) => void; hint?: string
+}) {
   const ui = useUi()
   if (!money || money.accounts.length === 0) return null
   const categories = money[kind]
@@ -25,6 +27,7 @@ export function MoneyLink({ money, kind, value, onChange }: { money: MoneyOption
     <>
       <Checkbox checked={value.on} onChange={(_, x) => onChange({ ...value, on: x.checked === true })}
         label={kind === 'expense' ? 'Also record it in the church accounts as an expense' : 'Also record the money in the church accounts as income'} />
+      {value.on && hint && <span className={ui.muted} style={{ fontSize: 12 }}>{hint}</span>}
       {value.on && <div className={ui.row}>
         <Field label={kind === 'expense' ? 'Paid from' : 'Paid into'} required>
           <Select value={value.account} onChange={(_, x) => onChange({ ...value, account: x.value })}>
