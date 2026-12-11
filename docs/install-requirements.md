@@ -68,7 +68,8 @@ Live audio, for members with little data or on the move.
 ## Cloud storage for podcast audio and recordings (part 10, optional)
 
 A church can keep podcast audio and recordings in its own cloud storage instead of on the server: Amazon S3, or any
-S3-compatible service (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, MinIO). Listeners and viewers then
+S3-compatible service (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, or a church's own SeaweedFS or Garage server; not MinIO's free
+server, which its makers archived in 2026 with no more security updates). Listeners and viewers then
 download them from there, which spares the server's disk and internet connection. It is chosen in Media → File storage.
 
 - **A private bucket and a key for it.** Make a bucket that is not public, and a key that may read and write only that

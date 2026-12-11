@@ -21,7 +21,7 @@ use ZionEX\Platform\Audit\Recorder;
 
 /**
  * Where podcast audio and recordings live (part 10): on this server, or in the church's own cloud storage (Amazon S3
- * or any S3-compatible service: Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, MinIO). Each file records
+ * or any S3-compatible service: Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, SeaweedFS, Garage). Each file records
  * where it is, so changing where new files go never breaks an address. Zoe's addresses stay the same either way: a
  * file in the cloud is answered with a time-limited link to it, so the listener's app or the viewer's browser fetches
  * it from the cloud, not through the church's server.

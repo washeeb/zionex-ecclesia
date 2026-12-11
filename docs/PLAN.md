@@ -132,9 +132,10 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       request): live audio from an Icecast or Shoutcast address on a `/listen` page, on the watch page and in the podcast
       feed as live items (Podcasting 2.0), for each live service marked as a live cast.
     - Cloud storage (built, owner's OK for the S3 driver package): podcast audio and recordings kept in the church's
-      own Amazon S3 or S3-compatible storage (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, MinIO), chosen
+      own Amazon S3 or S3-compatible storage (Cloudflare R2, Backblaze B2, Wasabi, DigitalOcean Spaces, SeaweedFS, Garage), chosen
       in Media → File storage. Zoe's addresses stay the same and answer with a time-limited link; files can be moved
-      either way. Podcast artwork stays on the server.
+      either way. Podcast artwork stays on the server. Tested against a real S3-compatible server (SeaweedFS 4.57) on
+      2026-12-11: see docs/decisions/2026-12-11-s3-live-test.md.
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
