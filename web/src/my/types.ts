@@ -40,3 +40,17 @@ export type MemberEvent = {
 
 export type Payment = { status: 'pending' | 'paid' | 'failed' | 'mismatch' | 'expired'; purpose: 'gift' | 'event'; amount_minor: number; currency: string
   what: string | null; receipt_no: string | null; reference: string }
+
+export type MyPrayer = { id: string; request: string; sharing: 'pastors' | 'church'; anonymous: boolean; status: 'open' | 'answered' | 'closed'
+  testimony: string | null; sent_on: string; answered_on: string | null }
+
+export type MyGroups = {
+  groups: { id: string; name: string; kind: string; place: string | null; role: string; since: string | null; leaders: { name: string; role: string }[]; last_met: string | null }[]
+  departments: { id: string; name: string; place: string | null; role: string; since: string | null }[]
+}
+
+export type LiveRow = { id: string; title: string; place: string | null; starts_at: string; player: string | null; live_cast: boolean }
+export type Live = { open: boolean; live: LiveRow[]; next: LiveRow[]; listen_url: string | null }
+export type SermonRow = { id: string; title: string; speaker: string; preached_on: string; scripture: string | null; series: string | null }
+export type Sermons = { open: boolean; more: boolean; series: { id: string; name: string }[]; rows: SermonRow[] }
+export type SermonFull = SermonRow & { place: string | null; summary: string | null; notes: string | null; player: string | null; video: string | null; recording_coming: boolean }

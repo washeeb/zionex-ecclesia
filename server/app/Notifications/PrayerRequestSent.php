@@ -18,6 +18,6 @@ final class PrayerRequestSent extends Notification
     public function toArray(object $notifiable): array
     {
         return ['kind' => 'prayer_request', 'prayer_request_id' => $this->request->id, 'title' => 'A new prayer request',
-            'url' => '/prayer', 'body' => 'For the '.$this->request->chain->name.' prayer chain.'];
+            'url' => '/prayer', 'body' => $this->request->chain ? 'For the '.$this->request->chain->name.' prayer chain.' : 'Sent from the member app.'];
     }
 }

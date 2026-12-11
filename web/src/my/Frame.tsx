@@ -1,5 +1,5 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components'
-import { CalendarRegular, GiftRegular, HomeRegular, PersonRegular, SettingsRegular } from '@fluentui/react-icons'
+import { CalendarRegular, GiftRegular, HomeRegular, MoreHorizontalRegular, VideoRegular } from '@fluentui/react-icons'
 import type { ReactNode } from 'react'
 import { go } from './nav'
 import type { Info } from './types'
@@ -42,12 +42,13 @@ export function useCard(): string {
   return useStyles().card
 }
 
+// Five at most fit a phone: the rest are under More. `also`: the pages that light the item up too.
 const PAGES = [
-  { path: '/', label: 'Home', icon: HomeRegular },
-  { path: '/give', label: 'Give', icon: GiftRegular },
-  { path: '/events', label: 'Events', icon: CalendarRegular },
-  { path: '/profile', label: 'My details', icon: PersonRegular },
-  { path: '/settings', label: 'Settings', icon: SettingsRegular },
+  { path: '/', label: 'Home', icon: HomeRegular, also: [] },
+  { path: '/give', label: 'Give', icon: GiftRegular, also: ['/payment'] },
+  { path: '/events', label: 'Events', icon: CalendarRegular, also: [] },
+  { path: '/watch', label: 'Watch', icon: VideoRegular, also: ['/sermon'] },
+  { path: '/more', label: 'More', icon: MoreHorizontalRegular, also: ['/profile', '/prayer', '/groups', '/settings'] },
 ]
 
 export function Frame({ info, path, children }: { info: Info; path: string; children: ReactNode }) {
@@ -64,7 +65,7 @@ export function Frame({ info, path, children }: { info: Info; path: string; chil
       <nav className={s.menu} aria-label="Member app">
         {PAGES.map((p) => {
           const Icon = p.icon
-          const on = path === p.path
+          const on = path === p.path || p.also.includes(path)
           return (
             <button key={p.path} type="button" className={mergeClasses(s.item, on && s.on)} aria-current={on ? 'page' : undefined} onClick={() => go(p.path)}>
               <Icon className={s.icon} aria-hidden />

@@ -104,3 +104,8 @@ download them from there, which spares the server's disk and internet connection
   also what lets it show notifications: Share, then Add to Home Screen).
 - **A cache that every web worker shares** (the default database or file cache is fine; not `array`): a sign-in link
   is kept there for 15 minutes.
+- **Giving in the app** needs the giving extra and online giving set up and open (Giving → Online payments), as for
+  the public giving page. The provider sends members back to `/my/payment`, so `APP_URL` must be right here too.
+- **Sermons and the live service in the app** need the media extra. Members see the church's published sermons and
+  live services even when the public watch pages are shut. A recording on the church's own media server plays from
+  Zoe, as on the public pages.
