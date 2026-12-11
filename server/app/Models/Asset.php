@@ -36,7 +36,7 @@ class Asset extends Model
 
     protected function casts(): array
     {
-        return ['bought_on' => 'date:Y-m-d', 'disposed_on' => 'date:Y-m-d', 'cost_minor' => 'integer', 'disposed_for_minor' => 'integer'];
+        return ['bought_on' => 'date:Y-m-d', 'disposed_on' => 'date:Y-m-d', 'cost_minor' => 'integer', 'disposed_for_minor' => 'integer', 'life_years' => 'integer'];
     }
 
     public function unit(): BelongsTo

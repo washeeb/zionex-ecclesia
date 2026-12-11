@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Inventory\Money;
 use App\Domain\Inventory\Property;
 use App\Models\Asset;
 use App\Models\AssetEvent;
@@ -11,6 +12,8 @@ use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 
 /** The property register (part 9a): the list, one item with its loans and history, and the items lent out. */
 final class PropertyController
@@ -38,12 +41,14 @@ final class PropertyController
             });
         $total = (clone $query)->count();
         $value = (int) (clone $query)->sum('cost_minor');
+        // Book value of the whole list (its cost written down over each item's working life).
+        $book = (int) (clone $query)->get(['id', 'cost_minor', 'life_years', 'bought_on', 'status'])->sum(fn (Asset $a) => Property::bookValue($a) ?? 0);
         $per = ($f['all'] ?? false) ? 5000 : ($f['per_page'] ?? 50);
         $page = ($f['all'] ?? false) ? 1 : ($f['page'] ?? 1);
         $rows = $query->with(['unit:id,name', 'department:id,name', 'keeper:id,name', 'loans' => fn ($l) => $l->whereNull('returned_on')->with('member:id,first_name,last_name')])
             ->orderBy('name')->orderBy('number')->offset(($page - 1) * $per)->limit($per)->get();
 
-        return response()->json(['rows' => $rows->map(fn (Asset $a) => self::row($a)), 'total' => $total, 'value_minor' => $value, 'page' => $page, 'per_page' => $per,
+        return response()->json(['rows' => $rows->map(fn (Asset $a) => self::row($a)), 'total' => $total, 'value_minor' => $value, 'book_minor' => $book, 'page' => $page, 'per_page' => $per,
             'currency' => Church::query()->whereKey($me->church_id)->value('currency') ?: 'GHS', 'can_add' => $property->placesToAdd($me) !== [],
             'kinds' => Asset::KINDS, 'statuses' => Asset::STATUSES, 'conditions' => Asset::CONDITIONS]);
     }
@@ -62,12 +67,14 @@ final class PropertyController
             'kinds' => Asset::KINDS, 'conditions' => Asset::CONDITIONS, 'disposals' => Asset::DISPOSALS,
             'currency' => Church::query()->whereKey($me->church_id)->value('currency') ?: 'GHS',
             'staff' => $property->staff($me)->get(['id', 'name'])->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name]),
+            'money' => app(Money::class)->options($me),
         ]);
     }
 
     public function store(Request $request, Property $property): JsonResponse
     {
-        $d = $this->rules($request) + $request->validate(['unit_id' => 'required|uuid', 'department_id' => 'nullable|uuid', 'condition' => 'nullable|string|max:8']);
+        $d = $this->rules($request) + $request->validate(['unit_id' => 'required|uuid', 'department_id' => 'nullable|uuid', 'condition' => 'nullable|string|max:8',
+            'money_account_id' => 'nullable|uuid', 'category_id' => 'nullable|uuid']);
         $a = $property->add($this->me($request), $this->unit($request, $d['unit_id']), $d);
 
         return response()->json(['id' => $a->id, 'number' => $a->number], 201);
@@ -88,6 +95,9 @@ final class PropertyController
                 'loans' => $loans->map(fn (AssetLoan $l) => self::loanRow($l) + ['lent_by' => $l->lender?->name, 'received_by' => $l->receiver?->name]),
                 'history' => $events->map(fn (AssetEvent $e) => ['what' => $e->what, 'note' => $e->note, 'by' => $e->doer?->name, 'at' => $e->created_at->toIso8601String()]),
                 'kinds' => Asset::KINDS, 'statuses' => Asset::STATUSES, 'conditions' => Asset::CONDITIONS, 'disposals' => Asset::DISPOSALS,
+                'life_years' => $a->life_years, 'photo' => $a->photo_path ? "/api/property/{$a->id}/photo" : null,
+                'bought_in_accounts' => $a->bought_entry_id !== null, 'sold_in_accounts' => $a->sold_entry_id !== null,
+                'money' => $manage && $a->status !== 'disposed' ? app(Money::class)->options($me) : null,
                 'can' => ['manage' => $manage, 'report' => $property->mayReport($me, $a)],
             ]);
     }
@@ -141,10 +151,44 @@ final class PropertyController
 
     public function dispose(Request $request, Property $property, string $id): JsonResponse
     {
-        $d = $request->validate(['how' => 'required|string|max:10', 'reason' => 'required|string|max:255', 'amount_minor' => 'nullable|integer|min:0', 'on' => 'nullable|date']);
+        $d = $request->validate(['how' => 'required|string|max:10', 'reason' => 'required|string|max:255', 'amount_minor' => 'nullable|integer|min:0', 'on' => 'nullable|date',
+            'buyer' => 'nullable|string|max:120', 'money_account_id' => 'nullable|uuid', 'category_id' => 'nullable|uuid']);
         $property->dispose($this->me($request), $this->asset($request, $property, $id), $d);
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Moved to another place, or into a department's care there. */
+    public function move(Request $request, Property $property, string $id): JsonResponse
+    {
+        $d = $request->validate(['unit_id' => 'required|uuid', 'department_id' => 'nullable|uuid', 'location' => 'nullable|string|max:120', 'note' => 'nullable|string|max:200']);
+        $property->moveTo($this->me($request), $this->asset($request, $property, $id), $this->unit($request, $d['unit_id']), $d['department_id'] ?? null,
+            $d['location'] ?? null, $d['note'] ?? null);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function photo(Request $request, Property $property, string $id): Response
+    {
+        $a = $this->asset($request, $property, $id);
+        abort_unless($a->photo_path && Storage::disk('local')->exists($a->photo_path), 404);
+
+        return ChildrenController::photo($a->photo_path);
+    }
+
+    public function setPhoto(Request $request, Property $property, string $id): JsonResponse
+    {
+        $request->validate(['photo' => 'required|file|max:2048']);
+        $a = $property->setPhoto($this->me($request), $this->asset($request, $property, $id), $request->file('photo'));
+
+        return response()->json(['photo' => "/api/property/{$a->id}/photo"]);
+    }
+
+    public function removePhoto(Request $request, Property $property, string $id): JsonResponse
+    {
+        $property->removePhoto($this->me($request), $this->asset($request, $property, $id));
+
+        return response()->json(['photo' => null]);
     }
 
     /** Items lent out (still out, or all loans), at the places the person sees. */
@@ -174,7 +218,7 @@ final class PropertyController
     {
         return $request->validate(['name' => 'required|string|max:150', 'kind' => 'required|string|max:12', 'description' => 'nullable|string|max:2000',
             'serial_no' => 'nullable|string|max:80', 'location' => 'nullable|string|max:120', 'keeper_id' => 'nullable|uuid', 'bought_on' => 'nullable|date',
-            'cost_minor' => 'nullable|integer|min:0', 'supplier' => 'nullable|string|max:120']);
+            'cost_minor' => 'nullable|integer|min:0', 'supplier' => 'nullable|string|max:120', 'life_years' => 'nullable|integer|min:1|max:100']);
     }
 
     private static function row(Asset $a): array
@@ -184,7 +228,7 @@ final class PropertyController
         return ['id' => $a->id, 'number' => $a->number, 'name' => $a->name, 'kind' => $a->kind, 'status' => $a->status, 'condition' => $a->condition,
             'unit' => ['id' => $a->unit_id, 'name' => $a->unit?->name], 'department' => $a->department ? ['id' => $a->department_id, 'name' => $a->department->name] : null,
             'keeper' => $a->keeper ? ['id' => $a->keeper_id, 'name' => $a->keeper->name] : null, 'serial_no' => $a->serial_no, 'location' => $a->location,
-            'bought_on' => $a->bought_on?->toDateString(), 'cost_minor' => $a->cost_minor, 'currency' => $a->currency,
+            'bought_on' => $a->bought_on?->toDateString(), 'cost_minor' => $a->cost_minor, 'book_minor' => Property::bookValue($a), 'currency' => $a->currency,
             'loan' => $loan ? ['borrower' => $loan->borrower(), 'due_on' => $loan->due_on?->toDateString(), 'late' => $loan->isLate()] : null];
     }
 

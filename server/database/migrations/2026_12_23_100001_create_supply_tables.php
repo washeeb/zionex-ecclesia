@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Part 9b: supplies and their stock (paid extra `inventory`). A supply (communion cups, envelopes, cleaning things)
  * is kept at a place, maybe in one department's care. Its stock is the sum of its moves: received, used, counted
- * (the difference a count found) and reversals. Moves are added, never changed or deleted.
+ * (the difference a count found), sent to or arrived from another place, and reversals. Each move also carries
+ * what it adds to or takes from the stock's value, at average cost. Moves are added, never changed or deleted.
  */
 return new class extends Migration
 {
@@ -34,8 +35,9 @@ return new class extends Migration
             $t->uuid('id')->primary();
             $t->foreignUuid('church_id')->index()->constrained()->restrictOnDelete();
             $t->foreignUuid('item_id')->index()->constrained('supply_items')->restrictOnDelete();
-            $t->string('kind', 10); // received | used | counted | reversal
+            $t->string('kind', 10); // received | used | counted | sent | arrived | reversal
             $t->integer('quantity'); // + into stock, - out of it
+            $t->bigInteger('value_minor')->default(0); // what the stock is worth goes up or down by this (average cost)
             $t->date('on');
             $t->unsignedBigInteger('cost_minor')->nullable(); // what a delivery cost, all of it
             $t->char('currency', 3)->nullable();
@@ -43,6 +45,8 @@ return new class extends Migration
             $t->string('reference', 60)->nullable();
             $t->string('note', 255)->nullable();
             $t->uuid('reverses_id')->nullable()->unique();
+            $t->uuid('pair_id')->nullable()->index(); // the two sides of supplies sent from one place to another
+            $t->foreignUuid('finance_entry_id')->nullable()->index()->constrained('finance_entries')->restrictOnDelete(); // its expense in the accounts
             $t->foreignUuid('by')->index()->constrained('users')->restrictOnDelete();
             $t->unsignedInteger('version')->default(1);
             $t->timestamps();

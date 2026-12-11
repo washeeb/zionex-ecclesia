@@ -218,6 +218,7 @@ Route::prefix('api')->group(function () {
             Route::get('supplies/{id}', [Api\SupplyController::class, 'show'])->whereUuid('id');
             Route::patch('supplies/{id}', [Api\SupplyController::class, 'update'])->whereUuid('id');
             Route::post('supplies/{id}/moves', [Api\SupplyController::class, 'move'])->whereUuid('id');
+            Route::post('supplies/{id}/send', [Api\SupplyController::class, 'send'])->whereUuid('id');
             Route::post('supply-moves/{id}/reverse', [Api\SupplyController::class, 'reverse'])->whereUuid('id');
             // Property register (part 9a, paid extra inventory)
             Route::get('property', [Api\PropertyController::class, 'index']);
@@ -232,6 +233,10 @@ Route::prefix('api')->group(function () {
             Route::post('property/{id}/repair', [Api\PropertyController::class, 'repair'])->whereUuid('id');
             Route::post('property/{id}/repaired', [Api\PropertyController::class, 'repaired'])->whereUuid('id');
             Route::post('property/{id}/dispose', [Api\PropertyController::class, 'dispose'])->whereUuid('id');
+            Route::post('property/{id}/move', [Api\PropertyController::class, 'move'])->whereUuid('id');
+            Route::get('property/{id}/photo', [Api\PropertyController::class, 'photo'])->whereUuid('id');
+            Route::post('property/{id}/photo', [Api\PropertyController::class, 'setPhoto'])->whereUuid('id');
+            Route::delete('property/{id}/photo', [Api\PropertyController::class, 'removePhoto'])->whereUuid('id');
             Route::get('projects/options', [Api\ProjectController::class, 'options']);
             Route::get('projects/towards', [Api\ProjectController::class, 'towards']);
             Route::post('projects', [Api\ProjectController::class, 'store']);

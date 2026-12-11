@@ -115,6 +115,8 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
      scrapped, lost, stolen), a history never changed, a Property and stores officer role, exports.
    - 9b built 2026-12-12: supplies at a place (or a department's), their stock as moves never changed (received,
      used, count differences, reversals), never below nothing, running-low warnings on the to-do list, exports.
+   - Also built 2026-12-12: supplies valued at average cost and sent between places; property moved between places,
+     with a book value over its working life and a photo; buying and selling linked to the church accounts.
      Part 9 done.
 10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted
     option), sermon archive with series, speakers and notes; the podcast self-hosted (audio and RSS feed from the

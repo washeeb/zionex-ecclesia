@@ -2,6 +2,7 @@
 
 namespace App\Domain\Inventory;
 
+use App\Domain\Members\Photos;
 use App\Models\Asset;
 use App\Models\AssetEvent;
 use App\Models\AssetLoan;
@@ -14,6 +15,7 @@ use App\Security\Authorizer;
 use App\Security\Scope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Throwable;
 use ZionEX\Platform\Audit\Recorder;
 
@@ -65,8 +67,16 @@ final class Property
         if (! $this->mayManage($by, $a)) {
             throw new InventoryException('You may not add property there.');
         }
+        if (Money::wanted($d) && ! $a->cost_minor) {
+            throw new InventoryException('Give its cost to record it as an expense.');
+        }
 
-        return $this->recorder->transaction(function () use ($by, $a) {
+        return $this->recorder->transaction(function () use ($by, $a, $d) {
+            if (Money::wanted($d)) {
+                // What it cost, paid now: an expense in the accounts, on the day it was bought.
+                $a->bought_entry_id = app(Money::class)->record($by, 'expense', $d, (int) $a->cost_minor, $a->bought_on?->toDateString() ?? today()->toDateString(),
+                    $a->supplier, $a->serial_no, "Property bought: {$a->name}")->id;
+            }
             $this->recorder->save($by->actor(), $a, 'asset.added');
             $this->event($by, $a, 'added', 'Added to the register'.($a->keeper_id ? ', kept by '.$a->keeper?->name : '').'.');
 
@@ -251,10 +261,17 @@ final class Property
         if ($on > today()->toDateString()) {
             throw new InventoryException('It cannot go on a day still to come.');
         }
+        if (Money::wanted($d) && ($how !== 'sold' || (int) $for <= 0)) {
+            throw new InventoryException('Only a sale, with what it was sold for, can be recorded as income.');
+        }
         $a->fill(['status' => 'disposed', 'disposed_on' => $on, 'disposed_how' => $how, 'disposed_for_minor' => $how === 'sold' ? (int) $for : null,
             'disposed_reason' => mb_substr($reason, 0, 255)]);
 
-        return $this->recorder->transaction(function () use ($by, $a) {
+        return $this->recorder->transaction(function () use ($by, $a, $d, $on) {
+            if (Money::wanted($d)) {
+                $a->sold_entry_id = app(Money::class)->record($by, 'income', $d, (int) $a->disposed_for_minor, $on, trim((string) ($d['buyer'] ?? '')) ?: null, $a->number,
+                    "Property sold: {$a->name}")->id;
+            }
             $this->recorder->save($by->actor(), $a, 'asset.disposed', $a->disposed_reason);
             $this->event($by, $a, 'disposed', Asset::DISPOSALS[$a->disposed_how].($a->disposed_for_minor !== null ? ' for '.$a->currency.' '.number_format($a->disposed_for_minor / 100, 2) : '')
                 .": {$a->disposed_reason}");
@@ -264,6 +281,99 @@ final class Property
     }
 
     /** Staff who can keep an item: anyone with an open account in the church. */
+    /**
+     * The item moved to another place (or into a department's care there). Written in its history; whoever keeps it
+     * still keeps it. The person must look after property at both places.
+     */
+    public function moveTo(User $by, Asset $a, ChurchUnit $to, ?string $departmentId, ?string $location, ?string $note): Asset
+    {
+        $this->mustManage($by, $a);
+        $this->mustBeHeld($a);
+        if ($a->status === 'on_loan') {
+            throw new InventoryException('It is lent out; record it back first.');
+        }
+        if ($to->church_id !== $by->church_id || ! $to->is_active) {
+            throw new InventoryException('Choose an open place to move it to.');
+        }
+        $from = $a->unit?->name;
+        $department = $this->department($by, $departmentId);
+        if ($to->id === $a->unit_id && $department === $a->department_id) {
+            throw new InventoryException('It is already there.');
+        }
+        $a->fill(['unit_id' => $to->id, 'department_id' => $department, 'location' => mb_substr(trim((string) $location), 0, 120) ?: null]);
+        $a->setRelation('unit', $to);
+        if (! $this->mayManage($by, $a)) {
+            throw new InventoryException("You may not keep property at {$to->name}.");
+        }
+        $note = trim((string) $note);
+
+        return $this->recorder->transaction(function () use ($by, $a, $from, $to, $note) {
+            $this->recorder->save($by->actor(), $a, 'asset.moved', $note ?: null);
+            $this->event($by, $a, 'moved', "Moved from {$from} to {$to->name}".($a->location ? " ({$a->location})" : '').($note ? ": {$note}" : '.'));
+
+            return $a;
+        });
+    }
+
+    public function setPhoto(User $by, Asset $a, UploadedFile $file): Asset
+    {
+        $this->mustManage($by, $a);
+        $this->mustBeHeld($a);
+        $old = $a->photo_path;
+        $a->photo_path = Photos::store($file, 'property');
+        try {
+            $this->recorder->transaction(function () use ($by, $a, $old) {
+                $this->recorder->save($by->actor(), $a, 'asset.photo_changed');
+                $this->event($by, $a, 'photo', $old ? 'Photo changed.' : 'Photo added.');
+            });
+        } catch (Throwable $e) {
+            Photos::delete($a->photo_path);
+            throw $e;
+        }
+        Photos::delete($old);
+
+        return $a;
+    }
+
+    public function removePhoto(User $by, Asset $a): Asset
+    {
+        $this->mustManage($by, $a);
+        $this->mustBeHeld($a);
+        $old = $a->photo_path;
+        if (! $old) {
+            return $a;
+        }
+        $a->photo_path = null;
+        $this->recorder->transaction(function () use ($by, $a) {
+            $this->recorder->save($by->actor(), $a, 'asset.photo_removed');
+            $this->event($by, $a, 'photo', 'Photo removed.');
+        });
+        Photos::delete($old);
+
+        return $a;
+    }
+
+    /**
+     * What it is worth on the books: its cost, written down evenly over its working life from the day it was bought
+     * (straight line), never below nothing. Without a working life it stays at cost; let go, it is worth nothing.
+     */
+    public static function bookValue(Asset $a, ?string $on = null): ?int
+    {
+        if ($a->status === 'disposed') {
+            return 0;
+        }
+        if ($a->cost_minor === null) {
+            return null;
+        }
+        if (! $a->life_years || ! $a->bought_on) {
+            return $a->cost_minor;
+        }
+        $days = max(0, CarbonImmutable::parse($a->bought_on->toDateString())->diffInDays(CarbonImmutable::parse($on ?? today()->toDateString()), false));
+        $left = 1 - $days / ($a->life_years * 365.25);
+
+        return (int) max(0, round($a->cost_minor * $left));
+    }
+
     public function staff(User $me): Builder
     {
         return User::query()->where('church_id', $me->church_id)->where('is_active', true)->orderBy('name');
@@ -317,11 +427,15 @@ final class Property
                 throw new InventoryException('Choose a member of staff to keep it.');
             }
         }
+        $life = $d['life_years'] ?? null;
+        if ($life !== null && $life !== '' && (! is_numeric($life) || (int) $life < 1 || (int) $life > 100)) {
+            throw new InventoryException('The working life is from 1 to 100 years, or leave it empty.');
+        }
         $text = fn (string $k, int $max) => mb_substr(trim((string) ($d[$k] ?? '')), 0, $max) ?: null;
 
         return ['name' => mb_substr($name, 0, 150), 'kind' => $kind, 'description' => trim((string) ($d['description'] ?? '')) ?: null,
             'serial_no' => $text('serial_no', 80), 'location' => $text('location', 120), 'keeper_id' => $keeper?->id, 'bought_on' => $bought,
-            'cost_minor' => $cost === null ? null : (int) $cost, 'supplier' => $text('supplier', 120)];
+            'cost_minor' => $cost === null ? null : (int) $cost, 'supplier' => $text('supplier', 120), 'life_years' => $life === null || $life === '' ? null : (int) $life];
     }
 
     private function condition(string $c): string

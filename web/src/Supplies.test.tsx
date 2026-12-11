@@ -32,10 +32,10 @@ const base: Record<string, Reply> = {
 const S = '0190a000-0000-7000-8000-0000000000b1'
 const supply = {
   id: S, name: 'Communion cups', measure: 'packs', location: 'Vestry', low_at: 5, note: null, is_active: true, unit: { id: 'a1', name: 'Lamashegu Assembly' },
-  department: null, on_hand: 4, low: true,
+  department: null, on_hand: 4, value_minor: 8000, unit_cost_minor: 2000, low: true, currency: 'GHS', money: null,
   moves: [
-    { id: 'm2', kind: 'used', quantity: -8, on: '2026-12-06', cost_minor: null, currency: null, party: 'First Sunday communion', reference: null, note: null, by: 'Owner', reverses_id: null, reversed: false, can_reverse: true },
-    { id: 'm1', kind: 'received', quantity: 12, on: '2026-12-01', cost_minor: 24000, currency: 'GHS', party: 'Melcom', reference: 'INV-55', note: null, by: 'Owner', reverses_id: null, reversed: false, can_reverse: true },
+    { id: 'm2', kind: 'used', quantity: -8, on: '2026-12-06', cost_minor: null, currency: null, party: 'First Sunday communion', reference: null, note: null, by: 'Owner', reverses_id: null, reversed: false, can_reverse: true, value_minor: 0, in_accounts: false, paired: false },
+    { id: 'm1', kind: 'received', quantity: 12, on: '2026-12-01', cost_minor: 24000, currency: 'GHS', party: 'Melcom', reference: 'INV-55', note: null, by: 'Owner', reverses_id: null, reversed: false, can_reverse: true, value_minor: 0, in_accounts: false, paired: false },
   ],
   kinds: { received: 'Received', used: 'Used', counted: 'Count difference', reversal: 'Reversal' }, can: { manage: true },
 }
@@ -46,7 +46,7 @@ describe('supplies', () => {
   it('lists supplies with those running low marked', async () => {
     window.history.replaceState({}, '', '/app/supplies')
     sessionStorage.clear()
-    server({ ...base, 'GET /api/supplies': [200, { rows: [supply, { ...supply, id: 'x', name: 'Offering envelopes', on_hand: 300, low_at: null, low: false }], can_add: true }] })
+    server({ ...base, 'GET /api/supplies': [200, { value_minor: 8000, currency: 'GHS', rows: [supply, { ...supply, id: 'x', name: 'Offering envelopes', on_hand: 300, low_at: null, low: false }], can_add: true }] })
     render(<App />)
     expect(await screen.findByText('Communion cups')).toBeTruthy()
     expect(screen.getByText('Offering envelopes')).toBeTruthy()
@@ -80,5 +80,40 @@ describe('supplies', () => {
     fireEvent.change(reason, { target: { value: 'Entered on the wrong supply' } })
     fireEvent.click(await screen.findByText('Reverse it'))
     await waitFor(() => expect(sent.find((s) => s.path === '/api/supply-moves/m2/reverse')?.body).toEqual({ reason: 'Entered on the wrong supply' }))
+  })
+})
+
+describe('supplies and the accounts', () => {
+  it('records a delivery as an expense in the same step', async () => {
+    window.history.replaceState({}, '', `/app/supplies/${S}`)
+    sessionStorage.clear()
+    const money = { accounts: [{ id: 'acc1', name: 'GCB current', unit: 'Lamashegu Assembly' }], expense: [{ id: 'cat1', name: 'Office and printing' }], income: [] }
+    const sent = server({ ...base, [`GET /api/supplies/${S}`]: [200, { ...supply, money }], [`POST /api/supplies/${S}/moves`]: [201, { id: 'm3', quantity: 10 }] })
+    render(<App />)
+    expect(await screen.findByText(/Worth GHS 80.00/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Received' }))
+    fireEvent.change(await screen.findByLabelText(/How many \(packs\)/), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Cost, all of it'), { target: { value: '200' } })
+    fireEvent.click(screen.getByLabelText('Also record it in the church accounts as an expense'))
+    fireEvent.change(await screen.findByLabelText(/Paid from/), { target: { value: 'acc1' } })
+    fireEvent.change(screen.getByLabelText(/Spent on/), { target: { value: 'cat1' } })
+    fireEvent.click(await screen.findByText('Record it'))
+    await waitFor(() => expect(sent.find((x) => x.method === 'POST')?.body).toMatchObject({ kind: 'received', quantity: 10, cost_minor: 20000,
+      money_account_id: 'acc1', category_id: 'cat1' }))
+  })
+
+  it('sends supplies to another place', async () => {
+    window.history.replaceState({}, '', `/app/supplies/${S}`)
+    sessionStorage.clear()
+    const sent = server({ ...base, [`GET /api/supplies/${S}`]: [200, supply],
+      'GET /api/supplies/options': [200, { places: [{ unit_id: 'a1', name: 'Lamashegu Assembly', department_id: null, department: null },
+        { unit_id: 'b1', name: 'Bolgatanga Assembly', department_id: null, department: null }] }],
+      [`POST /api/supplies/${S}/send`]: [201, { id: 'm4', quantity: -2 }] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Send elsewhere' }))
+    expect(await screen.findByText('Bolgatanga Assembly')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/How many \(packs\)/), { target: { value: '2' } })
+    fireEvent.click(await screen.findByText('Send it'))
+    await waitFor(() => expect(sent.find((x) => x.path === `/api/supplies/${S}/send`)?.body).toMatchObject({ unit_id: 'b1', quantity: 2 }))
   })
 })

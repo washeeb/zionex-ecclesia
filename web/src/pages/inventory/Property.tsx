@@ -1,19 +1,20 @@
 import { Badge, Button, Field, Input, Radio, RadioGroup, Select, Tab, TabList, Textarea } from '@fluentui/react-components'
 import { AddRegular, ArrowLeftRegular, DismissRegular, SearchRegular } from '@fluentui/react-icons'
 import { Card, DataTable, Pager, rememberPage, useLoad, type Column } from '@washeeb/zionex-office-ui'
-import { useCallback, useEffect, useState } from 'react'
-import { get, patch, post } from '../../api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { del, get, patch, post } from '../../api'
 import { ErrorBar, FormDialog, ListBar, Loading, PageHeader, useUi } from '../../components/ui'
 import { clearQuery, go, useQuery } from '../../router'
 import { day } from '../care/Care'
 import { money } from '../events/Events'
+import { checkLink, linkBody, MoneyLink, noLink, type MoneyOptions } from './MoneyLink'
 
 type Named = { id: string; name: string }
 type Status = 'in_use' | 'on_loan' | 'in_repair' | 'disposed'
 type Condition = 'good' | 'fair' | 'poor' | 'broken'
 export type AssetRow = {
   id: string; number: string; name: string; kind: string; status: Status; condition: Condition; unit: Named; department: Named | null
-  keeper: Named | null; serial_no: string | null; location: string | null; bought_on: string | null; cost_minor: number | null; currency: string
+  keeper: Named | null; serial_no: string | null; location: string | null; bought_on: string | null; cost_minor: number | null; book_minor: number | null; currency: string
   loan: { borrower: string; due_on: string | null; late: boolean } | null
 }
 type Loan = {
@@ -25,11 +26,13 @@ type AssetFull = AssetRow & {
   description: string | null; supplier: string | null; disposed_on: string | null; disposed_how: string | null; disposed_for_minor: number | null
   disposed_reason: string | null; loans: Loan[]; history: { what: string; note: string; by: string | null; at: string }[]
   kinds: Record<string, string>; conditions: Record<string, string>; disposals: Record<string, string>
+  life_years: number | null; photo: string | null; bought_in_accounts: boolean; sold_in_accounts: boolean; money: MoneyOptions | null
   can: { manage: boolean; report: boolean }
 }
 type Options = {
   places: { unit_id: string; name: string; department_id: string | null; department: string | null }[]
   kinds: Record<string, string>; conditions: Record<string, string>; disposals: Record<string, string>; currency: string; staff: Named[]
+  money: MoneyOptions | null
 }
 
 const STATUS: Record<Status, { label: string; color: 'brand' | 'warning' | 'informative' | 'subtle' }> = {
@@ -64,7 +67,7 @@ export function PropertyPage() {
   const [adding, setAdding] = useState(false)
   useEffect(() => { if (query.get('new')) { setAdding(true); clearQuery() } }, [query])
   const params = new URLSearchParams({ ...(tab === 'mine' ? { mine: '1', status: 'held' } : { status: tab }), ...(q ? { q } : {}), ...(kind ? { kind } : {}) })
-  const { data, loading, error } = useLoad(() => get<{ rows: AssetRow[]; total: number; value_minor: number; currency: string; can_add: boolean; kinds: Record<string, string> }>(
+  const { data, loading, error } = useLoad(() => get<{ rows: AssetRow[]; total: number; value_minor: number; book_minor: number; currency: string; can_add: boolean; kinds: Record<string, string> }>(
     `/api/property?${params}&page=${page}&per_page=${per}`), [params.toString(), page, per])
   const columns: Column<AssetRow>[] = [
     { key: 'name', label: 'Item', render: (a) => <>
@@ -76,7 +79,8 @@ export function PropertyPage() {
     { key: 'status', label: 'Status', render: (a) => <>
       <Badge appearance="tint" color={STATUS[a.status].color}>{STATUS[a.status].label}</Badge>
       {a.loan && <div style={{ fontSize: 12 }}>To {a.loan.borrower}{a.loan.due_on ? `, back ${day(a.loan.due_on)}` : ''}{a.loan.late && <> <Badge appearance="tint" color="danger">Late</Badge></>}</div>}</> },
-    { key: 'cost', label: 'Cost', render: (a) => (a.cost_minor !== null ? money(a.cost_minor, a.currency) : '') },
+    { key: 'cost', label: 'Cost', render: (a) => (a.cost_minor !== null ? <>{money(a.cost_minor, a.currency)}
+      {a.book_minor !== null && a.book_minor !== a.cost_minor && <div style={{ fontSize: 12 }}>Book value {money(a.book_minor, a.currency)}</div>}</> : '') },
   ]
   return (
     <div className={ui.page}>
@@ -93,7 +97,8 @@ export function PropertyPage() {
           <option value="">Every kind</option>{Object.entries(data?.kinds ?? {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
       </ListBar>
-      {data && data.value_minor > 0 && <p className={ui.muted} style={{ margin: 0 }}>What these cost: {money(data.value_minor, data.currency)}</p>}
+      {data && data.value_minor > 0 && <p className={ui.muted} style={{ margin: 0 }}>What these cost: {money(data.value_minor, data.currency)}
+        {data.book_minor !== data.value_minor && ` · Worth on the books now: ${money(data.book_minor, data.currency)}`}</p>}
       <div className={ui.card}>
         <DataTable label="Property" columns={columns} rows={data?.rows ?? []} loading={loading} minWidth={820}
           empty={q || kind ? 'No item matches.' : tab === 'held' ? 'No property on the register yet.' : 'None here.'} />
@@ -111,8 +116,9 @@ function AssetDialog({ asset, onClose, onSaved }: { asset?: AssetFull; onClose: 
   const [d, setD] = useState({
     place: '', name: asset?.name ?? '', kind: asset?.kind ?? 'other', description: asset?.description ?? '', serial_no: asset?.serial_no ?? '',
     location: asset?.location ?? '', keeper_id: asset?.keeper?.id ?? '', bought_on: asset?.bought_on ?? '', supplier: asset?.supplier ?? '',
-    cost: asset?.cost_minor != null ? String(asset.cost_minor / 100) : '', condition: 'good',
+    cost: asset?.cost_minor != null ? String(asset.cost_minor / 100) : '', condition: 'good', life: asset?.life_years != null ? String(asset.life_years) : '',
   })
+  const [link, setLink] = useState(noLink)
   useEffect(() => {
     void get<Options>('/api/property/options').then((x) => { setO(x); setD((v) => ({ ...v, place: v.place || (x.places[0] ? `${x.places[0].unit_id}|${x.places[0].department_id ?? ''}` : '') })) })
       .catch(setFailed)
@@ -123,11 +129,14 @@ function AssetDialog({ asset, onClose, onSaved }: { asset?: AssetFull; onClose: 
       onSubmit={async () => {
         const cost = toMinor(d.cost)
         if (cost !== null && (Number.isNaN(cost) || cost < 0)) throw new Error('The cost is an amount, such as 8500.')
+        const life = d.life.trim() ? Number(d.life) : null
+        if (life !== null && (!Number.isInteger(life) || life < 1 || life > 100)) throw new Error('The working life is a whole number of years, from 1 to 100.')
+        checkLink(link)
         const body = { name: d.name, kind: d.kind, description: d.description || null, serial_no: d.serial_no || null, location: d.location || null,
-          keeper_id: d.keeper_id || null, bought_on: d.bought_on || null, supplier: d.supplier || null, cost_minor: cost }
+          keeper_id: d.keeper_id || null, bought_on: d.bought_on || null, supplier: d.supplier || null, cost_minor: cost, life_years: life }
         if (asset) { await patch(`/api/property/${asset.id}`, body); onSaved(asset.id); return }
         const [unit_id, department_id] = d.place.split('|')
-        const r = await post<{ id: string }>('/api/property', { ...body, unit_id, department_id: department_id || null, condition: d.condition })
+        const r = await post<{ id: string }>('/api/property', { ...body, unit_id, department_id: department_id || null, condition: d.condition, ...linkBody(link) })
         onSaved(r.id)
       }}>
       <ErrorBar error={failed} />
@@ -147,6 +156,9 @@ function AssetDialog({ asset, onClose, onSaved }: { asset?: AssetFull; onClose: 
       <Field label="Bought"><Input type="date" value={d.bought_on} max={today()} onChange={set('bought_on')} /></Field>
       <Field label={`Cost${o ? ` (${o.currency})` : ''}`} hint="Leave empty if it is not known, or it was a gift."><Input inputMode="decimal" value={d.cost} onChange={set('cost')} /></Field>
       <Field label="Bought from, or given by"><Input value={d.supplier} onChange={set('supplier')} maxLength={120} /></Field>
+      <Field label="Working life (years)" hint="How long it should last. Its book value goes down evenly over these years from the day it was bought. Leave empty to keep it at cost.">
+        <Input inputMode="numeric" value={d.life} onChange={set('life')} style={{ maxWidth: '8rem' }} /></Field>
+      {!asset && <MoneyLink money={o?.money} kind="expense" value={link} onChange={setLink} />}
       <Field label="About it"><Textarea value={d.description} onChange={set('description')} /></Field>
     </FormDialog>
   )
@@ -215,17 +227,22 @@ function ConditionDialog({ title, submit, path, start, withDay, onClose, onSaved
 }
 
 function DisposeDialog({ asset, onClose, onSaved }: { asset: AssetFull; onClose: () => void; onSaved: () => void }) {
-  const [d, setD] = useState({ how: 'scrapped', reason: '', amount: '', on: today() })
+  const [d, setD] = useState({ how: 'scrapped', reason: '', amount: '', on: today(), buyer: '' })
+  const [link, setLink] = useState(noLink)
   return (
     <FormDialog open danger title={`Let go of ${asset.name}`} submit="Let it go" onClose={onClose}
       onSubmit={async () => {
-        await post(`/api/property/${asset.id}/dispose`, { how: d.how, reason: d.reason, on: d.on, amount_minor: d.how === 'sold' ? toMinor(d.amount) : null })
+        if (d.how === 'sold') checkLink(link)
+        await post(`/api/property/${asset.id}/dispose`, { how: d.how, reason: d.reason, on: d.on, amount_minor: d.how === 'sold' ? toMinor(d.amount) : null,
+          buyer: d.how === 'sold' ? d.buyer || null : null, ...(d.how === 'sold' ? linkBody(link) : linkBody(noLink)) })
         onSaved()
       }}>
       <p style={{ marginTop: 0 }}>It stays on the register as it was, marked let go. This cannot be undone.</p>
       <Field label="How it went"><Select value={d.how} onChange={(_, x) => setD({ ...d, how: x.value })}>
         {Object.entries(asset.disposals).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
       {d.how === 'sold' && <Field label={`Sold for (${asset.currency})`} required><Input inputMode="decimal" value={d.amount} onChange={(_, x) => setD({ ...d, amount: x.value })} /></Field>}
+      {d.how === 'sold' && <Field label="Sold to"><Input value={d.buyer} onChange={(_, x) => setD({ ...d, buyer: x.value })} maxLength={120} /></Field>}
+      {d.how === 'sold' && <MoneyLink money={asset.money} kind="income" value={link} onChange={setLink} />}
       <Field label="On"><Input type="date" value={d.on} max={today()} onChange={(_, x) => setD({ ...d, on: x.value })} /></Field>
       <Field label="Why, or what happened" required><Textarea value={d.reason} onChange={(_, x) => setD({ ...d, reason: x.value })} maxLength={255} /></Field>
     </FormDialog>
@@ -237,7 +254,7 @@ export function PropertyDetail({ id }: { id: string }) {
   const ui = useUi()
   const [tick, setTick] = useState(0)
   const { data: a, error: loadError } = useLoad(() => get<AssetFull>(`/api/property/${id}`), [id, tick])
-  const [dialog, setDialog] = useState<null | 'edit' | 'lend' | 'back' | 'repair' | 'repaired' | 'condition' | 'dispose'>(null)
+  const [dialog, setDialog] = useState<null | 'edit' | 'lend' | 'back' | 'repair' | 'repaired' | 'condition' | 'dispose' | 'move'>(null)
   const [error, setError] = useState<unknown>(null)
   const refresh = useCallback(() => setTick((x) => x + 1), [])
   const label = a ? `${a.number} ${a.name}` : ''
@@ -268,6 +285,7 @@ export function PropertyDetail({ id }: { id: string }) {
             {held && a.can.manage && a.status === 'in_use' && <Button onClick={() => setDialog('repair')}>Send for repair</Button>}
             {held && a.can.manage && a.status === 'in_repair' && <Button appearance="primary" onClick={() => setDialog('repaired')}>Back from repair</Button>}
             {held && a.can.report && a.status !== 'on_loan' && <Button onClick={() => setDialog('condition')}>Say how it is</Button>}
+            {held && a.can.manage && a.status !== 'on_loan' && <Button onClick={() => setDialog('move')}>Move it</Button>}
             {held && a.can.manage && <Button onClick={() => setDialog('edit')}>Change</Button>}
             {held && a.can.manage && a.status !== 'on_loan' && <Button appearance="subtle" onClick={() => setDialog('dispose')}>Let it go</Button>}
           </div>
@@ -285,15 +303,19 @@ export function PropertyDetail({ id }: { id: string }) {
           {a.location && <div><dt className={ui.muted}>Kept at</dt><dd>{a.location}</dd></div>}
           {a.serial_no && <div><dt className={ui.muted}>Serial or registration</dt><dd>{a.serial_no}</dd></div>}
           {a.bought_on && <div><dt className={ui.muted}>Bought</dt><dd>{day(a.bought_on)}</dd></div>}
-          {a.cost_minor !== null && <div><dt className={ui.muted}>Cost</dt><dd>{money(a.cost_minor, a.currency)}</dd></div>}
+          {a.cost_minor !== null && <div><dt className={ui.muted}>Cost</dt><dd>{money(a.cost_minor, a.currency)}{a.bought_in_accounts && <> <Badge appearance="tint" color="informative">In the accounts</Badge></>}</dd></div>}
+          {a.book_minor !== null && held && <div><dt className={ui.muted}>Book value</dt><dd>{money(a.book_minor, a.currency)}
+            <div className={ui.muted} style={{ fontSize: 12 }}>{a.life_years ? `Written down over ${a.life_years} years` : 'Kept at cost: no working life given'}</div></dd></div>}
           {a.supplier && <div><dt className={ui.muted}>From</dt><dd>{a.supplier}</dd></div>}
           {a.loan && <div><dt className={ui.muted}>Lent to</dt><dd>{a.loan.borrower}{a.loan.due_on ? `, due back ${day(a.loan.due_on)}` : ''}</dd></div>}
           {a.disposed_on && <div><dt className={ui.muted}>Let go</dt><dd>{a.disposals[a.disposed_how ?? ''] ?? a.disposed_how} on {day(a.disposed_on)}
-            {a.disposed_for_minor !== null ? ` for ${money(a.disposed_for_minor, a.currency)}` : ''}</dd></div>}
+            {a.disposed_for_minor !== null ? ` for ${money(a.disposed_for_minor, a.currency)}` : ''}{a.sold_in_accounts && <> <Badge appearance="tint" color="informative">In the accounts</Badge></>}</dd></div>}
           {a.disposed_reason && <div><dt className={ui.muted}>Why</dt><dd>{a.disposed_reason}</dd></div>}
         </dl>
         {a.description && <p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{a.description}</p>}
       </Card>
+
+      <PhotoCard asset={a} onChanged={refresh} />
 
       <Card title={`Loans (${a.loans.length})`}>
         <DataTable label="Loans" columns={loanColumns} rows={a.loans} minWidth={560} empty="Never lent out." />
@@ -320,7 +342,74 @@ export function PropertyDetail({ id }: { id: string }) {
         onClose={() => setDialog(null)} onSaved={refresh} />}
       {dialog === 'repair' && <RepairDialog name={a.name} onClose={() => setDialog(null)} onSend={(note) => send(`/api/property/${id}/repair`, { note: note || null })} />}
       {dialog === 'dispose' && <DisposeDialog asset={a} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {dialog === 'move' && <MoveDialog asset={a} onClose={() => setDialog(null)} onSaved={refresh} />}
     </div>
+  )
+}
+
+/** Moved to another place, or into a department's care: written in its history. */
+function MoveDialog({ asset, onClose, onSaved }: { asset: AssetFull; onClose: () => void; onSaved: () => void }) {
+  const [places, setPlaces] = useState<Options['places']>([])
+  const [failed, setFailed] = useState<unknown>(null)
+  const [d, setD] = useState({ place: '', location: '', note: '' })
+  const here = `${asset.unit.id}|${asset.department?.id ?? ''}`
+  useEffect(() => {
+    void get<Options>('/api/property/options').then((x) => {
+      const others = x.places.filter((p) => `${p.unit_id}|${p.department_id ?? ''}` !== here)
+      setPlaces(others)
+      setD((v) => ({ ...v, place: v.place || (others[0] ? `${others[0].unit_id}|${others[0].department_id ?? ''}` : '') }))
+    }).catch(setFailed)
+  }, [here])
+  return (
+    <FormDialog open title={`Move ${asset.name}`} submit="Move it" onClose={onClose}
+      onSubmit={async () => {
+        if (!d.place) throw new Error('Choose where it goes.')
+        const [unit_id, department_id] = d.place.split('|')
+        await post(`/api/property/${asset.id}/move`, { unit_id, department_id: department_id || null, location: d.location || null, note: d.note || null })
+        onSaved()
+      }}>
+      <ErrorBar error={failed} />
+      <p style={{ marginTop: 0 }}>Now at {asset.unit.name}{asset.department ? ` · ${asset.department.name}` : ''}. The move is written in its history.</p>
+      <Field label="To" required>
+        <Select value={d.place} onChange={(_, x) => setD({ ...d, place: x.value })}>
+          {places.map((p) => <option key={`${p.unit_id}|${p.department_id ?? ''}`} value={`${p.unit_id}|${p.department_id ?? ''}`}>{p.name}{p.department ? ` · ${p.department}` : ''}</option>)}
+        </Select>
+      </Field>
+      <Field label="Kept at there" hint="The room or building."><Input value={d.location} onChange={(_, x) => setD({ ...d, location: x.value })} maxLength={120} /></Field>
+      <Field label="Why"><Input value={d.note} onChange={(_, x) => setD({ ...d, note: x.value })} maxLength={200} /></Field>
+    </FormDialog>
+  )
+}
+
+/** One photo of the item, to know it again (and for the insurer). */
+function PhotoCard({ asset, onChanged }: { asset: AssetFull; onChanged: () => void }) {
+  const ui = useUi()
+  const [error, setError] = useState<unknown>(null)
+  const [stamp, setStamp] = useState(0) // a new photo under the same address shows at once
+  const picker = useRef<HTMLInputElement>(null)
+  const may = asset.can.manage && asset.status !== 'disposed'
+  if (!may && !asset.photo) return null
+  const upload = async (file: File | undefined) => {
+    if (!file) return
+    setError(null)
+    const body = new FormData()
+    body.append('photo', file)
+    try { await post(`/api/property/${asset.id}/photo`, body); setStamp(Date.now()); onChanged() } catch (e) { setError(e) }
+  }
+  return (
+    <Card title="Photo">
+      <ErrorBar error={error} />
+      <div className={ui.row} style={{ alignItems: 'flex-start', gap: 24 }}>
+        {asset.photo ? <img src={`${asset.photo}?v=${stamp}`} alt={`Photo of ${asset.name}`} style={{ width: 200, maxHeight: 160, objectFit: 'cover', borderRadius: 8 }} />
+          : <span className={ui.muted}>No photo yet.</span>}
+        {may && <div className={ui.row}>
+          <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label="Choose a photo"
+            onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = '' }} />
+          <Button onClick={() => picker.current?.click()}>{asset.photo ? 'Change photo' : 'Add photo'}</Button>
+          {asset.photo && <Button appearance="subtle" onClick={() => void del(`/api/property/${asset.id}/photo`).then(onChanged).catch(setError)}>Remove photo</Button>}
+        </div>}
+      </div>
+    </Card>
   )
 }
 
