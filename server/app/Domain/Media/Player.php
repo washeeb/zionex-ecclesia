@@ -65,7 +65,7 @@ final class Player
             return null;
         }
 
-        return rtrim($base, '/').'/'.$ref;
+        return rtrim($base, '/').'/'.$ref.'/'; // the media server sends the address without the slash here
     }
 
     /** The provider's own page for it, to open outside the church's pages. */

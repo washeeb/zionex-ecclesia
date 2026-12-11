@@ -12,7 +12,7 @@ use App\Http\Controllers\TwoStepSetupController;
 use App\Http\Controllers\WatchController;
 use App\Http\Middleware\EnsureTwoStep;
 use App\Http\Middleware\SignOutWhenIdle;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 use Spatie\LaravelPasskeys\Http\Controllers\GeneratePasskeyAuthenticationOptionsController;
 
@@ -29,7 +29,7 @@ Route::get('/app/{path?}', function () {
 // The link at the foot of e-mails to members (part 6a): signed, so it needs no sign-in and no form token.
 Route::get('m/stop/{recipient}', [StopLinkController::class, 'show'])->whereUuid('recipient')->middleware(['signed', 'throttle:30,1'])->name('messages.stop');
 Route::post('m/stop/{recipient}', [StopLinkController::class, 'stop'])->whereUuid('recipient')->middleware(['signed', 'throttle:30,1'])
-    ->withoutMiddleware(ValidateCsrfToken::class);
+    ->withoutMiddleware(PreventRequestForgery::class);
 
 // Paying online (part 7c): the giving page, the page a payer comes back to, event pay links (signed, so they cannot
 // be made up for someone else's ticket), and the provider's notices (no form token: the provider sends them; each is
@@ -40,7 +40,7 @@ Route::get('give/done', [PayController::class, 'done'])->middleware('throttle:30
 Route::get('pay/event/{registration}', [PayController::class, 'eventForm'])->whereUuid('registration')->middleware(['signed', 'throttle:30,1'])->name('pay.event');
 Route::post('pay/event/{registration}', [PayController::class, 'payEvent'])->whereUuid('registration')->middleware(['signed', 'throttle:10,1']);
 Route::post('payments/notice/{provider}', [PayController::class, 'notice'])->whereIn('provider', ['hubtel', 'paystack', 'flutterwave', 'custom'])
-    ->middleware('throttle:120,1')->withoutMiddleware(ValidateCsrfToken::class);
+    ->middleware('throttle:120,1')->withoutMiddleware(PreventRequestForgery::class);
 
 // The church's public watch and sermon pages (part 10a): only once the church opens them, and only while the
 // licence names the media extra. Published sermons only.
@@ -52,7 +52,7 @@ Route::get('sermons/{sermon}/video.mp4', [WatchController::class, 'video'])->whe
 Route::get('listen', [WatchController::class, 'listen'])->middleware('throttle:120,1');
 // The church's own media server asks who may stream and watch (part 10d). Called for viewers' requests, all from the
 // media server's own address, so no per-address limit (it would refuse viewers); stream keys are 128-bit random.
-Route::post('media/own/auth', [OwnMediaController::class, 'auth'])->withoutMiddleware(ValidateCsrfToken::class);
+Route::post('media/own/auth', [OwnMediaController::class, 'auth'])->withoutMiddleware(PreventRequestForgery::class);
 
 // The podcast (part 10c): its page, the RSS feed Apple Podcasts and Spotify read, the audio and the artwork.
 Route::get('podcast', [PodcastFeedController::class, 'page'])->middleware('throttle:120,1');
