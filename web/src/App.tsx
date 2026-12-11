@@ -25,6 +25,7 @@ import { ServicePlansPage } from './pages/planning/ServicePlans'
 import { SongsPage } from './pages/planning/Songs'
 import { EventsPage } from './pages/events/Events'
 import { MyTasksPage, ProjectDetail, ProjectsPage } from './pages/projects/Projects'
+import { LoansPage, PropertyDetail, PropertyPage } from './pages/inventory/Property'
 import { GroupDetail } from './pages/groups/GroupDetail'
 import { GroupsPage } from './pages/groups/Groups'
 import { LeadersPage } from './pages/groups/Leaders'
@@ -74,6 +75,8 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/events': { render: () => <EventsPage /> },
   '/projects': { render: () => <ProjectsPage /> },
   '/my-tasks': { render: () => <MyTasksPage /> },
+  '/property': { render: () => <PropertyPage /> },
+  '/property-loans': { render: () => <LoansPage /> },
   '/service-plans': { render: () => <ServicePlansPage /> },
   '/rotas': { render: () => <RotasPage /> },
   '/songs': { render: () => <SongsPage /> },
@@ -124,7 +127,7 @@ function Screens({ dark }: { dark: boolean }) {
   if (me.must_set_up_two_step) return <SetUpTwoStep />
   if (me.must_change_password) return <ChangePassword />
   if (!shell) return <div style={centred}><Loader variation={ZOE} /></div>
-  // One record's own page: /members/<id>, /services/<id>, /care/<id>, /groups/<id>, /events/<id>, /service-plans/<id>, /rotas/<id>, /messages/<id>, /offering-counts/<id>, /projects/<id>.
+  // One record's own page: /members/<id>, /services/<id>, /care/<id>, /groups/<id>, /events/<id>, /service-plans/<id>, /rotas/<id>, /messages/<id>, /offering-counts/<id>, /projects/<id>, /property/<id>.
   const member = path.match(/^\/members\/([0-9a-f-]{36})$/)
   const service = path.match(/^\/services\/([0-9a-f-]{36})$/)
   const care = path.match(/^\/care\/([0-9a-f-]{36})$/)
@@ -135,6 +138,7 @@ function Screens({ dark }: { dark: boolean }) {
   const message = path.match(/^\/messages\/([0-9a-f-]{36})$/)
   const count = path.match(/^\/offering-counts\/([0-9a-f-]{36})$/)
   const project = path.match(/^\/projects\/([0-9a-f-]{36})$/)
+  const asset = path.match(/^\/property\/([0-9a-f-]{36})$/)
   const page = member ? { render: () => <MemberDetail id={member[1]} />, narrow: false }
     : service ? { render: () => <ServiceDetail id={service[1]} />, narrow: false }
     : care ? { render: () => <CareDetail id={care[1]} />, narrow: true }
@@ -144,7 +148,8 @@ function Screens({ dark }: { dark: boolean }) {
     : rota ? { render: () => <RotaDetail id={rota[1]} />, narrow: false }
     : message ? { render: () => <MessageDetail id={message[1]} />, narrow: false }
     : count ? { render: () => <CountPage id={count[1]} />, narrow: false }
-    : project ? { render: () => <ProjectDetail id={project[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
+    : project ? { render: () => <ProjectDetail id={project[1]} />, narrow: false }
+    : asset ? { render: () => <PropertyDetail id={asset[1]} />, narrow: false } : (PAGES[path] ?? PAGES['/'])
 
   return (
     <Shell dark={dark}>

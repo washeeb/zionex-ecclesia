@@ -2,6 +2,7 @@
 
 namespace App\Office;
 
+use App\Models\Asset;
 use App\Models\PrayerChain;
 use App\Models\Project;
 use App\Models\ProjectTask;
@@ -28,6 +29,8 @@ final class OfficeMenu
         // Leading a project or being given a task is what lets someone see it, whatever their roles (paid extra `projects`).
         $projectsOn = Authorizer::licensed('projects.view');
         $myTasks = $projectsOn && (ProjectTask::query()->where('assignee_id', $me->id)->exists() || Project::query()->where('lead_id', $me->id)->exists());
+        // Keeping an item of church property lets someone see it (paid extra `inventory`).
+        $keeps = Authorizer::licensed('inventory.view') && Asset::query()->where('keeper_id', $me->id)->where('status', '!=', 'disposed')->exists();
 
         $page = fn (bool $show, string $label, string $url, array $words = []) => $show ? ['label' => $label, 'url' => $url, 'words' => $words] : null;
         $group = fn (string $label, array $items) => ['label' => $label, 'items' => array_values(array_filter($items))];
@@ -122,6 +125,12 @@ final class OfficeMenu
                     $page($any('projects.view', 'projects.manage') || $myTasks, 'My tasks', '/my-tasks', ['to do', 'assigned', 'due', 'work']),
                 ]),
             ]),
+            $tab('Property', 'stock', [
+                $group('Property', [
+                    $page($any('inventory.view', 'inventory.manage') || $keeps, 'Property register', '/property', ['assets', 'equipment', 'instruments', 'chairs', 'vehicles', 'inventory', 'custodian']),
+                    $page($any('inventory.view', 'inventory.manage'), 'Lent out', '/property-loans', ['loans', 'borrowed', 'returned', 'overdue']),
+                ]),
+            ]),
             $tab('Care', 'care', [
                 $group('Pastoral care', [
                     $page($any('care.view', 'care.manage'), 'Care cases', '/care', ['pastoral', 'visits', 'welfare', 'hospital', 'bereavement', 'counselling']),
@@ -169,6 +178,9 @@ final class OfficeMenu
             ]),
             $group('Projects', [
                 $page($any('projects.manage'), 'Project', '/projects?new=1'),
+            ]),
+            $group('Property', [
+                $page($any('inventory.manage'), 'Item of property', '/property?new=1'),
             ]),
             $group('Care', [
                 $page($any('care.view', 'care.manage'), 'Care case', '/care?new=1'),

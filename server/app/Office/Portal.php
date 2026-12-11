@@ -3,6 +3,7 @@
 namespace App\Office;
 
 use App\Domain\Care\Cases;
+use App\Domain\Inventory\Property;
 use App\Domain\Licensing\Licence;
 use App\Domain\Projects\Projects;
 use App\Models\Attendance;
@@ -104,6 +105,10 @@ final class Portal
                     ->filter(fn (Project $p) => $projects->mayManage($me, $p))->count();
                 $out[] = ['label' => 'Projects past the day they were due', 'count' => $late, 'url' => '/projects?late=1', 'urgent' => false];
             }
+        }
+        if (Authorizer::licensed('inventory.manage') && $this->authz->holdsAnywhere($me, 'inventory.manage')) {
+            $late = app(Property::class)->lateLoans($me);
+            $out[] = ['label' => 'Property lent out past the day it was due back', 'count' => $late, 'url' => '/property-loans?status=late', 'urgent' => false];
         }
         if ($this->authz->holdsAnywhere($me, 'giving.record')) {
             // A count waits for someone other than whoever last changed it.
