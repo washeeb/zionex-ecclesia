@@ -123,7 +123,7 @@ export function StaffPage() {
                   </TagGroup>
                 </TableCell>
                 <TableCell>
-                  <div>{p.two_step.length || p.passkeys ? [...p.two_step.map((m) => (m === 'app' ? 'App' : 'Code by message')), p.passkeys ? `${p.passkeys} passkey(s)` : ''].filter(Boolean).join(', ') : 'Password only'}</div>
+                  <div>{p.two_step.length || p.passkeys ? [...p.two_step.map((m) => (m === 'app' ? 'App' : 'Code by message')), p.passkeys ? `${p.passkeys} ${p.passkeys === 1 ? 'passkey' : 'passkeys'}` : ''].filter(Boolean).join(', ') : 'Password only'}</div>
                   <div className={ui.muted}>{p.last_signed_in_at ? `Last: ${new Date(p.last_signed_in_at).toLocaleString()}` : 'Never signed in'}</div>
                 </TableCell>
                 <TableCell>
