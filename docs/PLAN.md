@@ -110,6 +110,10 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
      project shows given, spent, in hand and what is left of its budget; it can be offered on the public giving page.
      Part 8 complete.
 9. **Inventory** (paid extra): church property and equipment (assets register, custodians, loans), supplies and their stock.
+   - 9a built 2026-12-12: the property register: numbered items at a place (or a department's), a member of staff
+     who keeps each one, condition, loans to members or others with due-back days, repairs, letting go (sold, given,
+     scrapped, lost, stolen), a history never changed, a Property and stores officer role, exports.
+   - 9b next: supplies and their stock.
 10. **Live stream and podcast** (paid extra): live services in the branded player (provider by default, self-hosted
     option), sermon archive with series, speakers and notes; the podcast self-hosted (audio and RSS feed from the
     church's own server or storage, for Apple and Spotify) or through a podcast host.

@@ -87,7 +87,6 @@ export function ProjectsPage() {
   )
 }
 
-/** Start a project, or change one (when `project` is given). */
 /** Given towards the project and spent on it (part 8b), against its budget, with the gifts and entries behind each figure. */
 function ProjectMoney({ p, money: m }: { p: ProjectFull; money: NonNullable<ProjectFull['money']> }) {
   const ui = useUi()
@@ -116,6 +115,7 @@ function ProjectMoney({ p, money: m }: { p: ProjectFull; money: NonNullable<Proj
   )
 }
 
+/** Start a project, or change one (when `project` is given). */
 function ProjectDialog({ project, onClose, onSaved }: { project?: ProjectFull; onClose: () => void; onSaved: (id: string) => void }) {
   const [o, setO] = useState<Options | null>(null)
   const [failed, setFailed] = useState<unknown>(null)

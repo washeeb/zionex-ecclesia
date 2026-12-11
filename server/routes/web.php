@@ -210,6 +210,19 @@ Route::prefix('api')->group(function () {
 
             // Projects and tasks (part 8a, paid extra).
             Route::get('projects', [Api\ProjectController::class, 'index']);
+            // Property register (part 9a, paid extra inventory)
+            Route::get('property', [Api\PropertyController::class, 'index']);
+            Route::get('property/options', [Api\PropertyController::class, 'options']);
+            Route::get('property/loans', [Api\PropertyController::class, 'loans']);
+            Route::post('property', [Api\PropertyController::class, 'store']);
+            Route::get('property/{id}', [Api\PropertyController::class, 'show'])->whereUuid('id');
+            Route::patch('property/{id}', [Api\PropertyController::class, 'update'])->whereUuid('id');
+            Route::post('property/{id}/condition', [Api\PropertyController::class, 'report'])->whereUuid('id');
+            Route::post('property/{id}/lend', [Api\PropertyController::class, 'lend'])->whereUuid('id');
+            Route::post('property/{id}/back', [Api\PropertyController::class, 'giveBack'])->whereUuid('id');
+            Route::post('property/{id}/repair', [Api\PropertyController::class, 'repair'])->whereUuid('id');
+            Route::post('property/{id}/repaired', [Api\PropertyController::class, 'repaired'])->whereUuid('id');
+            Route::post('property/{id}/dispose', [Api\PropertyController::class, 'dispose'])->whereUuid('id');
             Route::get('projects/options', [Api\ProjectController::class, 'options']);
             Route::get('projects/towards', [Api\ProjectController::class, 'towards']);
             Route::post('projects', [Api\ProjectController::class, 'store']);

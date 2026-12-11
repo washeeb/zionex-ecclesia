@@ -51,6 +51,8 @@ final class ExportController
             'receipts' => $this->receipts($request),
             'projects' => $this->projects($request),
             'tasks' => $this->projectTasks($request),
+            'property' => $this->property($request),
+            'lent' => $this->propertyLoans($request),
             default => abort(404),
         };
         DB::transaction(fn () => app(AuditLog::class)->recordRef($this->me($request)->actor(), 'export.made', 'list', null,
@@ -215,6 +217,29 @@ final class ExportController
             $t['assignee']['name'] ?? '', $t['due_on'] ?? '', $labels[$t['status']] ?? $t['status'], $t['done_by'] ?? '', $t['notes'] ?? ''])->all();
 
         return [$id ? 'Project tasks' : 'My tasks', ['Project no.', 'Project', 'Task', 'Given to', 'Due', 'Status', 'Done by', 'Notes'], $rows];
+    }
+
+    private function property(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $data = $this->read(PropertyController::class, 'index', $request);
+        $rows = collect($data['rows'])->map(fn ($a) => [$a['number'], $a['name'], $data['kinds'][$a['kind']] ?? $a['kind'], $data['statuses'][$a['status']] ?? $a['status'],
+            $data['conditions'][$a['condition']] ?? $a['condition'], $a['unit']['name'], $a['department']['name'] ?? '', $a['location'] ?? '', $a['keeper']['name'] ?? '',
+            $a['serial_no'] ?? '', $a['bought_on'] ?? '', $a['cost_minor'] !== null ? round($a['cost_minor'] / 100, 2) : '', $a['currency'],
+            $a['loan']['borrower'] ?? '', $a['loan']['due_on'] ?? ''])->all();
+
+        return ['Property register', ['No.', 'Item', 'Kind', 'Status', 'Condition', 'Place', 'Department', 'Kept at', 'Kept by', 'Serial no.', 'Bought', 'Cost',
+            'Currency', 'Lent to', 'Due back'], $rows];
+    }
+
+    private function propertyLoans(Request $request): array
+    {
+        $request->merge(['all' => true]);
+        $data = $this->read(PropertyController::class, 'loans', $request);
+        $rows = collect($data['rows'])->map(fn ($l) => [$l['asset']['number'], $l['asset']['name'], $l['asset']['place'] ?? '', $l['borrower'], $l['phone'] ?? '',
+            $l['out_on'], $l['due_on'] ?? '', $l['returned_on'] ?? '', $l['returned_condition'] ?? '', $l['lent_by'] ?? '', $l['note'] ?? ''])->all();
+
+        return ['Property lent out', ['No.', 'Item', 'Place', 'Lent to', 'Phone', 'Out', 'Due back', 'Returned', 'Condition back', 'Lent by', 'Note'], $rows];
     }
 
     private function read(string $controller, string $method, Request $request): array
