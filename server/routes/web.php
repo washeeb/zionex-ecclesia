@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api;
+use App\Http\Controllers\OwnMediaController;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\PasskeySignInController;
 use App\Http\Controllers\PayController;
@@ -46,6 +47,12 @@ Route::post('payments/notice/{provider}', [PayController::class, 'notice'])->whe
 Route::get('watch', [WatchController::class, 'watch'])->middleware('throttle:120,1');
 Route::get('sermons', [WatchController::class, 'sermons'])->middleware('throttle:120,1');
 Route::get('sermons/{sermon}', [WatchController::class, 'sermon'])->whereUuid('sermon')->middleware('throttle:120,1');
+Route::get('sermons/{sermon}/video.mp4', [WatchController::class, 'video'])->whereUuid('sermon')->middleware('throttle:600,1');
+// The live cast (part 10d): live audio, light enough for any phone.
+Route::get('listen', [WatchController::class, 'listen'])->middleware('throttle:120,1');
+// The church's own media server asks who may stream and watch (part 10d). Called for viewers' requests, all from the
+// media server's own address, so no per-address limit (it would refuse viewers); stream keys are 128-bit random.
+Route::post('media/own/auth', [OwnMediaController::class, 'auth'])->withoutMiddleware(ValidateCsrfToken::class);
 
 // The podcast (part 10c): its page, the RSS feed Apple Podcasts and Spotify read, the audio and the artwork.
 Route::get('podcast', [PodcastFeedController::class, 'page'])->middleware('throttle:120,1');
@@ -255,6 +262,8 @@ Route::prefix('api')->group(function () {
             Route::post('media/youtube/connect', [Api\MediaController::class, 'youtubeConnect']);
             Route::get('media/youtube/callback', [Api\MediaController::class, 'youtubeCallback'])->middleware('throttle:10,1');
             Route::get('live/{id}/key', [Api\MediaController::class, 'key'])->whereUuid('id');
+            Route::get('sermons/{id}/video.mp4', [Api\MediaController::class, 'sermonVideo'])->whereUuid('id');
+            Route::post('sermons/{id}/fetch-recording', [Api\MediaController::class, 'fetchAgain'])->whereUuid('id');
             // The podcast (part 10c).
             Route::get('podcast', [Api\PodcastController::class, 'show']);
             Route::put('podcast/settings', [Api\PodcastController::class, 'saveSettings']);

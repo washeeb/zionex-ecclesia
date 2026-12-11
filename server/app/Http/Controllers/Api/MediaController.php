@@ -14,7 +14,9 @@ use App\Security\Authorizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Sermons, series, live services and the public pages' settings (part 10a, paid extra `media`). */
 final class MediaController
@@ -34,7 +36,9 @@ final class MediaController
                 ->orderByRaw("case level when 'head_office' then 0 when 'area' then 1 when 'district' then 2 else 3 end")->orderBy('name')->get(['id', 'name']),
             'series' => SermonSeries::query()->where('church_id', $me->church_id)->orderByDesc('is_active')->orderBy('name')->get(['id', 'name', 'description', 'is_active']),
             'providers' => Player::PROVIDERS, 'statuses' => LiveStream::STATUSES,
-            'settings' => ['public_pages' => $s->public_pages, 'cloudflare_code' => $s->cloudflare_code, 'intro' => $s->intro],
+            'settings' => ['public_pages' => $s->public_pages, 'cloudflare_code' => $s->cloudflare_code, 'intro' => $s->intro,
+                'listen_url' => $s->listen_url, 'listen_type' => $s->listen_type],
+            'listen_page' => url('/listen'),
             'can_wide' => $authz->allows($me, 'media.manage'), 'public_url' => url('/watch'),
             'stream' => self::streamSettings($s, $authz->allows($me, 'media.manage')),
         ]);
@@ -44,12 +48,42 @@ final class MediaController
     private static function streamSettings(MediaSetting $s, bool $wide): array
     {
         $keys = (array) ($s->credentials ?? []);
+        if ($s->stream_provider === 'own') {
+            $keys += MediaSetting::OWN_DEFAULTS;
+        }
 
-        return ['provider' => $s->stream_provider, 'ready' => $s->streamReady(), 'youtube_privacy' => $s->youtube_privacy,
+        return ['provider' => $s->stream_provider, 'own_defaults' => MediaSetting::OWN_DEFAULTS, 'own_auth_url' => url('/media/own/auth'),
+            'own_config' => $wide && $s->stream_provider === 'own' && filled($keys['token'] ?? null) ? self::ownConfig() : null, 'ready' => $s->streamReady(), 'youtube_privacy' => $s->youtube_privacy,
             'key_labels' => MediaSetting::KEYS, 'plain' => MediaSetting::PLAIN, 'channel' => $wide ? ($keys['channel'] ?? null) : null,
             'youtube_connected' => filled($keys['refresh_token'] ?? null), 'youtube_redirect' => url('/api/media/youtube/callback'),
             'keys' => $wide ? collect(MediaSetting::KEYS[$s->stream_provider] ?? [])->mapWithKeys(fn ($label, $k) => [$k => [
                 'set' => filled($keys[$k] ?? null), 'value' => in_array($k, MediaSetting::PLAIN, true) ? ($keys[$k] ?? null) : null]])->all() : []];
+    }
+
+    /**
+     * The lines the church's mediamtx.yml needs, to paste in. The token is not in them: the media server sends the
+     * viewer's or Zoe's details to Zoe, and Zoe decides.
+     */
+    private static function ownConfig(): string
+    {
+        return implode("\n", [
+            '# ZionEX Zoe: the media server asks Zoe who may stream and watch.',
+            'authMethod: http',
+            'authHTTPAddress: '.url('/media/own/auth'),
+            'authHTTPExclude: []',
+            '# Zoe checks streams and fetches recordings here (keep them on this machine).',
+            'api: yes',
+            'apiAddress: 127.0.0.1:9997',
+            'playback: yes',
+            'playbackAddress: 127.0.0.1:9996',
+            'rtmp: yes',
+            'hls: yes',
+            'pathDefaults:',
+            '  record: yes',
+            '  recordFormat: fmp4',
+            '  # Zoe fetches each kept recording; the media server can then forget it.',
+            '  recordDeleteAfter: 30d',
+        ]);
     }
 
     public function saveStreamSettings(Request $request, Media $media): JsonResponse
@@ -107,7 +141,7 @@ final class MediaController
     public function saveSettings(Request $request, Media $media): JsonResponse
     {
         $media->saveSettings($this->me($request), $request->validate(['public_pages' => 'boolean', 'cloudflare_code' => 'nullable|string|max:120',
-            'intro' => 'nullable|string|max:500']));
+            'intro' => 'nullable|string|max:500', 'listen_url' => 'nullable|string|max:500', 'listen_type' => 'nullable|in:audio/mpeg,audio/aac']));
 
         return response()->json(['ok' => true]);
     }
@@ -152,10 +186,28 @@ final class MediaController
     {
         $s = $media->sermons($this->me($request))->with('unit:id,name', 'series:id,name')->findOrFail($id);
         $code = $media->settings($s->church_id)->cloudflare_code;
+        $own = $s->video_provider === 'own';
+        $file = $own && $s->recording_path ? url('/api/sermons/'.$s->id.'/video.mp4') : null;
 
         return response()->json(self::sermonRow($s) + ['summary' => $s->summary, 'notes' => $s->notes, 'speaker_member_id' => $s->speaker_member_id,
-            'video' => Player::link($s->video_provider, $s->video_ref, $code), 'embed' => Player::embed($s->video_provider, $s->video_ref, $code),
-            'public_url' => $s->is_published ? url('/sermons/'.$s->id) : null]);
+            'video' => $own ? $file : Player::link($s->video_provider, $s->video_ref, $code), 'embed' => $own ? null : Player::embed($s->video_provider, $s->video_ref, $code),
+            'file_url' => $file, 'recording_note' => $own ? $s->recording_note : null, 'public_url' => $s->is_published ? url('/sermons/'.$s->id) : null]);
+    }
+
+    /** A recording fetched from the church's own media server, for staff (published or not), with byte ranges. */
+    public function sermonVideo(Request $request, Media $media, string $id): BinaryFileResponse
+    {
+        $s = $media->sermons($this->me($request))->findOrFail($id);
+        abort_unless($s->recording_path && Storage::disk('media')->exists($s->recording_path), 404);
+
+        return response()->file(Storage::disk('media')->path($s->recording_path), ['Content-Type' => 'video/mp4', 'Accept-Ranges' => 'bytes', 'Cache-Control' => 'private, max-age=3600']);
+    }
+
+    public function fetchAgain(Request $request, Media $media, string $id): JsonResponse
+    {
+        $media->fetchAgain($this->me($request), $media->sermons($this->me($request))->with('unit')->findOrFail($id));
+
+        return response()->json(['ok' => true]);
     }
 
     public function storeSermon(Request $request, Media $media): JsonResponse
@@ -184,9 +236,10 @@ final class MediaController
             ->when(($f['status'] ?? 'coming') === 'past', fn ($q) => $q->whereIn('status', ['ended', 'cancelled']))
             ->with('unit:id,name')->orderBy(($f['status'] ?? 'coming') === 'coming' ? 'starts_at' : 'id', ($f['status'] ?? 'coming') === 'coming' ? 'asc' : 'desc')
             ->limit(500)->get();
-        $code = $media->settings($me->church_id)->cloudflare_code;
+        $s = $media->settings($me->church_id);
 
-        return response()->json(['rows' => $rows->map(fn (LiveStream $l) => self::streamRow($l, $code)), 'can_make' => $media->provider($me->church_id) !== null]);
+        return response()->json(['rows' => $rows->map(fn (LiveStream $l) => self::streamRow($l, $s->cloudflare_code, $s->ownPlayer())),
+            'can_make' => $media->provider($me->church_id) !== null, 'can_cast' => $s->listen_url !== null]);
     }
 
     public function storeStream(Request $request, Media $media): JsonResponse
@@ -241,7 +294,7 @@ final class MediaController
     private function streamRules(Request $request): array
     {
         return $request->validate(['unit_id' => 'required|uuid', 'title' => 'required|string|max:200', 'starts_at' => 'required|date', 'provider' => 'nullable|string|max:12',
-            'source' => 'nullable|string|max:500', 'make' => 'boolean']);
+            'source' => 'nullable|string|max:500', 'make' => 'boolean', 'live_cast' => 'boolean']);
     }
 
     private static function sermonRow(Sermon $s): array
@@ -251,11 +304,11 @@ final class MediaController
             'video_provider' => $s->video_provider, 'has_video' => $s->video_ref !== null, 'is_published' => $s->is_published];
     }
 
-    private static function streamRow(LiveStream $l, ?string $code): array
+    private static function streamRow(LiveStream $l, ?string $code, ?string $own): array
     {
         return ['id' => $l->id, 'title' => $l->title, 'starts_at' => $l->starts_at->toIso8601String(), 'status' => $l->status, 'provider' => $l->provider,
             'unit' => ['id' => $l->unit_id, 'name' => $l->unit?->name], 'went_live_at' => $l->went_live_at?->toIso8601String(), 'ended_at' => $l->ended_at?->toIso8601String(),
-            'sermon_id' => $l->sermon_id, 'link' => Player::link($l->provider, $l->source_ref, $code), 'playable' => Player::embed($l->provider, $l->source_ref, $code) !== null,
-            'made_by_zoe' => $l->made_by_zoe, 'ingest_url' => $l->ingest_url, 'provider_note' => $l->provider_note];
+            'sermon_id' => $l->sermon_id, 'link' => Player::link($l->provider, $l->source_ref, $code, $own), 'playable' => Player::embed($l->provider, $l->source_ref, $code, $own) !== null,
+            'made_by_zoe' => $l->made_by_zoe, 'live_cast' => $l->live_cast, 'ingest_url' => $l->ingest_url, 'provider_note' => $l->provider_note];
     }
 }

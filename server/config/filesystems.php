@@ -39,6 +39,14 @@ return [
         ],
 
         // Podcast audio and artwork (part 10c), served by Zoe itself so the feed's addresses never change.
+        // Recordings fetched from the church's own media server (part 10d), served by Zoe with byte ranges.
+        'media' => [
+            'driver' => 'local',
+            'root' => storage_path('app/media'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'podcast' => [
             'driver' => 'local',
             'root' => storage_path('app/podcast'),

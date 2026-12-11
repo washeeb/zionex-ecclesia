@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Media\Media;
 use App\Domain\Media\Podcast;
 use App\Models\Church;
+use App\Models\LiveStream;
 use App\Models\PodcastEpisode;
 use App\Models\PodcastSetting;
 use DOMDocument;
@@ -21,6 +22,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 final class PodcastFeedController
 {
     private const ITUNES = 'http://www.itunes.com/dtds/podcast-1.0.dtd';
+
+    private const PODCAST = 'https://podcastindex.org/namespace/1.0';
 
     public function __construct(private readonly Podcast $podcast) {}
 
@@ -64,6 +67,35 @@ final class PodcastFeedController
         if ($s->subcategory) {
             $sub = $cat->appendChild($doc->createElementNS(self::ITUNES, 'itunes:category'));
             $sub->setAttribute('text', $s->subcategory);
+        }
+        // The live cast (part 10d): live services marked for it, as Podcasting 2.0 live items. Apps that know them show
+        // "live" and play the church's live audio; others ignore them.
+        $media = app(Media::class)->settings($church->id);
+        if ($media->listen_url) {
+            $rss->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:podcast', self::PODCAST);
+            $casts = LiveStream::query()->where('church_id', $church->id)->where('live_cast', true)
+                ->where(fn ($q) => $q->where('status', 'live')
+                    ->orWhere(fn ($w) => $w->where('status', 'scheduled')->whereBetween('starts_at', [now()->subHours(3), now()->addDays(14)]))
+                    ->orWhere(fn ($w) => $w->where('status', 'ended')->where('ended_at', '>=', now()->subDay())))
+                ->orderBy('starts_at')->limit(20)->get();
+            foreach ($casts as $l) {
+                $start = $l->went_live_at ?? $l->starts_at;
+                $live = $ch->appendChild($doc->createElementNS(self::PODCAST, 'podcast:liveItem'));
+                $live->setAttribute('status', ['scheduled' => 'pending', 'live' => 'live', 'ended' => 'ended'][$l->status]);
+                $live->setAttribute('start', $start->toIso8601String());
+                $live->setAttribute('end', ($l->ended_at ?? $start->addHours(2))->toIso8601String());
+                $text($live, 'title', $l->title);
+                $text($live, 'description', $l->title.' · live from '.$church->name);
+                $guid = $text($live, 'guid', 'zoe-live-'.$l->id);
+                $guid->setAttribute('isPermaLink', 'false');
+                $enc = $live->appendChild($doc->createElement('enclosure'));
+                $enc->setAttribute('url', $media->listen_url);
+                $enc->setAttribute('type', $media->listen_type);
+                $enc->setAttribute('length', '0');
+                $link = $live->appendChild($doc->createElementNS(self::PODCAST, 'podcast:contentLink'));
+                $link->setAttribute('href', url('/listen'));
+                $link->appendChild($doc->createTextNode('Listen live'));
+            }
         }
         foreach ($episodes as $e) {
             $item = $ch->appendChild($doc->createElement('item'));
@@ -118,6 +150,11 @@ final class PodcastFeedController
         $links = collect(['Apple Podcasts' => $s->apple_url, 'Spotify' => $s->spotify_url, 'Other apps' => $s->other_url])->filter()
             ->map(fn ($u, $label) => '<a href="'.e($u).'" rel="noopener">'.e($label).'</a>')->implode(' · ');
         $body = ($s->description ? '<p>'.nl2br(e($s->description)).'</p>' : '').($links ? '<p>Listen in '.$links.'</p>' : '');
+        $media = app(Media::class)->settings($church->id);
+        $cast = $media->listen_url ? LiveStream::query()->where('church_id', $church->id)->where('live_cast', true)->where('status', 'live')->orderByDesc('went_live_at')->first() : null;
+        if ($cast) {
+            $body .= '<p class="live"><strong>Live now: '.e($cast->title).'</strong> · <a href="'.e(url('/listen')).'">Listen live</a></p>';
+        }
         if ($s->mode === 'zoe') {
             $body .= '<p class="small">Other podcast apps: add <a href="'.e(url('/podcast/feed.xml')).'">'.e(url('/podcast/feed.xml')).'</a></p>';
             $episodes = $this->published($church)->take(50);
@@ -133,7 +170,7 @@ final class PodcastFeedController
             .'body{font-family:system-ui,sans-serif;max-width:48rem;margin:2rem auto;padding:0 1rem;line-height:1.5;color:#222;background:#fff}'
             .'h1{font-size:1.4rem;margin:0}h2{font-size:1rem;font-weight:400;color:#666;margin:0 0 1rem}.small{color:#666;font-size:.9rem}a{color:#6b1a3a}'
             .'.art{width:160px;height:160px;border-radius:8px;float:right;margin:0 0 1rem 1rem}.list{list-style:none;padding:0;clear:both}'
-            .'.list li{padding:.75rem 0;border-bottom:1px solid #ddd}audio{display:block;width:100%;margin-top:.5rem}'
+            .'.list li{padding:.75rem 0;border-bottom:1px solid #ddd}.live{padding:.5rem .75rem;border:1px solid #c33;border-radius:6px}audio{display:block;width:100%;margin-top:.5rem}'
             .'@media(prefers-color-scheme:dark){body{background:#111;color:#eee}.small,h2{color:#aaa}a{color:#e0c060}.list li{border-color:#333}}'
             .'</style></head><body>'.$art.'<h1>'.e($s->title ?: $church->name).'</h1><h2>'.e($s->author ?: $church->name).'</h2>'.$body.'</body></html>';
 

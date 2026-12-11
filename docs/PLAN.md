@@ -127,8 +127,12 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       or its YouTube channel), gives the server and key for the streaming software, ends it there and keeps the recording.
     - 10c (built): the podcast, kept by Zoe (audio on the church's server, the RSS feed for Apple Podcasts and
       Spotify, a public podcast page) or through a podcast host (links only); episodes from sermons.
-    - 10d (next): self-hosted streaming (RTMP in, HLS out) for churches with the server and upload bandwidth; the
-      church's own cloud storage for podcast audio (needs the S3 driver package, owner's OK to add it).
+    - 10d (built): self-hosted streaming on the church's own media server (MediaMTX: RTMP in, its player out; Zoe
+      checks every stream key and viewer, and fetches each recording kept as a sermon). The live cast (owner's
+      request): live audio from an Icecast or Shoutcast address on a `/listen` page, on the watch page and in the podcast
+      feed as live items (Podcasting 2.0), for each live service marked as a live cast.
+    - Still open in part 10: the church's own cloud storage for podcast audio and recordings (needs the S3 driver
+      package; the owner's OK is needed to add it).
 11. **Member app (PWA)** (paid extra): profile and family, giving (MoMo), events and tickets, prayer requests, groups, live stream
     and sermons, notifications.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.

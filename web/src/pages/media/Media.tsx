@@ -11,23 +11,27 @@ type Named = { id: string; name: string }
 type Series = Named & { description: string | null; is_active: boolean }
 export type MediaOptions = {
   places: Named[]; series: Series[]; providers: Record<string, string>; statuses: Record<string, string>
-  settings: { public_pages: boolean; cloudflare_code: string | null; intro: string | null }; can_wide: boolean; public_url: string
+  settings: { public_pages: boolean; cloudflare_code: string | null; intro: string | null; listen_url: string | null; listen_type: 'audio/mpeg' | 'audio/aac' }
+  can_wide: boolean; public_url: string; listen_page: string
   stream: StreamSettings
 }
 type StreamSettings = {
-  provider: 'cloudflare' | 'mux' | 'youtube' | null; ready: boolean; youtube_privacy: 'public' | 'unlisted'; key_labels: Record<string, Record<string, string>>; plain: string[]
+  provider: 'cloudflare' | 'mux' | 'youtube' | 'own' | null; ready: boolean; own_defaults: Record<string, string>; own_config: string | null; own_auth_url: string; youtube_privacy: 'public' | 'unlisted'; key_labels: Record<string, Record<string, string>>; plain: string[]
   channel: string | null; youtube_connected: boolean; youtube_redirect: string; keys: Record<string, { set: boolean; value: string | null }>
 }
 type Stream = {
   id: string; title: string; starts_at: string; status: 'scheduled' | 'live' | 'ended' | 'cancelled'; provider: string; unit: Named
   went_live_at: string | null; ended_at: string | null; sermon_id: string | null; link: string | null; playable: boolean
-  made_by_zoe: boolean; ingest_url: string | null; provider_note: string | null
+  made_by_zoe: boolean; ingest_url: string | null; provider_note: string | null; live_cast: boolean
 }
 type SermonRow = {
   id: string; title: string; preached_on: string; speaker: string; scripture: string | null; unit: Named; series: Named | null
   video_provider: string | null; has_video: boolean; is_published: boolean
 }
-type SermonFull = SermonRow & { summary: string | null; notes: string | null; speaker_member_id: string | null; video: string | null; embed: string | null; public_url: string | null }
+type SermonFull = SermonRow & { summary: string | null; notes: string | null; speaker_member_id: string | null; video: string | null; embed: string | null; public_url: string | null
+  file_url: string | null; recording_note: string | null }
+const OWN = "The church's own media server"
+const providerName = (o: MediaOptions | null | undefined, p: string) => (p === 'own' ? OWN : o?.providers[p] ?? p)
 
 const today = () => new Date().toISOString().slice(0, 10)
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -45,15 +49,23 @@ function SettingsDialog({ o, onClose, onSaved }: { o: MediaOptions; onClose: () 
   const [open, setOpen] = useState(o.settings.public_pages)
   const [intro, setIntro] = useState(o.settings.intro ?? '')
   const [code, setCode] = useState(o.settings.cloudflare_code ?? '')
+  const [listen, setListen] = useState(o.settings.listen_url ?? '')
+  const [listenType, setListenType] = useState(o.settings.listen_type)
   return (
     <FormDialog open title="Public watch and sermon pages" submit="Save" onClose={onClose}
-      onSubmit={async () => { await put('/api/media/settings', { public_pages: open, intro: intro || null, cloudflare_code: code || null }); onSaved() }}>
+      onSubmit={async () => { await put('/api/media/settings', { public_pages: open, intro: intro || null, cloudflare_code: code || null, listen_url: listen || null, listen_type: listenType }); onSaved() }}>
       <p className={ui.muted} style={{ marginTop: 0 }}>Anyone with the address can watch live services and read published sermons, without signing in. Put the address on the church's website and social pages.</p>
       <Checkbox checked={open} onChange={(_, x) => setOpen(x.checked === true)} label="Open the pages" />
       <p style={{ margin: 0 }}><a href={o.public_url} target="_blank" rel="noreferrer">{o.public_url}</a></p>
       <Field label="A line at the top" hint="Such as: Join us every Sunday at 9 am."><Input value={intro} onChange={(_, x) => setIntro(x.value)} maxLength={500} /></Field>
       <Field label="Cloudflare Stream address" hint="Only if you stream with Cloudflare: the customer-… part of the address it gave you. It is filled in from the first Cloudflare link pasted.">
         <Input value={code} onChange={(_, x) => setCode(x.value)} maxLength={120} placeholder="customer-abc123" /></Field>
+      <Field label="Live audio address (live cast)" hint={`Optional: the church's live audio from Icecast, Shoutcast or a radio host, starting with https://. Live services marked as a live cast play it on ${o.listen_page} and in podcast apps that show live episodes. Listening takes far less data than watching.`}>
+        <Input value={listen} onChange={(_, x) => setListen(x.value)} maxLength={500} placeholder="https://radio.example.org/live" /></Field>
+      {listen && <Field label="The live audio is">
+        <RadioGroup layout="horizontal" value={listenType} onChange={(_, x) => setListenType(x.value as 'audio/mpeg' | 'audio/aac')}>
+          <Radio value="audio/mpeg" label="MP3" /><Radio value="audio/aac" label="AAC" />
+        </RadioGroup></Field>}
     </FormDialog>
   )
 }
@@ -61,6 +73,7 @@ function SettingsDialog({ o, onClose, onSaved }: { o: MediaOptions; onClose: () 
 const PROVIDER_HELP: Record<string, string> = {
   cloudflare: 'In Cloudflare: the Account ID is on the Stream page; make an API token with the Stream: Edit permission.',
   mux: 'In Mux: Settings › Access tokens › Generate new token, with Mux Video read and write.',
+  own: 'MediaMTX on the church\'s server: the streaming software sends to it, viewers watch its player, and Zoe decides who may do either and keeps each recording. Its player address must be https (put port 8888 behind the web server). Save, then paste the lines shown into mediamtx.yml and restart it.',
   youtube: 'In Google Cloud: turn on the YouTube Data API v3, make an OAuth client of the Web application kind, and add the address below as an authorised redirect address. Then save, and press Connect the channel.',
 }
 
@@ -70,6 +83,7 @@ function StreamProviderDialog({ o, onClose, onSaved }: { o: MediaOptions; onClos
   const s = o.stream
   const [provider, setProvider] = useState<string>(s.provider ?? '')
   const [keys, setKeys] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(s.keys).map(([k, v]) => [k, v.value ?? ''])))
+  const [copied, setCopied] = useState(false)
   const [privacy, setPrivacy] = useState(s.youtube_privacy)
   const [said, setSaid] = useState<string | null>(null)
   const [failed, setFailed] = useState<unknown>(null)
@@ -82,8 +96,9 @@ function StreamProviderDialog({ o, onClose, onSaved }: { o: MediaOptions; onClos
       <ErrorBar error={failed} />
       {said && <MessageBar intent="success"><MessageBarBody>{said}</MessageBarBody></MessageBar>}
       <Field label="Provider">
-        <Select value={provider} onChange={(_, x) => { setProvider(x.value); setKeys({}); setSaid(null) }}>
+        <Select value={provider} onChange={(_, x) => { setProvider(x.value); setKeys(x.value === 'own' ? { ...s.own_defaults } : {}); setSaid(null) }}>
           <option value="">None: paste links</option><option value="cloudflare">Cloudflare Stream</option><option value="mux">Mux</option><option value="youtube">YouTube</option>
+          <option value="own">{OWN} (MediaMTX)</option>
         </Select>
       </Field>
       {provider && <p className={ui.muted} style={{ margin: 0 }}>{PROVIDER_HELP[provider]}</p>}
@@ -101,6 +116,10 @@ function StreamProviderDialog({ o, onClose, onSaved }: { o: MediaOptions; onClos
         </RadioGroup>
       </Field>}
       {provider === 'youtube' && same && <p style={{ margin: 0 }}>{s.youtube_connected ? `Connected${s.channel ? ` to ${s.channel}` : ''}.` : 'The channel is not connected yet.'}</p>}
+      {provider === 'own' && same && s.own_config && <Field label="For mediamtx.yml" hint="Paste these lines into the media server's mediamtx.yml (replacing the same settings there), then restart it.">
+        <Textarea readOnly value={s.own_config} rows={9} textarea={{ style: { fontFamily: 'Consolas, monospace', fontSize: 12 } }} />
+        <div><Button size="small" onClick={() => { void navigator.clipboard?.writeText(s.own_config ?? ''); setCopied(true) }}>{copied ? 'Copied' : 'Copy the lines'}</Button></div>
+      </Field>}
       {provider && <div className={ui.row}>
         {provider === 'youtube' && <Button onClick={async () => {
           setFailed(null)
@@ -108,7 +127,7 @@ function StreamProviderDialog({ o, onClose, onSaved }: { o: MediaOptions; onClos
         }}>{s.youtube_connected && same ? 'Connect again' : 'Connect the channel'}</Button>}
         <Button appearance="subtle" onClick={async () => {
           setFailed(null); setSaid(null)
-          try { await save(); setSaid((await post<{ message: string }>('/api/media/stream-settings/check', {})).message) } catch (e) { setFailed(e) }
+          try { await save(); onSaved(); setSaid((await post<{ message: string }>('/api/media/stream-settings/check', {})).message) } catch (e) { setFailed(e) }
         }}>Save and check the keys</Button>
       </div>}
     </FormDialog>
@@ -161,20 +180,22 @@ function StreamDialog({ o, stream, canMake, onClose, onSaved }: { o: MediaOption
   const [d, setD] = useState({ unit_id: stream?.unit.id ?? o.places[0]?.id ?? '', title: stream?.title ?? 'Sunday service',
     starts_at: stream ? local(stream.starts_at) : '', provider: stream?.provider ?? 'youtube', source: stream?.link ?? '' })
   const [make, setMake] = useState(!stream && canMake)
-  const providerName = o.stream.provider ? o.providers[o.stream.provider] : ''
+  const [cast, setCast] = useState(stream?.live_cast ?? !!o.settings.listen_url)
+  const madeOn = o.stream.provider === 'own' ? "the church's own media server" : o.stream.provider ? providerName(o, o.stream.provider) : ''
   return (
     <FormDialog open title={stream ? `Change ${stream.title}` : 'Schedule a live service'} submit={stream ? 'Save' : 'Schedule it'} onClose={onClose}
       onSubmit={async () => {
         if (!d.starts_at) throw new Error('Say when it starts.')
-        const body = stream?.made_by_zoe ? { unit_id: d.unit_id, title: d.title, starts_at: new Date(d.starts_at).toISOString() }
-          : make ? { unit_id: d.unit_id, title: d.title, starts_at: new Date(d.starts_at).toISOString(), make: true }
-          : { ...d, starts_at: new Date(d.starts_at).toISOString() }
+        const live_cast = !!o.settings.listen_url && cast
+        const body = stream?.made_by_zoe ? { unit_id: d.unit_id, title: d.title, starts_at: new Date(d.starts_at).toISOString(), live_cast }
+          : make ? { unit_id: d.unit_id, title: d.title, starts_at: new Date(d.starts_at).toISOString(), make: true, live_cast }
+          : { ...d, starts_at: new Date(d.starts_at).toISOString(), live_cast }
         if (stream) await patch(`/api/live/${stream.id}`, body)
         else await post('/api/live', body)
         onSaved()
       }}>
       {!stream && canMake && <RadioGroup value={make ? 'make' : 'paste'} onChange={(_, x) => setMake(x.value === 'make')}>
-        <Radio value="make" label={`Zoe sets the stream up on ${providerName}`} />
+        <Radio value="make" label={`Zoe sets the stream up on ${madeOn}`} />
         <Radio value="paste" label="I set it up myself: paste its link" />
       </RadioGroup>}
       {!make && !stream?.made_by_zoe && <p className={ui.muted} style={{ marginTop: 0 }}>Set up the live stream with YouTube, Cloudflare Stream or Mux first, then paste its link here. It plays in the church's own watch page.</p>}
@@ -185,6 +206,8 @@ function StreamDialog({ o, stream, canMake, onClose, onSaved }: { o: MediaOption
       <Field label="Title" required><Input value={d.title} onChange={(_, x) => setD({ ...d, title: x.value })} maxLength={200} /></Field>
       <Field label="Starts" required><Input type="datetime-local" value={d.starts_at} onChange={(_, x) => setD({ ...d, starts_at: x.value })} /></Field>
       {!make && !stream?.made_by_zoe && <VideoFields o={o} required provider={d.provider} video={d.source} onProvider={(v) => setD({ ...d, provider: v })} onVideo={(v) => setD({ ...d, source: v })} />}
+      {o.settings.listen_url && <Checkbox checked={cast} onChange={(_, x) => setCast(x.checked === true)}
+        label="Also a live cast: the live audio on the listen page and in podcast apps" />}
     </FormDialog>
   )
 }
@@ -204,7 +227,8 @@ function KeepDialog({ o, stream, onClose, onSaved }: { o: MediaOptions; stream: 
       <Field label="Scripture"><Input value={d.scripture} onChange={(_, x) => setD({ ...d, scripture: x.value })} maxLength={200} placeholder="John 3:16-21" /></Field>
       <Field label="Series"><Select value={d.series_id} onChange={(_, x) => setD({ ...d, series_id: x.value })}>
         <option value="">None</option>{o.series.filter((s) => s.is_active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
-      {stream.provider !== 'youtube' && <Field label="Recording link" hint="Cloudflare and Mux keep the recording under its own id: paste it here. Leave empty to use the live link.">
+      {stream.provider === 'own' && <p className={ui.muted} style={{ margin: 0 }}>Zoe fetches the recording from the media server and keeps it, which can take a few minutes.</p>}
+      {stream.provider !== 'youtube' && stream.provider !== 'own' && <Field label="Recording link" hint="Cloudflare and Mux keep the recording under its own id: paste it here. Leave empty to use the live link.">
         <Input value={d.video} onChange={(_, x) => setD({ ...d, video: x.value })} maxLength={500} /></Field>}
       <Checkbox checked={d.is_published} onChange={(_, x) => setD({ ...d, is_published: x.checked === true })} label="Show it on the public sermon page" />
       <p className={ui.muted} style={{ margin: 0 }}>Notes and a summary can be added on the sermon afterwards.</p>
@@ -235,7 +259,8 @@ export function LivePage() {
   }
   const columns: Column<Stream>[] = [
     { key: 'title', label: 'Live service', render: (s) => <>{s.title}{s.link && <> <a href={s.link} target="_blank" rel="noreferrer" aria-label={`Open ${s.title} at the provider`}><OpenRegular /></a></>}
-      <div className={ui.muted}>{o?.providers[s.provider] ?? s.provider}{s.made_by_zoe && ' · set up by Zoe'}{!s.playable && ' · add the Cloudflare address in the public pages settings'}</div>
+      <div className={ui.muted}>{providerName(o, s.provider)}{s.made_by_zoe && ' · set up by Zoe'}{s.live_cast && ' · live cast'}
+        {!s.playable && (s.provider === 'own' ? ' · set the media server\'s player address' : ' · add the Cloudflare address in the public pages settings')}</div>
       {s.provider_note && <div style={{ color: 'var(--colorPaletteRedForeground1)', fontSize: 12 }}>{s.provider_note}</div>}</> },
     { key: 'when', label: 'Starts', render: (s) => when(s.starts_at) },
     { key: 'place', label: 'Place', render: (s) => s.unit.name },
@@ -290,7 +315,7 @@ function SermonDialog({ o, sermon, onClose, onSaved }: { o: MediaOptions; sermon
     <FormDialog open title={sermon ? `Change ${sermon.title}` : 'Add a sermon'} submit={sermon ? 'Save' : 'Add it'} onClose={onClose}
       onSubmit={async () => {
         const body = { ...d, series_id: d.series_id || null, scripture: d.scripture || null, summary: d.summary || null, notes: d.notes || null,
-          video_provider: d.video_provider || null, video: d.video_provider ? d.video : null }
+          video_provider: d.video_provider || null, video: d.video_provider && d.video_provider !== 'own' ? d.video : null }
         if (sermon) { await patch(`/api/sermons/${sermon.id}`, body); onSaved(sermon.id); return }
         const r = await post<{ id: string }>('/api/sermons', body)
         onSaved(r.id)
@@ -307,7 +332,9 @@ function SermonDialog({ o, sermon, onClose, onSaved }: { o: MediaOptions; sermon
         <option value="">None</option>{o.series.filter((s) => s.is_active || s.id === d.series_id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
       <Field label="Summary" hint="A few lines, shown under the video."><Textarea value={d.summary} onChange={set('summary')} maxLength={1000} /></Field>
       <Field label="Notes" hint="Sermon notes or an outline, for people to follow or read later."><Textarea value={d.notes} onChange={set('notes')} rows={6} /></Field>
-      <VideoFields o={o} provider={d.video_provider} video={d.video} onProvider={(v) => setD({ ...d, video_provider: v })} onVideo={(v) => setD({ ...d, video: v })} />
+      {d.video_provider === 'own'
+        ? <p style={{ margin: 0 }}>The recording is kept from the church's own media server.</p>
+        : <VideoFields o={o} provider={d.video_provider} video={d.video} onProvider={(v) => setD({ ...d, video_provider: v })} onVideo={(v) => setD({ ...d, video: v })} />}
       <Checkbox checked={d.is_published} onChange={(_, x) => setD({ ...d, is_published: x.checked === true })} label="Show it on the public sermon page" />
     </FormDialog>
   )
@@ -384,6 +411,7 @@ export function SermonDetail({ id }: { id: string }) {
   const { data: s, error } = useLoad(() => get<SermonFull>(`/api/sermons/${id}`), [id, tick])
   const { data: o } = useMediaOptions()
   const [editing, setEditing] = useState(false)
+  const [fetchFailed, setFetchFailed] = useState<unknown>(null)
   useEffect(() => {
     if (!s) return
     document.title = `${s.title} · ${document.title.split(' · ').pop()}`
@@ -402,7 +430,17 @@ export function SermonDetail({ id }: { id: string }) {
         {s.video && <a href={s.video} target="_blank" rel="noreferrer">Open the recording</a>}
       </div>
       {s.scripture && <p style={{ margin: 0, fontWeight: 600 }}>{s.scripture}</p>}
-      {s.embed ? <div style={{ position: 'relative', aspectRatio: '16 / 9', maxWidth: 800, background: '#000', borderRadius: 8, overflow: 'hidden' }}>
+      <ErrorBar error={fetchFailed} />
+      {s.file_url ? <video controls preload="metadata" playsInline src={s.file_url} style={{ width: '100%', maxWidth: 800, aspectRatio: '16 / 9', background: '#000', borderRadius: 8 }} />
+      : s.video_provider === 'own' ? <div className={ui.row}>
+        <span className={ui.muted}>{s.recording_note ?? 'The recording is on its way.'}</span>
+        {o && s.recording_note && !s.recording_note.startsWith('Fetching') && <Button size="small" onClick={async () => {
+          setFetchFailed(null)
+          try { await post(`/api/sermons/${s.id}/fetch-recording`, {}); setTick((x) => x + 1) } catch (e) { setFetchFailed(e) }
+        }}>Fetch it again</Button>}
+        {s.recording_note?.startsWith('Fetching') && <Button size="small" appearance="subtle" onClick={() => setTick((x) => x + 1)}>Look again</Button>}
+      </div>
+      : s.embed ? <div style={{ position: 'relative', aspectRatio: '16 / 9', maxWidth: 800, background: '#000', borderRadius: 8, overflow: 'hidden' }}>
         <iframe src={s.embed} title={s.title} allowFullScreen referrerPolicy="strict-origin-when-cross-origin"
           allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
       </div> : <p className={ui.muted} style={{ margin: 0 }}>{s.has_video ? 'The recording cannot play here until the Cloudflare address is set in the public pages settings.' : 'No recording.'}</p>}
