@@ -31,7 +31,7 @@ ZionEX product-line plan (Suite repo `docs/decisions/2026-12-06-zionex-product-l
   names masked before any cloud AI, an audit trail on every read of pastoral records.
 - **Shared code:** what the Suite already has (sign-in and passkeys, roles, audit and outbox, notifications, finance,
   inventory, projects, installer and updates) moves into ZionEX Platform when Zoe needs it, one piece per PR, so
-  the two apps never hold two copies for long. Licensing is already there (platform 0.1.0, product `zoe`).
+  the two apps never hold two copies for long. Licensing is already there (platform 0.1.0, product `zoe`). Counted words ("1 file", "3 files") come from platform 0.5.0+; Zoe is on 0.6.0 (2026-12-11).
 
 ## Parts (one PR each, in order)
 

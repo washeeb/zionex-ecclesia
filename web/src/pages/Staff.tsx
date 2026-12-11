@@ -3,6 +3,7 @@ import {
   TableRow, Tag, TagGroup,
 } from '@fluentui/react-components'
 import { AddRegular, MoreHorizontalRegular } from '@fluentui/react-icons'
+import { count } from '@washeeb/zionex-office-ui/words'
 import { useCallback, useEffect, useState } from 'react'
 import { del, get, post, put } from '../api'
 import { ErrorBar, FormDialog, ListBar, Loading, PageHeader, ReasonDialog, matches, useUi } from '../components/ui'
@@ -123,7 +124,7 @@ export function StaffPage() {
                   </TagGroup>
                 </TableCell>
                 <TableCell>
-                  <div>{p.two_step.length || p.passkeys ? [...p.two_step.map((m) => (m === 'app' ? 'App' : 'Code by message')), p.passkeys ? `${p.passkeys} ${p.passkeys === 1 ? 'passkey' : 'passkeys'}` : ''].filter(Boolean).join(', ') : 'Password only'}</div>
+                  <div>{p.two_step.length || p.passkeys ? [...p.two_step.map((m) => (m === 'app' ? 'App' : 'Code by message')), p.passkeys ? count(p.passkeys, 'passkey') : ''].filter(Boolean).join(', ') : 'Password only'}</div>
                   <div className={ui.muted}>{p.last_signed_in_at ? `Last: ${new Date(p.last_signed_in_at).toLocaleString()}` : 'Never signed in'}</div>
                 </TableCell>
                 <TableCell>
