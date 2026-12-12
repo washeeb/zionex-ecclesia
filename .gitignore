@@ -4,3 +4,6 @@
 *.key
 .local-secrets/
 node_modules/
+
+# Release builds (release:build)
+/dist

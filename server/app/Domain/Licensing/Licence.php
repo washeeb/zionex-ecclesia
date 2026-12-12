@@ -166,6 +166,12 @@ final class Licence
             DB::table('system_meta')->updateOrInsert(['key' => 'moved_detected_at'], ['value' => $s['moved_since']->format(DATE_ATOM), 'updated_at' => now()]);
         }
         unset($s['moved_since']);
+        // A release whose guarded files were changed is view-only, whatever the key says (the check-in reports it).
+        $release = ReleaseManifest::check();
+        if (! $release['ok']) {
+            $s = ['state' => 'read_only', 'read_only' => true, 'message' => 'This copy of '.config('zoe.name').' has been changed ('.$release['problems'][0]
+                .'). It is view only until it is put back. Contact '.$contact.'.'] + $s;
+        }
 
         return $s;
     }

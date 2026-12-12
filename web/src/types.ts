@@ -8,6 +8,8 @@ export type LicenceState = {
   state: string; read_only: boolean; message: string | null; days_left: number | null
   license_id?: string; customer?: string; expires_at?: string; limits?: Record<string, number | null>
   extras?: { key: string; name: string; on: boolean }[]; installation_code?: string; vendor?: string; vendor_contact?: string
+  version?: string; build_id?: string | null; update?: { version: string; released_on: string | null; notes: string | null } | null
+  last_checkin_at?: string | null; checks_in?: boolean
 }
 export type PublicInfo = { installed: boolean; name: string | null; short_name: string | null; has_logo: boolean; product: string }
 export type Unit = {

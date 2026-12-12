@@ -2,7 +2,9 @@
 
 use App\Domain\Church\ChurchStructure;
 use App\Domain\Giving\Receipts;
+use App\Domain\Licensing\CheckIn;
 use App\Domain\Licensing\Licence;
+use App\Domain\Licensing\Watermark;
 use App\Domain\Messages\Messaging;
 use App\Domain\Messages\Reminders;
 use App\Domain\Payments\OnlinePayments;
@@ -88,6 +90,26 @@ Artisan::command('licence:activate {key}', function (Licence $licence) {
     }
     $this->info("Licence for {$p['customer']} activated, until {$p['expires_at']}.");
 })->purpose('Enter the licence key from SyncLytics');
+
+// The daily check-in with SyncLytics' licence server (part 12a): the licence still stands, a renewed key, the newest version.
+Artisan::command('licence:checkin', function (CheckIn $checkIn) {
+    $r = $checkIn->run();
+    $r['ok'] ? $this->info($r['message']) : $this->warn($r['message']);
+})->purpose('Check in with SyncLytics\' licence server');
+Schedule::command('licence:checkin')->dailyAt('03:15')->withoutOverlapping(30);
+
+// Who a leaked copy was given to: the hidden stamp in any PHP file of a release.
+Artisan::command('zoe:trace {file : a PHP file from the copy}', function () {
+    $found = Watermark::reveal((string) @file_get_contents($this->argument('file')));
+    if (! $found) {
+        $this->warn('No hidden stamp found.');
+
+        return 1;
+    }
+    foreach (array_unique($found) as $ref) {
+        $this->info("Build and church: {$ref}");
+    }
+})->purpose('Read the hidden build stamp in a file from a release');
 
 // Messages (parts 6a, 6b): write the day's automatic reminders, send the messages that are due, and ask the SMS provider what became of those sent. The server's
 // scheduler runs it every minute (cron: * * * * * php artisan schedule:run).

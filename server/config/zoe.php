@@ -36,10 +36,12 @@ return [
     'levels' => ['head_office' => 'Head office', 'area' => 'Area', 'district' => 'District', 'assembly' => 'Assembly'],
 
     'license' => [
-        // Production signing keys by key id (base64 Ed25519 public keys). Filled in by the release build.
-        'public_keys' => array_filter(['syn-2026-1' => env('LICENSE_PUBLIC_KEY_SYN_2026_1')]),
+        // Production signing keys by key id (base64 Ed25519 public keys): SyncLytics' key, the same as the Suite's (the
+        // private half is kept offline, never in a repository). In the code, not .env, so the release manifest guards it.
+        'public_keys' => ['syn-2026-1' => 'ZqIAUk+2GZnXxbcj6I4Uapc7HGtUdQRdqEhwz3YydZY='],
         // Development key: trusted only outside production (keys signed with it say "dev").
         'dev_public_key' => env('LICENSE_DEV_PUBLIC_KEY'),
         'warn_days' => 30,
+        // Which licence server to ask comes from the key itself (server_url); its answer is signed with a key above.
     ],
 ];

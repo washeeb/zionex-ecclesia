@@ -5,6 +5,7 @@ namespace App\Office;
 use App\Domain\Care\Cases;
 use App\Domain\Inventory\Property;
 use App\Domain\Inventory\Supplies;
+use App\Domain\Licensing\CheckIn;
 use App\Domain\Licensing\Licence;
 use App\Domain\Media\Media;
 use App\Domain\Projects\Projects;
@@ -48,6 +49,9 @@ final class Portal
         if ($this->authz->allows($me, 'licence.manage') && ($licence['read_only'] || ($licence['days_left'] !== null && $licence['days_left'] <= 30))) {
             $out[] = ['label' => $licence['read_only'] ? 'Enter the licence key' : 'Renew the licence: days left', 'url' => '/licence', 'urgent' => true,
                 'count' => $licence['read_only'] ? 1 : max(0, (int) $licence['days_left'])];
+        }
+        if ($this->authz->allows($me, 'licence.manage') && ($update = CheckIn::update())) {
+            $out[] = ['label' => 'A new version of '.config('zoe.name').' is out: '.$update['version'], 'url' => '/licence', 'urgent' => false, 'count' => 1];
         }
         if ($this->authz->holdsAnywhere($me, 'staff.manage')) {
             $waiting = $this->staffWhere($me, fn ($q) => $q->where('must_change_password', true)->where('is_active', true));
