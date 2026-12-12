@@ -97,6 +97,13 @@ jobs:
           curl -fsSk https://localhost/app/ | grep -q '/app-build/assets/'
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/.env)" = 404
           ! curl -fsS --max-time 5 "http://$(hostname -I | awk '{print $1}'):8088/up"   # not reachable from the network
+      - name: No settings or secrets in the image
+        run: |
+          echo "APP_KEY=base64:must-not-be-in-the-image" > server/.env
+          docker build -q -f installer/docker/Dockerfile -t zoe-leak-check . >/dev/null
+          ! docker run --rm --entrypoint sh zoe-leak-check -c 'ls -a /var/www/server; test -e /var/www/server/.env'
+          ! docker history --no-trunc zoe-leak-check | grep -q must-not-be-in-the-image
+          rm server/.env
       - name: Backup and its check inside the container
         run: |
           docker compose -f installer/docker/docker-compose.yml exec -T -u www-data app php artisan zoe:backup

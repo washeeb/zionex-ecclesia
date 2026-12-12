@@ -56,6 +56,8 @@ it('builds a copy for one church: committed code, stamped, with a signed manifes
             ->and($m['files'])->toBe(ReleaseManifest::hashes($root))->toHaveKey('config/zoe.php')->toHaveKey('app/Domain/Licensing/Licence.php')
             ->and(Watermark::reveal(file_get_contents("{$root}/app/Domain/Licensing/Licence.php")))->toBe(["{$log['build_id']}|Grace Chapel"])
             ->and(is_dir("{$root}/tests"))->toBeFalse()
+            ->and(is_file("{$out}/{$log['build_id']}/installer/ubuntu/install.sh"))->toBeTrue()
+            ->and(is_file("{$out}/{$log['build_id']}/installer/docker/docker-compose.yml"))->toBeTrue()
             ->and(glob("{$out}/zionex-zoe-1.0.0-grace-chapel-{$log['build_id']}.zip"))->toHaveCount(1);
 
         // Refused before anything is built: no version, the development key, a key file that is not the listed key.
