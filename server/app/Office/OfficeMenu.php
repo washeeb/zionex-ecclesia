@@ -163,6 +163,7 @@ final class OfficeMenu
                 $group('Oversight', [
                     $page($wide('audit.view'), 'Audit trail', '/audit', ['history', 'log', 'changes']),
                     $page($wide('licence.manage'), 'Licence', '/licence', ['key', 'activate', 'subscription']),
+                    $page($wide('backups.manage'), 'Backups', '/backups', ['backup', 'restore', 'copy', 'safety']),
                 ]),
             ]),
         ]));

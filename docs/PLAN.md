@@ -162,6 +162,13 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       screens, PHP libraries), view only when a guarded file changes, `licence:checkin` daily with the newest
       version shown on the Licence page and portal, `zoe:trace`. 12a-2 next: the licence server names the newest
       version per product; SES Licensing issues Zoe's extras and plans and publishes releases.
+    - 12a-2 (built 2026-12-12): Suite licence server releases and plan products (Suite PR 348), SES Licensing 1.3.0
+      (Zoe keys, Releases screen). 12a done.
+    - 12b-1 (built 2026-12-12, owner: a full backup feature, free): the backup engine moved from the Suite to the
+      platform (0.7.0); Zoe makes one every night (encrypted, newest 7 kept), checks the newest each week with a
+      restore drill, has a Backups page (Back up now, Check the newest, Download) for `backups.manage` (owner, super
+      admin, IT administrator), `zoe:backup`, `zoe:restore`, `zoe:backup:key`, `zoe:audit-key`. Off-site copies later.
+      Next 12b-2: Ubuntu script and Docker; 12b-3: Windows installer and offline pack.
 
 ## Still to settle
 

@@ -27,7 +27,7 @@ return [
 
     // Church structure, from the top. A unit's parent is always higher; assemblies hold the members.
     // The last part of the plan that is built: the back office shows only permissions from parts up to this one.
-    'built_part' => '10a',
+    'built_part' => '12b',
 
     // Largest podcast episode Zoe takes, in megabytes. PHP's own upload limits (upload_max_filesize, post_max_size)
     // must be at least this; the screens show whichever is smaller.

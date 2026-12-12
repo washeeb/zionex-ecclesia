@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Backup\BackupException;
+use App\Domain\Backup\Backups;
 use App\Domain\Church\ChurchStructure;
 use App\Domain\Giving\Receipts;
 use App\Domain\Licensing\CheckIn;
@@ -13,6 +15,7 @@ use App\Domain\Staff\StaffService;
 use App\Models\Church;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Str;
 use ZionEX\Platform\Audit\Actor;
 use ZionEX\Platform\Licensing\LicenseException;
 
@@ -144,3 +147,75 @@ Artisan::command('zoe:receipts', function (Receipts $receipts) {
 })->purpose('Send receipts and giving statements waiting to go');
 
 Schedule::command('zoe:receipts')->everyMinute()->withoutOverlapping(10);
+
+// Backups (part 12b, free): every night, the newest few kept on the server, the newest checked each week by restoring
+// it into a scratch database. The installers make one before every update.
+Artisan::command('zoe:backup {--by=Backup from the command line : who or what asked, for the list} {--check : check the newest backup instead of making one} {--no-drill : with --check, only see that it reads back}', function (Backups $backups) {
+    try {
+        if ($this->option('check')) {
+            $run = $backups->checkLatest(! $this->option('no-drill'));
+            $run->verify_ok ? $this->info("{$run->file_name}: {$run->verify_result}") : $this->warn("{$run->file_name}: {$run->verify_result}");
+
+            return $run->verify_ok ? 0 : 1;
+        }
+        // The installers say who asked ("Before the update"); the scheduler runs it as the nightly backup.
+        $run = $backups->run((string) $this->option('by'));
+        $this->info("Backup made: {$run->file_name} (".number_format($run->size_bytes / 1048576, 1).' MB) in '.$backups->localDir());
+    } catch (BackupException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+})->purpose('Make a backup now (or check the newest with --check)');
+
+Schedule::command('zoe:backup', ['--by' => 'Nightly backup'])->dailyAt((string) config('backup.time'))->withoutOverlapping(120);
+Schedule::command('zoe:backup --check')->weeklyOn(0, '04:30')->withoutOverlapping(60);
+
+Artisan::command('zoe:restore {file : the .synbak file} {--force : do not ask}', function (Backups $backups) {
+    $file = (string) $this->argument('file');
+    if (! $this->option('force') && ! $this->confirm("This replaces the whole database and the files with the backup {$file}. Everything entered since it was made is lost. Go on?")) {
+        return 1;
+    }
+    try {
+        $m = $backups->restore($file);
+        $this->info('Restored the backup made '.($m['created_at'] ?? 'at an unknown time').'. Its .env is in .env.from-backup: if APP_KEY or ZIONEX_AUDIT_KEY differ, copy them across.');
+    } catch (BackupException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+})->purpose('Put a backup back (replaces the database and the files)');
+
+// Keys made once by the installers and never changed: a new one would make backups unreadable or the audit trail fail its check.
+$writeEnv = function (string $key, string $value): void {
+    $env = app()->environmentFilePath();
+    $content = is_file($env) ? (string) file_get_contents($env) : '';
+    $content = preg_match("/^{$key}=.*$/m", $content) ? (string) preg_replace("/^{$key}=.*$/m", "{$key}={$value}", $content) : rtrim($content)."\n{$key}={$value}\n";
+    file_put_contents($env, $content);
+};
+
+Artisan::command('zoe:backup:key', function () use ($writeEnv) {
+    $content = is_file(app()->environmentFilePath()) ? (string) file_get_contents(app()->environmentFilePath()) : '';
+    if (preg_match('/^BACKUP_PASSPHRASE=(.{12,})$/m', $content)) {
+        $this->info('A backup passphrase is already set. It is not shown again; keep your written copy safe.');
+
+        return 0;
+    }
+    $words = implode('-', array_map(fn () => Str::lower(Str::random(5)), range(1, 6)));
+    $writeEnv('BACKUP_PASSPHRASE', $words);
+    $this->warn('Backup passphrase (write it down and keep it away from the server: without it no backup can be restored):');
+    $this->line("  {$words}");
+    $this->callSilent('config:clear');
+})->purpose('Make the backup passphrase (BACKUP_PASSPHRASE in .env) if there is none');
+
+Artisan::command('zoe:audit-key', function () use ($writeEnv) {
+    $content = is_file(app()->environmentFilePath()) ? (string) file_get_contents(app()->environmentFilePath()) : '';
+    if (preg_match('/^ZIONEX_AUDIT_KEY=.{32,}$/m', $content)) {
+        $this->info('The audit trail key is already set (it is never changed: the trail is checked with it).');
+
+        return 0;
+    }
+    $writeEnv('ZIONEX_AUDIT_KEY', bin2hex(random_bytes(32)));
+    $this->info('Audit trail key made (ZIONEX_AUDIT_KEY in .env). It is in every backup with the rest of .env.');
+    $this->callSilent('config:clear');
+})->purpose('Make the audit trail key (ZIONEX_AUDIT_KEY in .env) if there is none');
