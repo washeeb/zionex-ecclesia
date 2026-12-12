@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "09e4464dfea1677cf30f98a40e84bb5e",
+    "content-hash": "83f78fca76200b0b5cccc3c2f2627d26",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -8230,16 +8230,16 @@
         },
         {
             "name": "synclytics/zionex-platform",
-            "version": "v0.6.0",
+            "version": "v0.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/washeeb/zionex-platform.git",
-                "reference": "3f876a23ffbf1d7de6970002dbeac8432f5ae2f9"
+                "reference": "6c86c307ec059be45945bf96f9e4d9027796db6c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/3f876a23ffbf1d7de6970002dbeac8432f5ae2f9",
-                "reference": "3f876a23ffbf1d7de6970002dbeac8432f5ae2f9",
+                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/6c86c307ec059be45945bf96f9e4d9027796db6c",
+                "reference": "6c86c307ec059be45945bf96f9e4d9027796db6c",
                 "shasum": ""
             },
             "require": {
@@ -8250,7 +8250,8 @@
                 "illuminate/support": "^13.0",
                 "php": "^8.4",
                 "pragmarx/google2fa-qrcode": "^3.0",
-                "spatie/laravel-passkeys": "^1.8"
+                "spatie/laravel-passkeys": "^1.8",
+                "symfony/process": "^7.4 || ^8.0"
             },
             "require-dev": {
                 "orchestra/testbench": "^11.3",
@@ -8284,10 +8285,10 @@
             ],
             "description": "ZionEX Platform: the parts every ZionEX app shares (licensing, audit trail and outbox).",
             "support": {
-                "source": "https://github.com/washeeb/zionex-platform/tree/v0.6.0",
+                "source": "https://github.com/washeeb/zionex-platform/tree/v0.7.0",
                 "issues": "https://github.com/washeeb/zionex-platform/issues"
             },
-            "time": "2026-12-11T14:14:14+00:00"
+            "time": "2026-12-12T12:19:25+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
