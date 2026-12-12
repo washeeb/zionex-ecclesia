@@ -101,8 +101,11 @@ jobs:
         run: |
           echo "APP_KEY=base64:must-not-be-in-the-image" > server/.env
           docker build -q -f installer/docker/Dockerfile -t zoe-leak-check . >/dev/null
-          ! docker run --rm --entrypoint sh zoe-leak-check -c 'ls -a /var/www/server; test -e /var/www/server/.env'
-          ! docker history --no-trunc zoe-leak-check | grep -q must-not-be-in-the-image
+          # Every layer's file list: a file removed in a later step would still be in an earlier one.
+          mkdir -p /tmp/img && docker save zoe-leak-check -o /tmp/img.tar && tar -xf /tmp/img.tar -C /tmp/img
+          for f in $(find /tmp/img -type f); do tar -tf "$f" 2>/dev/null || true; done > /tmp/img-files.txt
+          grep -q 'var/www/server/artisan$' /tmp/img-files.txt   # the listing works
+          ! grep -E 'var/www/server/\.env$|storage/app/backups/.|storage/logs/.' /tmp/img-files.txt
           rm server/.env
       - name: Backup and its check inside the container
         run: |
