@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+*.sh text eol=lf
+installer/docker/* text eol=lf
+installer/ubuntu/* text eol=lf
+*.ps1 text eol=crlf
+*.iss text eol=crlf
