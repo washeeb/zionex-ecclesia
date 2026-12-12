@@ -78,7 +78,7 @@ final class Licence
 
     public static function installationCode(): string
     {
-        return InstallationCode::make((string) self::installationId(), MachineFingerprint::get(), null);
+        return InstallationCode::make((string) self::installationId(), MachineFingerprint::get(), ReleaseManifest::check()['build_id']);
     }
 
     /** @return array<string, string> */

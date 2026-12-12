@@ -156,7 +156,12 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       leaders, sermons and the live service (media extra). Menu: Home, Give, Events, Watch, More. Part 11 done.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
     What the server needs is collected part by part in `docs/install-requirements.md`; the guide and installer are
-    built from it.
+    built from it. Owner 2026-12-12: all four install ways (Ubuntu script, Docker, Windows PC installer, Windows
+    offline pack); updates by signed release ZIP plus an in-app "update available" notice; 12a → 12b → 12c.
+    - 12a-1 (built 2026-12-12): `release:build` (committed code, hidden stamp, signed manifest with the version,
+      screens, PHP libraries), view only when a guarded file changes, `licence:checkin` daily with the newest
+      version shown on the Licence page and portal, `zoe:trace`. 12a-2 next: the licence server names the newest
+      version per product; SES Licensing issues Zoe's extras and plans and publishes releases.
 
 ## Still to settle
 
