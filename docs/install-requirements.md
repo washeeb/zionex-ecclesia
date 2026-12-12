@@ -3,6 +3,17 @@
 Each part adds what it needs from the server here, so the part 12 installation guide and installer are built from
 this list and nothing is lost on the way. Each line says what to set and why.
 
+## Release, licence and updates (part 12a)
+
+- **Install the release ZIP from SyncLytics**, not a copy of the repository: it carries the screens and the PHP
+  libraries, so installing needs no download, and its signed manifest is how Zoe knows it is a genuine copy. A
+  guarded file changed by hand makes Zoe view only until the file is put back.
+- **The scheduler every minute** (`* * * * * php artisan schedule:run`, as the user PHP runs as) runs the daily
+  licence check-in at 03:15 besides the messages, payments and receipts jobs.
+- **The server may reach SyncLytics' licence server over https** (the address is in the licence key). The check-in
+  confirms the licence, brings a renewed key, and says when a new version is out (shown on the Licence page and the
+  portal). A key that asks for check-ins and gets none goes to its grace period and then view only.
+
 ## Uploads (part 10c, the podcast)
 
 Sermon audio is often 30 to 60 MB, and Zoe takes up to `PODCAST_MAX_MB` (200 by default). PHP's defaults are
