@@ -45,6 +45,8 @@ services:
     environment:
       DOMAIN: ${DOMAIN:-localhost}
       ACME_EMAIL: ${ACME_EMAIL:-}
+    # An empty "email" line is refused, so it is written only when ACME_EMAIL is set.
+    command: ["sh", "-c", "[ -n \"$$ACME_EMAIL\" ] && export ACME_EMAIL_LINE=\"email $$ACME_EMAIL\"; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
     ports:
       - "80:80"
       - "443:443"

@@ -93,6 +93,7 @@ jobs:
       - name: Zoe answers, through Caddy and on this machine only
         run: |
           curl -fsS http://127.0.0.1:8088/up
+          for i in $(seq 1 30); do curl -fsSk https://localhost/up >/dev/null && break; sleep 2; done
           curl -fsSk https://localhost/app/ | grep -q '/app-build/assets/'
           test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/.env)" = 404
           ! curl -fsS --max-time 5 "http://$(hostname -I | awk '{print $1}'):8088/up"   # not reachable from the network
