@@ -113,3 +113,109 @@ jobs:
           docker compose -f installer/docker/docker-compose.yml exec -T -u www-data app php artisan zoe:backup --check
       - if: failure()
         run: docker compose -f installer/docker/docker-compose.yml logs --tail 200
+
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.PLATFORM_READ_TOKEN }}"}}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'curl, fileinfo, gd, intl, mbstring, openssl, pdo_pgsql, pgsql, sodium, zip', tools: composer, coverage: none }
+      - name: A release as release:build makes it (PHP libraries and the screens)
+        shell: pwsh
+        run: |
+          Push-Location server; composer install --no-dev --optimize-autoloader --no-interaction --no-progress; Pop-Location
+          Push-Location web; npm ci; npm run build; Pop-Location
+          if (-not (Test-Path server\public\app-build\index.html)) { throw 'no screens in the release' }
+        env: { NODE_AUTH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Install with the script (this PC only)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\install.ps1 -Release "$env:GITHUB_WORKSPACE" -Ci
+      - name: Zoe answers, keeps its secrets, and updates with a backup first
+        shell: pwsh
+        run: |
+          # Over https with the server's own certificate (the installer made this PC trust it).
+          if (-not ((Invoke-WebRequest https://localhost/app/ -UseBasicParsing).Content -match '/app-build/assets/')) { throw 'the staff app is missing' }
+          if (-not ((Invoke-WebRequest https://localhost/my/ -UseBasicParsing).Content -match '/app-build/assets/')) { throw 'the member app is missing' }
+          foreach ($p in '/.env', '/.user.ini') { if ((Invoke-WebRequest "https://localhost$p" -UseBasicParsing -SkipHttpErrorCheck).StatusCode -ne 404) { throw "$p is reachable" } }
+          $dotenv = Get-Content C:\ZionEXZoe\server\.env
+          if (-not ($dotenv -match '^BACKUP_PASSPHRASE=.{12,}')) { throw 'no backup passphrase' }
+          if (-not ($dotenv -match '^ZIONEX_AUDIT_KEY=[0-9a-f]{64}$')) { throw 'no audit key' }
+          if ((Get-Acl C:\ZionEXZoe\server\.env).Access | Where-Object { $_.IdentityReference -match 'Users|Everyone' }) { throw '.env is readable by ordinary users' }
+          $key = "$((Get-Content C:\ZionEXZoe\server\.env) -match '^APP_KEY=')"
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\install.ps1 -Release "$env:GITHUB_WORKSPACE" -Ci
+          if ($LASTEXITCODE -ne 0) { throw 'the update run failed' }
+          if ($key -notmatch '^APP_KEY=base64:.{20,}' -or "$((Get-Content C:\ZionEXZoe\server\.env) -match '^APP_KEY=')" -ne $key) { throw 'the update changed APP_KEY' }
+          if (-not ((Invoke-WebRequest https://localhost/up -UseBasicParsing).StatusCode -eq 200)) { throw 'not answering after the update' }
+          Set-Location C:\ZionEXZoe\server
+          $out = C:\ZionEXZoe\php\php.exe artisan zoe:backup --check
+          if ($LASTEXITCODE -ne 0) { throw "backup check failed: $out" }
+          $port = ((Get-Content .env) -match '^DB_PORT=' -replace 'DB_PORT=', '')
+          $env:PGPASSWORD = ((Get-Content .env) -match '^DB_PASSWORD=' -replace 'DB_PASSWORD=', '')
+          $n = C:\ZionEXZoe\pgsql\bin\psql.exe -h 127.0.0.1 -p $port -U zoe -d zoe -tAc "SELECT count(*) FROM backup_runs WHERE started_by = 'Before the update' AND status = 'ok'"
+          if ("$n".Trim() -ne '1') { throw "no backup before the update ($n)" }
+      - name: Build setup.exe
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          Compress-Archive -Path server, installer -DestinationPath release.zip -Force
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DReleaseZip=$env:GITHUB_WORKSPACE\release.zip" /DAppVersion=1.0.0 installer\windows\zoe-setup.iss
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path installer\windows\Output\ZionEXZoe-setup-1.0.0.exe)) { throw 'setup.exe failed to build' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zionex-zoe-setup
+          path: |
+            installer/windows/Output/*.exe
+            installer/windows/offline-pack.ps1
+      - if: failure()
+        shell: pwsh
+        run: Get-Content C:\ZionEXZoe\server\storage\logs\*.log, C:\ZionEXZoe\caddy\caddy.log -Tail 80 -ErrorAction SilentlyContinue
+
+  windows-offline:
+    # The backup route: a release ZIP (which carries the PHP libraries) plus the offline pack installs with every
+    # download site blocked. The job above tests the usual online route.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.PLATFORM_READ_TOKEN }}"}}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'curl, fileinfo, gd, intl, mbstring, openssl, pdo_pgsql, pgsql, sodium, zip', tools: composer, coverage: none }
+      - name: A release as release:build makes it
+        shell: pwsh
+        run: |
+          Push-Location server; composer install --no-dev --optimize-autoloader --no-interaction --no-progress; Pop-Location
+          Push-Location web; npm ci; npm run build; Pop-Location
+          Compress-Archive -Path server, installer -DestinationPath "$env:RUNNER_TEMP\release.zip" -Force
+        env: { NODE_AUTH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Make the offline pack (on a PC with internet)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\offline-pack.ps1 -Out "$env:RUNNER_TEMP\offline-pack"
+      - name: Cut off every download site
+        shell: pwsh
+        run: |
+          $sites = 'github.com', 'api.github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com',
+            'repo.packagist.org', 'packagist.org', 'getcomposer.org', 'windows.php.net', 'get.enterprisedb.com', 'registry.npmjs.org'
+          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" ($sites | ForEach-Object { "0.0.0.0 $_" })
+          ipconfig /flushdns | Out-Null
+          $reached = $true; try { Invoke-WebRequest https://windows.php.net -TimeoutSec 15 -UseBasicParsing | Out-Null } catch { $reached = $false }
+          if ($reached) { throw 'windows.php.net is still reachable' }
+      - name: Install from the release ZIP and the offline pack
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\install.ps1 -Release "$env:RUNNER_TEMP\release.zip" -Ci -OfflinePack "$env:RUNNER_TEMP\offline-pack"
+      - name: Zoe answers and backs up
+        shell: pwsh
+        run: |
+          if (-not ((Invoke-WebRequest https://localhost/app/ -UseBasicParsing).Content -match '/app-build/assets/')) { throw 'the staff app is missing' }
+          Set-Location C:\ZionEXZoe\server; C:\ZionEXZoe\php\php.exe artisan zoe:backup
+          if ($LASTEXITCODE -ne 0) { throw 'backup failed' }
+      - if: failure()
+        shell: pwsh
+        run: Get-Content C:\ZionEXZoe\server\storage\logs\*.log, C:\ZionEXZoe\caddy\caddy.log -Tail 80 -ErrorAction SilentlyContinue
