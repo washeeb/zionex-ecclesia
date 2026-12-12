@@ -7,3 +7,4 @@ node_modules/
 
 # Release builds (release:build)
 /dist
+!installer/docker/.env.docker.example

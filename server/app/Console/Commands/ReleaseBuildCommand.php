@@ -69,6 +69,12 @@ final class ReleaseBuildCommand extends Command
         @unlink($tar);
         File::deleteDirectory($root.'/tests');
         File::delete([$root.'/phpunit.xml']);
+        // The installers (Ubuntu script, Docker) travel with the release: they are run from the unpacked ZIP.
+        $itar = $dir.DIRECTORY_SEPARATOR.'installer.tar';
+        if (Process::path($repo)->run(['git', 'archive', '--format=tar', '-o', $itar, 'HEAD:installer'])->successful()) {
+            (new PharData($itar))->extractTo($dir.DIRECTORY_SEPARATOR.'installer');
+            @unlink($itar);
+        }
         $commit = trim(Process::path($repo)->run(['git', 'rev-parse', 'HEAD'])->output());
         if (trim(Process::path($repo)->run(['git', 'status', '--porcelain', '--', 'server', 'web'])->output()) !== '') {
             $this->warn('There are uncommitted changes: the server code comes from the last commit, the screens from the working folder.');

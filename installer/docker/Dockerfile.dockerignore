@@ -1,0 +1,17 @@
+# What never goes into the image: settings with secrets, the server's data, and what a release does not carry.
+**/.env
+**/.env.*
+!server/.env.example
+installer/docker/.env
+server/storage/app/**
+server/storage/logs/**
+server/storage/framework/**
+server/bootstrap/cache/*.php
+server/node_modules
+server/tests
+.git
+.github
+web
+docs
+dist
+.local-secrets

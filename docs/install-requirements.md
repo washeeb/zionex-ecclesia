@@ -35,6 +35,25 @@ this list and nothing is lost on the way. Each line says what to set and why.
 - **Restoring** is done on the server: `php artisan zoe:restore <file>` puts Zoe in maintenance mode, replaces the
   database and the files, and writes the backup's `.env` as `.env.from-backup` to compare keys.
 
+## The installers (part 12b-2)
+
+- **Ubuntu 24.04 server, one command:** `sudo bash installer/ubuntu/install.sh --zip <release>.zip --domain
+  church.example.org --email you@example.org`, from the unpacked release. It installs PHP 8.4, PostgreSQL 17 and Caddy
+  from their own sources, makes the database and its user (CREATEDB, for the weekly restore drill), the keys (shown
+  once: the backup passphrase must be written down), the scheduler and the firewall (SSH, 80, 443). With `--domain`
+  Caddy gets a free Let's Encrypt certificate (the member app and passkeys need https); without it the server's own
+  certificate, which each device trusts once from `http://<address>/ca.crt`. Last it asks for the church's name and
+  the first super admin.
+- **Updates:** the same command with the new release ZIP. It pauses the scheduler, **makes a backup first** (stops and
+  changes nothing if that fails), replaces the code, keeps `.env` and `storage/`, and brings the database structure
+  up to date. The internet name of the last install is kept.
+- **Several small churches on one server:** `--instance <name> --domain <its own name>` gives each its own folder,
+  database, system user (one cannot read another's files or backups), PHP workers and licence.
+- **Docker:** `installer/docker` (copy `.env.docker.example` to `.env`, fill it in, then `docker compose -f
+  installer/docker/docker-compose.yml --profile https up -d --build`). Zoe answers on 127.0.0.1 only; Caddy in front
+  does https. The keys made at the first start are printed once and must be copied into `.env` at once. Settings and
+  data never go into the image (`Dockerfile.dockerignore`, checked in CI).
+
 ## Uploads (part 10c, the podcast)
 
 Sermon audio is often 30 to 60 MB, and Zoe takes up to `PODCAST_MAX_MB` (200 by default). PHP's defaults are

@@ -1,0 +1,61 @@
+# ZionEX Zoe with Docker (installation guide, the Docker chapter). From the folder the release ZIP was unpacked into:
+#   cp installer/docker/.env.docker.example installer/docker/.env      # then fill it in
+#   docker compose -f installer/docker/docker-compose.yml --profile https up -d --build
+# "--profile https" adds Caddy, which gets a free certificate for DOMAIN (the member app and passkeys need https).
+# Without it Zoe answers on 127.0.0.1:HTTP_PORT only, for a web server of your own in front.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-zoe}
+      POSTGRES_USER: ${DB_USERNAME:-zoe}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-zoe}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ../..
+      dockerfile: installer/docker/Dockerfile
+    image: zionex-zoe:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"   # this machine only: Caddy (below) or your own web server is the way in
+    volumes:
+      - storage:/var/www/server/storage   # uploads, recordings, backups, logs
+
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    # An empty "email" line is refused, so it is written only when ACME_EMAIL is set.
+    command: ["sh", "-c", "[ -n \"$$ACME_EMAIL\" ] && export ACME_EMAIL_LINE=\"email $$ACME_EMAIL\"; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  db-data:
+  storage:
+  caddy-data:

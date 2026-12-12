@@ -169,6 +169,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       restore drill, has a Backups page (Back up now, Check the newest, Download) for `backups.manage` (owner, super
       admin, IT administrator), `zoe:backup`, `zoe:restore`, `zoe:backup:key`, `zoe:audit-key`. Off-site copies later.
       Next 12b-2: Ubuntu script and Docker; 12b-3: Windows installer and offline pack.
+    - 12b-2 (built 2026-12-12): `installer/ubuntu/install.sh` (PHP 8.4, PostgreSQL 17, Caddy with https; a backup
+      before every update; shared server with `--instance`) and `installer/docker` (Zoe, PostgreSQL, Caddy for https
+      with `--profile https`); both travel in the release ZIP and are tested in CI (`packaging.yml`). Next 12b-3.
 
 ## Still to settle
 
