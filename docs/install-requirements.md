@@ -14,6 +14,27 @@ this list and nothing is lost on the way. Each line says what to set and why.
   confirms the licence, brings a renewed key, and says when a new version is out (shown on the Licence page and the
   portal). A key that asks for check-ins and gets none goes to its grace period and then view only.
 
+## Backups (part 12b)
+
+- **The backup passphrase.** `php artisan zoe:backup:key` makes it once, in `.env` (`BACKUP_PASSPHRASE`), and shows
+  it once. Write it down and keep it away from the server: every backup is encrypted with it, so without it none can
+  be restored, and with it a stolen backup still reveals nothing without the file. The installers run it.
+- **The audit trail key.** `php artisan zoe:audit-key` makes `ZIONEX_AUDIT_KEY` once. It is never changed (the trail
+  is checked with it) and travels in every backup with the rest of `.env`. The installers run it.
+- **PostgreSQL's own tools** (`pg_dump`, `pg_restore`, `psql`), the same major version as the database server or newer.
+  On Ubuntu they come with PostgreSQL. On Windows set `BACKUP_PG_BIN` to their folder (usually
+  `C:\Program Files\PostgreSQL\17\bin`). The Backups page says when they are not found.
+- **The database user may create a database** (`CREATEDB`), for the weekly restore drill: the newest backup is put into
+  a scratch database (`<database>_restore_drill`), its row counts compared, and the scratch database dropped. Without
+  it the check still reads the backup back and says the drill did not run.
+- **The scheduler** (above) makes the nightly backup at `BACKUP_TIME` (02:00) and the weekly check (Sunday 04:30).
+- **Disk:** each backup is about the size of the database plus the files in `storage/app` (podcast audio and
+  recordings are most of it). The newest `BACKUP_KEEP_LOCAL` (7) stay in `storage/app/backups`; allow 8 times one.
+- **Keep a copy away from the building.** Staff with "Make, check and download backups" (owner, super admin, IT
+  administrator) download one from Church › Backups; it stays encrypted. Off-site copies made by Zoe itself come later.
+- **Restoring** is done on the server: `php artisan zoe:restore <file>` puts Zoe in maintenance mode, replaces the
+  database and the files, and writes the backup's `.env` as `.env.from-backup` to compare keys.
+
 ## Uploads (part 10c, the podcast)
 
 Sermon audio is often 30 to 60 MB, and Zoe takes up to `PODCAST_MAX_MB` (200 by default). PHP's defaults are

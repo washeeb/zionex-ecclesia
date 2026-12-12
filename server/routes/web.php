@@ -168,6 +168,11 @@ Route::prefix('api')->group(function () {
             Route::get('licence', [Api\LicenceController::class, 'show']);
             Route::post('licence', [Api\LicenceController::class, 'activate'])->middleware('throttle:10,1');
 
+            Route::get('backups', [Api\BackupController::class, 'index']);
+            Route::post('backups', [Api\BackupController::class, 'store'])->middleware('throttle:6,1');
+            Route::post('backups/check', [Api\BackupController::class, 'check'])->middleware('throttle:6,1');
+            Route::get('backups/{id}/download', [Api\BackupController::class, 'download'])->whereUuid('id')->middleware('throttle:10,1');
+
             Route::get('units', [Api\StructureController::class, 'index']);
             Route::post('units', [Api\StructureController::class, 'store']);
             Route::patch('units/{id}', [Api\StructureController::class, 'update'])->whereUuid('id');

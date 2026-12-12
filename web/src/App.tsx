@@ -35,6 +35,7 @@ import { LeadersPage } from './pages/groups/Leaders'
 import { MinistriesPage } from './pages/groups/Ministries'
 import { Home } from './pages/Home'
 import { LicencePage } from './pages/Licence'
+import { BackupsPage } from './pages/Backups'
 import { ComposePage } from './pages/messages/Compose'
 import { MessageDetail } from './pages/messages/MessageDetail'
 import { MessagesPage } from './pages/messages/Messages'
@@ -122,6 +123,7 @@ const PAGES: Record<string, { render: () => ReactNode; narrow?: boolean }> = {
   '/staff': { render: () => <StaffPage /> },
   '/roles': { render: () => <RolesPage /> },
   '/licence': { render: () => <LicencePage />, narrow: true },
+  '/backups': { render: () => <BackupsPage /> },
   '/audit': { render: () => <Audit /> },
   '/account': { render: () => <Account />, narrow: true },
 }

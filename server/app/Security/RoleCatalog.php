@@ -17,7 +17,7 @@ use ZionEX\Platform\Audit\Recorder;
  *
  * Top roles, highest first: SyncLytics support (made by command, never given in the app; the church can switch it
  * off), super admin (the church's top leader), owner. A top role is given only by someone of the same rank or higher.
- * IT administrators look after staff accounts and the licence and get no church data.
+ * IT administrators look after staff accounts, the licence and the backups (encrypted, so they read no church data).
  */
 final class RoleCatalog
 {
@@ -35,6 +35,7 @@ final class RoleCatalog
         'roles.manage' => ['Make and change the church\'s own roles', 1],
         'licence.manage' => ['See and enter the licence', 1],
         'audit.view' => ['See the audit trail', 1],
+        'backups.manage' => ['Make, check and download backups (encrypted; restoring is done on the server)', '12b'],
         'members.view' => ['See members and visitors', '2a'],
         'members.manage' => ['Add and change members, visitors and follow-ups', '2a'],
         'members.erase' => ['Erase a person\'s details on their request (cannot be undone)', '2a'],
@@ -76,7 +77,7 @@ final class RoleCatalog
     }
 
     /** A role holding any of these asks for a second step at sign-in: staff, licence, money, pastoral care, the audit trail. */
-    private const SENSITIVE = ['*', 'members.erase', 'staff.manage', 'roles.manage', 'licence.manage', 'audit.view', 'care.view', 'care.manage',
+    private const SENSITIVE = ['*', 'members.erase', 'staff.manage', 'roles.manage', 'licence.manage', 'backups.manage', 'audit.view', 'care.view', 'care.manage',
         'giving.view', 'giving.record', 'finance.view', 'finance.manage', 'finance.approve'];
 
     private const SEE_MOST = ['structure.view', 'departments.view', 'groups.view', 'staff.view', 'members.view', 'attendance.view',
@@ -90,7 +91,7 @@ final class RoleCatalog
         'administrator' => ['Church administrator', [...self::SEE_MOST, 'structure.manage', 'departments.manage', 'groups.manage', 'staff.manage',
             'roles.manage', 'audit.view', 'church.manage', 'members.manage', 'attendance.record', 'events.manage', 'events.checkin',
             'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage', 'media.manage'], 'place', 0],
-        'it_admin' => ['IT administrator', ['staff.view', 'staff.manage', 'licence.manage'], 'place', 0],
+        'it_admin' => ['IT administrator', ['staff.view', 'staff.manage', 'licence.manage', 'backups.manage'], 'place', 0],
         'area_head' => ['Area head', [...self::SEE_MOST, 'care.view', 'giving.view', 'messages.send', 'announcements.manage'], 'place', 0],
         'district_pastor' => ['District pastor', [...self::SEE_MOST, 'groups.manage', 'staff.manage', 'members.manage', 'attendance.record', 'care.view', 'care.manage',
             'giving.view', 'events.manage', 'events.checkin', 'messages.send', 'announcements.manage', 'projects.view', 'projects.manage', 'inventory.view', 'inventory.manage',
