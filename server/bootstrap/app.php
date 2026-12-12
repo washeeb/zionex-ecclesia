@@ -15,6 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // The back office is a separate app that talks JSON: no sign-in page to send people to.
         $middleware->redirectGuestsTo(fn () => null);
+        // Behind a proxy that does https (Docker with Caddy, a hosting load balancer): trust what it says about the address
+        // and https, only when TRUSTED_PROXIES names it (an address, a list, or * when nothing else can reach Zoe).
+        if (($proxies = env('TRUSTED_PROXIES')) !== null && $proxies !== '') {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', (string) $proxies)));
+        }
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

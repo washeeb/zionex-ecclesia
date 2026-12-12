@@ -1,0 +1,103 @@
+name: Packaging
+
+# Installs Zoe the ways a church server is installed (part 12b): the Ubuntu script and Docker, each from a folder laid
+# out as the release ZIP is (PHP libraries and built screens included), then runs it again as an update would.
+on:
+  pull_request:
+    paths: ['installer/**', '.github/workflows/packaging.yml', 'server/composer.lock', 'server/bootstrap/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  ubuntu-script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.PLATFORM_READ_TOKEN }}"}}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'sodium, pdo_pgsql, zip', tools: composer, coverage: none }
+      - name: A release as release:build makes it (PHP libraries and the screens)
+        run: |
+          (cd server && composer install --no-dev --optimize-autoloader --no-interaction --no-progress)
+          (cd web && npm ci && npm run build)
+          test -f server/public/app-build/index.html && test -f server/vendor/autoload.php
+        env: { NODE_AUTH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Install with the script
+        run: sudo bash installer/ubuntu/install.sh --source "$GITHUB_WORKSPACE" --ci
+      - name: Zoe answers, and keeps its secrets
+        run: |
+          curl -fsS https://localhost/up
+          curl -fsS https://localhost/app/ | grep -q '/app-build/assets/'
+          curl -fsS https://localhost/my/ | grep -q '/app-build/assets/'
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://localhost/.env)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://localhost/.user.ini)" = 404
+          sudo grep -q '^BACKUP_PASSPHRASE=.\{12,\}' /var/www/zionex-zoe/server/.env
+          sudo grep -q '^ZIONEX_AUDIT_KEY=[0-9a-f]\{64\}$' /var/www/zionex-zoe/server/.env
+          ! sudo -u nobody cat /var/www/zionex-zoe/server/.env 2>/dev/null
+          test -f /etc/cron.d/zionex-zoe
+      - name: Run again as an update (a backup first, the keys kept)
+        run: |
+          before="$(sudo grep '^APP_KEY=' /var/www/zionex-zoe/server/.env)"
+          sudo bash installer/ubuntu/install.sh --source "$GITHUB_WORKSPACE" --ci
+          test "$(sudo grep '^APP_KEY=' /var/www/zionex-zoe/server/.env)" = "$before"
+          curl -fsS https://localhost/up
+          cd /var/www/zionex-zoe/server
+          test "$(sudo -u postgres psql -d zoe -tAc "SELECT count(*) FROM backup_runs WHERE started_by = 'Before the update' AND status = 'ok'")" = 1
+          sudo -u www-data php artisan zoe:backup --check
+      - name: A second church on the same server, kept apart from the first
+        run: |
+          sudo bash installer/ubuntu/install.sh --source "$GITHUB_WORKSPACE" --ci --instance demo --domain demo.localhost
+          curl -fsSk --resolve demo.localhost:443:127.0.0.1 https://demo.localhost/up
+          curl -fsS https://localhost/up
+          sudo grep -q '^DB_DATABASE=zoe_demo$' /var/www/zionex-zoe-demo/server/.env
+          ! sudo -u www-data cat /var/www/zionex-zoe-demo/server/.env 2>/dev/null
+          ! sudo -u www-data ls /var/www/zionex-zoe-demo/server/storage/app 2>/dev/null
+      - if: failure()
+        run: sudo tail -n 80 /var/www/zionex-zoe*/server/storage/logs/*.log || true
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ secrets.PLATFORM_READ_TOKEN }}"}}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: 'sodium, pdo_pgsql, zip', tools: composer, coverage: none }
+      - name: A release as release:build makes it
+        run: |
+          (cd server && composer install --no-dev --optimize-autoloader --no-interaction --no-progress)
+          (cd web && npm ci && npm run build)
+        env: { NODE_AUTH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Settings for the test
+        run: |
+          cp installer/docker/.env.docker.example installer/docker/.env
+          sed -i -e 's/^DB_PASSWORD=.*/DB_PASSWORD=ci-test-password-123/' -e 's/^BACKUP_PASSPHRASE=.*/BACKUP_PASSPHRASE=ci test backup passphrase/' \
+            -e 's/^DOMAIN=.*/DOMAIN=localhost/' -e 's|^APP_URL=.*|APP_URL=https://localhost|' -e 's/^HTTP_PORT=.*/HTTP_PORT=8088/' installer/docker/.env
+      - name: Build and start (with Caddy for https)
+        run: docker compose -f installer/docker/docker-compose.yml --profile https up -d --build --wait --wait-timeout 300
+      - name: Zoe answers, through Caddy and on this machine only
+        run: |
+          curl -fsS http://127.0.0.1:8088/up
+          curl -fsSk https://localhost/app/ | grep -q '/app-build/assets/'
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/.env)" = 404
+          ! curl -fsS --max-time 5 "http://$(hostname -I | awk '{print $1}'):8088/up"   # not reachable from the network
+      - name: Backup and its check inside the container
+        run: |
+          docker compose -f installer/docker/docker-compose.yml exec -T -u www-data app php artisan zoe:backup
+          docker compose -f installer/docker/docker-compose.yml exec -T -u www-data app php artisan zoe:backup --check
+      - if: failure()
+        run: docker compose -f installer/docker/docker-compose.yml logs --tail 200

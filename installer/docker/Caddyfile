@@ -1,0 +1,17 @@
+# Https in front of Zoe (docker compose --profile https): a free Let's Encrypt certificate for DOMAIN, renewed by itself.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 210MB
+	}
+	header -Server
+	reverse_proxy app:80 {
+		transport http {
+			read_timeout 600s
+		}
+	}
+}
