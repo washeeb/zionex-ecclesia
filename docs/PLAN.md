@@ -150,7 +150,10 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
     - 11a screens (built 2026-12-11): the member app at /my/ (installs as the church's app) and the office's
       "Changes from the app". 11a done; next 11b.
     - 11b (built 2026-12-11): giving by MoMo or card on the church's provider (gift on the member's record, own
-      history) and events at the member's assembly and above (register, door code, pay a ticket). Next 11c.
+      history) and events at the member's assembly and above (register, door code, pay a ticket).
+    - 11c (built 2026-12-11): prayer requests sent from the app (to the pastors or the church, told on the bell; the
+      member's own list, answered with a testimony or taken back), the member's groups and departments with their
+      leaders, sermons and the live service (media extra). Menu: Home, Give, Events, Watch, More. Part 11 done.
 12. **Release:** installer, signed updates, licences from SES Licensing (product `zoe`), installation guide.
     What the server needs is collected part by part in `docs/install-requirements.md`; the guide and installer are
     built from it.

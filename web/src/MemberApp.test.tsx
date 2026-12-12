@@ -159,4 +159,56 @@ describe('member app', () => {
     expect(sent.find((s) => s.method === 'POST')?.body).toEqual({ ticket_id: 't2', seats: 2 })
     expect(screen.getByRole('button', { name: 'Pay GHS 100.00 now' })).toBeTruthy()
   })
+
+  it('sends a prayer request and lists what the member asked, with the menu showing More', async () => {
+    window.history.replaceState({}, '', '/my/prayer')
+    let sent = false
+    const mine = { id: 'p1', request: 'Healing for my mother', sharing: 'church', anonymous: true, status: 'open', testimony: null, sent_on: '2026-12-11', answered_on: null }
+    const calls = server({
+      'GET /my-api/info': [200, info],
+      'GET /my-api/auth/me': [200, kofi],
+      'GET /my-api/prayers': () => [200, { requests: sent ? [mine] : [] }],
+      'POST /my-api/prayers': () => { sent = true; return [201, mine] },
+    })
+    render(<MyApp />)
+    fireEvent.change(await screen.findByLabelText(/Your request/), { target: { value: 'Healing for my mother' } })
+    fireEvent.click(screen.getByLabelText(/The church \(it may be read out/))
+    fireEvent.click(await screen.findByLabelText(/Leave my name out/))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText('The church, without your name', { exact: false })).toBeTruthy()
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ request: 'Healing for my mother', sharing: 'church', anonymous: true })
+    expect(screen.getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('shows the member\'s groups with who leads them', async () => {
+    window.history.replaceState({}, '', '/my/groups')
+    server({
+      'GET /my-api/info': [200, info],
+      'GET /my-api/auth/me': [200, kofi],
+      'GET /my-api/groups': [200, { groups: [{ id: 'g1', name: 'Lamashegu home cell', kind: 'cell', place: 'Lamashegu Assembly', role: 'member', since: '2026-01-04',
+        leaders: [{ name: 'Ama Mensah', role: 'leader' }], last_met: '2026-12-09' }], departments: [{ id: 'd1', name: 'Ushering', place: 'Lamashegu Assembly', role: 'member', since: null }] }],
+    })
+    render(<MyApp />)
+    expect(await screen.findByText('Led by Ama Mensah')).toBeTruthy()
+    expect(screen.getByText('Ushering', { exact: false })).toBeTruthy()
+  })
+
+  it('plays what is live and opens a sermon from the list', async () => {
+    window.history.replaceState({}, '', '/my/watch')
+    server({
+      'GET /my-api/info': [200, info],
+      'GET /my-api/auth/me': [200, kofi],
+      'GET /my-api/live': [200, { open: true, listen_url: null, next: [], live: [{ id: 'l1', title: 'Sunday service', place: 'Lamashegu Assembly', starts_at: '2026-12-13T09:00:00Z',
+        player: 'https://www.youtube-nocookie.com/embed/zyx', live_cast: false }] }],
+      'GET /my-api/sermons': [200, { open: true, more: false, series: [], rows: [{ id: 's1', title: 'Justified by faith', speaker: 'Rev. Mensah', preached_on: '2026-12-06', scripture: 'Romans 5:1-11', series: null }] }],
+      'GET /my-api/sermons/s1': [200, { id: 's1', title: 'Justified by faith', speaker: 'Rev. Mensah', preached_on: '2026-12-06', scripture: 'Romans 5:1-11', series: null,
+        place: 'Lamashegu Assembly', summary: 'Peace with God', notes: null, player: 'https://www.youtube-nocookie.com/embed/abc', video: null, recording_coming: false }],
+    })
+    render(<MyApp />)
+    expect((await screen.findByTitle('Sunday service')).getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/zyx')
+    fireEvent.click(screen.getByRole('button', { name: /Justified by faith/ }))
+    expect(await screen.findByText('Peace with God')).toBeTruthy()
+    expect(screen.getByTitle('Justified by faith').getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/abc')
+    expect(screen.getByRole('button', { name: 'Watch' }).getAttribute('aria-current')).toBe('page')
+  })
 })

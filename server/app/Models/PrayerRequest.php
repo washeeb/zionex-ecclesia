@@ -24,7 +24,7 @@ class PrayerRequest extends Model
 
     protected function casts(): array
     {
-        return ['person_name' => 'encrypted', 'request' => 'encrypted', 'testimony' => 'encrypted', 'anonymous' => 'boolean', 'answered_at' => 'datetime'];
+        return ['person_name' => 'encrypted', 'request' => 'encrypted', 'testimony' => 'encrypted', 'anonymous' => 'boolean', 'from_app' => 'boolean', 'answered_at' => 'datetime'];
     }
 
     public function auditRedacted(): array

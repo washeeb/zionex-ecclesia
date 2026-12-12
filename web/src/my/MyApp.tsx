@@ -8,12 +8,16 @@ import { ErrorBar } from '../components/ui'
 import { EventsPage } from './Events'
 import { Frame, useCard } from './Frame'
 import { GivePage, PaymentPage } from './Give'
+import { GroupsPage } from './Groups'
+import { MorePage } from './More'
 import { go, usePath } from './nav'
+import { PrayerPage } from './Prayer'
 import { ProfilePage, loadProfile } from './Profile'
 import { currentSubscription, pushSupported, registerWorker } from './push'
 import { Notifications, SettingsPage, addPasskey, passkeysWork } from './Settings'
 import { LinkSignIn, MemberFrame, MemberSignIn } from './SignIn'
 import type { Info, Me, Profile } from './types'
+import { SermonPage, WatchPage } from './Watch'
 
 const useStyles = makeStyles({
   centred: { height: '100%', display: 'grid', placeItems: 'center' },
@@ -103,6 +107,11 @@ function Screens({ dark }: { dark: boolean }) {
         : path === '/give' ? <GivePage />
         : path === '/payment' ? <PaymentPage />
         : path === '/events' ? <EventsPage />
+        : path === '/watch' ? <WatchPage />
+        : path === '/sermon' ? <SermonPage />
+        : path === '/prayer' ? <PrayerPage />
+        : path === '/groups' ? <GroupsPage />
+        : path === '/more' ? <MorePage />
         : path === '/settings' ? <SettingsPage me={me} onChanged={() => void refresh()} onSignOut={() => { go('/'); setMe(null) }} />
         : <Home me={me} onChanged={() => void refresh()} />}
     </Frame>

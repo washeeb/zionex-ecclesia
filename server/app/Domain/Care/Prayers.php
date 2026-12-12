@@ -5,6 +5,7 @@ namespace App\Domain\Care;
 use App\Models\CareCase;
 use App\Models\ChurchUnit;
 use App\Models\Member;
+use App\Models\MemberAccount;
 use App\Models\PrayerChain;
 use App\Models\PrayerMark;
 use App\Models\PrayerRequest;
@@ -129,6 +130,67 @@ final class Prayers
         });
     }
 
+    /**
+     * A request the member sends from the member app (part 11c), for themselves, at their own assembly. They choose the
+     * pastors only, or the church (where they may hide their name); prayer chains stay with the office. Those who give out
+     * care there are told on the bell.
+     */
+    public function recordForMember(MemberAccount $account, string $request, string $sharing, bool $anonymous): PrayerRequest
+    {
+        $member = $account->member;
+        $at = $member->unit;
+        if (! in_array($sharing, ['pastors', 'church'], true)) {
+            throw new CareException('Say who may read the request.');
+        }
+        if (! $at->is_active) {
+            throw new CareException('Your assembly is not taking requests here. Speak to a pastor.');
+        }
+        $request = trim($request);
+        if ($request === '' || mb_strlen($request) > 3000) {
+            throw new CareException($request === '' ? 'Write the prayer request.' : 'Keep the request under 3,000 characters.');
+        }
+
+        return $this->recorder->transaction(function () use ($account, $member, $at, $request, $sharing, $anonymous) {
+            $p = $this->recorder->save($account->actor(), new PrayerRequest(['church_id' => $member->church_id, 'unit_id' => $at->id, 'member_id' => $member->id,
+                'anonymous' => $sharing === 'church' && $anonymous, 'request' => $request, 'sharing' => $sharing, 'from_app' => true]), 'prayer_request.recorded');
+            $pastors = User::query()->where('church_id', $member->church_id)->where('is_active', true)->get()
+                ->filter(fn (User $u) => $this->authz->allows($u, 'care.manage', $at));
+            Notification::send($pastors, new PrayerRequestSent($p));
+
+            return $p;
+        });
+    }
+
+    /** What the member sent from the app; not what others took down about them. @return Builder<PrayerRequest> */
+    public function sentBy(Member $member): Builder
+    {
+        return PrayerRequest::query()->where('member_id', $member->id)->where('from_app', true);
+    }
+
+    /** The member says their prayer was answered, with a testimony if they like. */
+    public function answeredByMember(MemberAccount $account, PrayerRequest $p, ?string $testimony): PrayerRequest
+    {
+        $this->mustBeTheirs($account, $p);
+        $this->mustBeOpen($p);
+        $testimony = trim((string) $testimony);
+        if (mb_strlen($testimony) > 3000) {
+            throw new CareException('Keep the testimony under 3,000 characters.');
+        }
+        $p->fill(['status' => 'answered', 'testimony' => $testimony === '' ? null : $testimony, 'answered_at' => now()]);
+
+        return $this->recorder->save($account->actor(), $p, 'prayer_request.answered');
+    }
+
+    /** The member takes back a request they sent. */
+    public function withdrawByMember(MemberAccount $account, PrayerRequest $p): PrayerRequest
+    {
+        $this->mustBeTheirs($account, $p);
+        $this->mustBeOpen($p);
+        $p->status = 'closed';
+
+        return $this->recorder->save($account->actor(), $p, 'prayer_request.closed', 'Taken back by the member in the app');
+    }
+
     /** "I prayed": once per person, the time moves on each time they pray again. */
     public function prayed(User $by, PrayerRequest $p): void
     {
@@ -246,6 +308,13 @@ final class Prayers
     {
         if (! $this->mayLook($by, $p)) {
             throw new CareException('Only whoever took this request down, or the pastors there, may do that.');
+        }
+    }
+
+    private function mustBeTheirs(MemberAccount $account, PrayerRequest $p): void
+    {
+        if (! $p->from_app || $p->member_id !== $account->member_id) {
+            throw new CareException('This request is not yours.');
         }
     }
 

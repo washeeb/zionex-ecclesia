@@ -45,7 +45,7 @@ final class PrayerController
                 'person' => $p->anonymous && ! $look ? 'Anonymous' : $p->personName(), 'anonymous' => $p->anonymous,
                 'member_id' => $p->anonymous && ! $look ? null : $p->member_id, 'request' => $p->request, 'sharing' => $p->sharing,
                 'sharing_label' => PrayerRequest::SHARING[$p->sharing], 'chain' => $p->chain?->name, 'status' => $p->status, 'testimony' => $p->testimony,
-                'answered_on' => $p->answered_at?->toDateString(), 'received_by' => $look ? $p->receiver?->name : null, 'prayed' => $p->marks_count,
+                'answered_on' => $p->answered_at?->toDateString(), 'received_by' => $look ? ($p->from_app ? 'The member, in the app' : $p->receiver?->name) : null, 'prayed' => $p->marks_count,
                 'i_prayed' => isset($mine[$p->id]) ? (string) $mine[$p->id] : null, 'care_case_id' => $look ? $p->care_case_id : null,
                 'can' => ['look' => $look, 'case' => $p->status === 'open' && ! $p->care_case_id && $p->unit->level === 'assembly'
                     && $authz->allows($me, 'care.manage', $p->unit)]];
