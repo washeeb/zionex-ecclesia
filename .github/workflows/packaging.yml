@@ -142,14 +142,14 @@ jobs:
           if (-not ((Invoke-WebRequest https://localhost/app/ -UseBasicParsing).Content -match '/app-build/assets/')) { throw 'the staff app is missing' }
           if (-not ((Invoke-WebRequest https://localhost/my/ -UseBasicParsing).Content -match '/app-build/assets/')) { throw 'the member app is missing' }
           foreach ($p in '/.env', '/.user.ini') { if ((Invoke-WebRequest "https://localhost$p" -UseBasicParsing -SkipHttpErrorCheck).StatusCode -ne 404) { throw "$p is reachable" } }
-          $env = Get-Content C:\ZionEXZoe\server\.env
-          if (-not ($env -match '^BACKUP_PASSPHRASE=.{12,}')) { throw 'no backup passphrase' }
-          if (-not ($env -match '^ZIONEX_AUDIT_KEY=[0-9a-f]{64}$')) { throw 'no audit key' }
+          $dotenv = Get-Content C:\ZionEXZoe\server\.env
+          if (-not ($dotenv -match '^BACKUP_PASSPHRASE=.{12,}')) { throw 'no backup passphrase' }
+          if (-not ($dotenv -match '^ZIONEX_AUDIT_KEY=[0-9a-f]{64}$')) { throw 'no audit key' }
           if ((Get-Acl C:\ZionEXZoe\server\.env).Access | Where-Object { $_.IdentityReference -match 'Users|Everyone' }) { throw '.env is readable by ordinary users' }
-          $key = $env -match '^APP_KEY='
+          $key = "$((Get-Content C:\ZionEXZoe\server\.env) -match '^APP_KEY=')"
           powershell -NoProfile -ExecutionPolicy Bypass -File installer\windows\install.ps1 -Release "$env:GITHUB_WORKSPACE" -Ci
           if ($LASTEXITCODE -ne 0) { throw 'the update run failed' }
-          if ((Get-Content C:\ZionEXZoe\server\.env) -match '^APP_KEY=' -ne $key) { throw 'the update changed APP_KEY' }
+          if ($key -notmatch '^APP_KEY=base64:.{20,}' -or "$((Get-Content C:\ZionEXZoe\server\.env) -match '^APP_KEY=')" -ne $key) { throw 'the update changed APP_KEY' }
           if (-not ((Invoke-WebRequest https://localhost/up -UseBasicParsing).StatusCode -eq 200)) { throw 'not answering after the update' }
           Set-Location C:\ZionEXZoe\server
           $out = C:\ZionEXZoe\php\php.exe artisan zoe:backup --check
