@@ -53,7 +53,8 @@ jobs:
           test "$(sudo grep '^APP_KEY=' /var/www/zionex-zoe/server/.env)" = "$before"
           curl -fsS https://localhost/up
           cd /var/www/zionex-zoe/server
-          test "$(sudo -u postgres psql -d zoe -tAc "SELECT count(*) FROM backup_runs WHERE started_by = 'Before the update' AND status = 'ok'")" = 1
+          port="$(sudo sed -n 's/^DB_PORT=//p' .env)"
+          test "$(sudo -u postgres psql -p "$port" -d zoe -tAc "SELECT count(*) FROM backup_runs WHERE started_by = 'Before the update' AND status = 'ok'")" = 1
           sudo -u www-data php artisan zoe:backup --check
       - name: A second church on the same server, kept apart from the first
         run: |
