@@ -50,6 +50,15 @@ it('makes a real encrypted backup, keeps the newest, checks it with a restore dr
     expect($backups->checkLatest(false)->verify_result)->toContain('wrong passphrase');
 });
 
+it('names two backups made in the same second apart', function () {
+    withOwner();
+    $this->travelTo(now()->startOfSecond());
+    $first = app(Backups::class)->run('First');
+    $second = app(Backups::class)->run('Second');
+    expect($second->file_name)->not->toBe($first->file_name)->toEndWith('-2.synbak')
+        ->and($second->status)->toBe('ok');
+});
+
 it('says what to do without a passphrase, and records the failed run', function () {
     withOwner();
     config(['backup.passphrase' => '']);

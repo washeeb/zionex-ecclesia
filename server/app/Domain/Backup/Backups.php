@@ -36,7 +36,12 @@ final class Backups
         if (! $lock->get()) {
             throw new BackupException('A backup is already being made. Wait for it to finish.');
         }
-        $name = Str::slug((string) config('zoe.name', 'zoe')).'-'.Str::slug((string) config('zionex.node_id', 'hq')).'-'.now()->format('Ymd-His').'.synbak';
+        $base = Str::slug((string) config('zoe.name', 'zoe')).'-'.Str::slug((string) config('zionex.node_id', 'hq')).'-'.now()->format('Ymd-His');
+        // Two backups in the same second (one asked for while the nightly one ends) get -2, -3: the names stay unique.
+        $name = $base.'.synbak';
+        for ($n = 2; BackupRun::query()->where('file_name', $name)->exists(); $n++) {
+            $name = "{$base}-{$n}.synbak";
+        }
         $run = BackupRun::query()->create(['file_name' => $name, 'status' => 'running', 'started_by' => mb_substr($by, 0, 120), 'started_at' => now()]);
         try {
             $made = $this->archive()->make($this->localDir().DIRECTORY_SEPARATOR.$name, $this->passphrase(), $this->work($run->id), [
